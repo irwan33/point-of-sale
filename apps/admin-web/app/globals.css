@@ -31,7 +31,8 @@ body {
   background: var(--canvas);
   color: var(--text);
   font-family: Inter, Arial, system-ui, sans-serif;
-  font-size: 13px;
+  font-size: 15px;
+  line-height: 1.4;
 }
 
 button,
@@ -40,6 +41,11 @@ select,
 textarea {
   font: inherit;
   color: inherit;
+}
+
+input:not([type='checkbox']):not([type='radio']):not([type='hidden']):not([type='file']),
+select {
+  min-height: 38px;
 }
 
 button {

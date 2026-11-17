@@ -14,9 +14,9 @@ const variantClasses: Record<ButtonVariant, string> = {
 };
 
 const sizeClasses: Record<ButtonSize, string> = {
-  sm: 'h-7 px-2.5 text-[10px]',
-  md: 'h-9 px-3 text-[11px]',
-  icon: 'h-7 w-7 p-0 text-[12px]',
+  sm: 'h-[30px] px-3 text-[10px]',
+  md: 'h-[38px] px-4 text-[11px]',
+  icon: 'h-[30px] w-[30px] p-0 text-[12px]',
 };
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {

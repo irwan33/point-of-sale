@@ -203,7 +203,7 @@ export default function LoginPage() {
                     type="button"
                     onClick={() => pressKey(key)}
                     disabled={locked || submitting}
-                    className="h-12 rounded-xl border border-line bg-surface text-[16px] font-semibold text-ink transition hover:border-action disabled:cursor-not-allowed disabled:opacity-40"
+                    className="h-[50px] rounded-xl border border-line bg-surface text-[16px] font-semibold text-ink transition hover:border-action disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     {key}
                   </button>

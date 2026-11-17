@@ -1,5 +1,7 @@
 import type { Config } from 'tailwindcss';
 
+const fontScale = require('../../packages/config/tailwind/font-scale.cjs');
+
 const config: Config = {
   content: [
     './app/**/*.{ts,tsx}',
@@ -28,7 +30,7 @@ const config: Config = {
       },
     },
   },
-  plugins: [],
+  plugins: [fontScale],
 };
 
 export default config;

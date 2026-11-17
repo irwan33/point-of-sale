@@ -9,7 +9,7 @@ import {
 import { cn } from '../lib/cn';
 
 const baseField =
-  'w-full rounded-lg border border-line bg-surface px-2.5 py-2 text-[11px] text-ink outline-none transition placeholder:text-faint focus:border-[#aaa] disabled:cursor-not-allowed disabled:bg-soft';
+  'min-h-[38px] w-full rounded-lg border border-line bg-surface px-3 py-2 text-[11px] text-ink outline-none transition placeholder:text-faint focus:border-[#aaa] disabled:cursor-not-allowed disabled:bg-soft';
 
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(
   ({ className, ...props }, ref) => (
