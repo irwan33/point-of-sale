@@ -1,0 +1,111 @@
+import { resolveHost } from '@pos/shared';
+import type { FastifyInstance } from 'fastify';
+
+import { getEnv } from '../env';
+import { badRequest, notFound } from '../lib/errors';
+import { prismaAdmin } from '../lib/prisma';
+import { runWithTenantContext } from '../lib/tenant-context';
+
+function firstHeader(value: string | string[] | undefined): string | undefined {
+  if (Array.isArray(value)) {
+    return value[0];
+  }
+  return value;
+}
+
+function normalizedSlug(value: string | string[] | undefined): string | null {
+  const header = firstHeader(value)?.trim().toLowerCase();
+  return header ? header : null;
+}
+
+export async function registerTenantContext(app: FastifyInstance): Promise<void> {
+  const domain = getEnv().domain;
+
+  app.addHook('onRequest', (request, _reply, done) => {
+    if (
+      request.url === '/health' ||
+      request.url.startsWith('/docs') ||
+      request.url.startsWith('/documentation')
+    ) {
+      done();
+      return;
+    }
+
+    const forwardedHost = domain.trustProxy
+      ? firstHeader(request.headers['x-forwarded-host'])
+      : undefined;
+    const host = forwardedHost ?? request.headers.host ?? '';
+    const resolved = resolveHost(host, domain.baseDomain, domain.adminSubdomain);
+
+    if (resolved.kind === 'invalid') {
+      done(badRequest('Host tidak dikenali. Gunakan subdomain tenant atau admin yang valid.'));
+      return;
+    }
+
+    if (resolved.kind === 'admin') {
+      runWithTenantContext({ source: 'host' }, () => done());
+      return;
+    }
+
+    const headerSlug = normalizedSlug(request.headers['x-tenant-slug']);
+    let slug: string;
+
+    if (resolved.kind === 'root') {
+      if (!headerSlug) {
+        runWithTenantContext({ source: 'host' }, () => done());
+        return;
+      }
+
+      const headerResolved = resolveHost(
+        `${headerSlug}.${domain.baseDomain}`,
+        domain.baseDomain,
+        domain.adminSubdomain,
+      );
+
+      if (headerResolved.kind !== 'tenant' || headerResolved.slug !== headerSlug) {
+        done(badRequest('Header tenant tidak valid.'));
+        return;
+      }
+
+      slug = headerResolved.slug;
+    } else {
+      slug = resolved.slug;
+
+      if (headerSlug) {
+        const headerResolved = resolveHost(
+          `${headerSlug}.${domain.baseDomain}`,
+          domain.baseDomain,
+          domain.adminSubdomain,
+        );
+
+        if (headerResolved.kind !== 'tenant' || headerResolved.slug !== headerSlug) {
+          done(badRequest('Header tenant tidak valid.'));
+          return;
+        }
+
+        if (slug !== headerResolved.slug) {
+          done(badRequest('Header tenant tidak cocok dengan Host.'));
+          return;
+        }
+      }
+    }
+
+    prismaAdmin.tenant
+      .findUnique({
+        where: { slug },
+        select: { id: true, slug: true },
+      })
+      .then((tenant) => {
+        if (!tenant) {
+          done(notFound(`Tenant ${slug} tidak ditemukan atau sudah tidak aktif.`));
+          return;
+        }
+
+        runWithTenantContext(
+          { tenantId: tenant.id, tenantSlug: tenant.slug, source: 'host' },
+          () => done(),
+        );
+      })
+      .catch((error: unknown) => done(error as Error));
+  });
+}

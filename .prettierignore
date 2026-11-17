@@ -1,0 +1,9 @@
+node_modules
+dist
+.next
+out
+coverage
+.turbo
+pnpm-lock.yaml
+packages/db/prisma/migrations
+*.html

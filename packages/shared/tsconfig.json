@@ -1,0 +1,9 @@
+{
+  "extends": "@pos/config/tsconfig/node.json",
+  "compilerOptions": {
+    "baseUrl": ".",
+    "noEmit": true
+  },
+  "include": ["src/**/*.ts"],
+  "exclude": ["dist", "node_modules"]
+}

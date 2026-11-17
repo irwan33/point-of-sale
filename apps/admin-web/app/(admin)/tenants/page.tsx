@@ -1,0 +1,571 @@
+'use client';
+
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  FEATURE_LABELS,
+  TENANT_STATUSES,
+  TENANT_STATUS_LABELS,
+  formatIDR,
+  type FeatureCode,
+  type PlanLimitDetails,
+  type PlanSummary,
+  type TenantStatus,
+  type TenantSummary,
+} from '@pos/shared';
+import {
+  Badge,
+  Button,
+  EmptyState,
+  ErrorState,
+  Field,
+  Input,
+  LoadingState,
+  Modal,
+  PageHeader,
+  Select,
+  Table,
+  Td,
+  Th,
+  Tr,
+  useToast,
+} from '@pos/ui';
+import { useEffect, useState } from 'react';
+
+import { AdminApiError, adminFetch, getAdminErrorMessage } from '@/lib/api';
+import { formatDate, tenantStatusTone } from '@/lib/format';
+import type { TenantDetailResponse } from '@/lib/types';
+
+type StatusFilter = '' | TenantStatus;
+
+interface CreateForm {
+  name: string;
+  slug: string;
+  ownerName: string;
+  planId: string;
+  trialDays: string;
+}
+
+const emptyCreate: CreateForm = {
+  name: '',
+  slug: '',
+  ownerName: '',
+  planId: '',
+  trialDays: '14',
+};
+
+export default function AdminTenantsPage() {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  const [q, setQ] = useState('');
+  const [status, setStatus] = useState<StatusFilter>('');
+  const [planId, setPlanId] = useState('');
+  const [createOpen, setCreateOpen] = useState(false);
+  const [createForm, setCreateForm] = useState<CreateForm>(emptyCreate);
+  const [detailId, setDetailId] = useState<string | null>(null);
+  const [selectedPlanId, setSelectedPlanId] = useState('');
+  const [detailError, setDetailError] = useState('');
+
+  const plansQuery = useQuery({
+    queryKey: ['admin', 'plans'],
+    queryFn: () => adminFetch<PlanSummary[]>('/admin/plans'),
+  });
+
+  const tenantsQuery = useQuery({
+    queryKey: ['admin', 'tenants', q, status, planId],
+    queryFn: () => {
+      const params = new URLSearchParams({ limit: '100' });
+      if (q) params.set('q', q);
+      if (status) params.set('status', status);
+      if (planId) params.set('planId', planId);
+      return adminFetch<TenantSummary[]>(`/admin/tenants?${params.toString()}`);
+    },
+  });
+
+  const detailQuery = useQuery({
+    queryKey: ['admin', 'tenant', detailId],
+    queryFn: () => adminFetch<TenantDetailResponse>(`/admin/tenants/${detailId}`),
+    enabled: Boolean(detailId),
+  });
+
+  const plans = plansQuery.data ?? [];
+  const tenants = tenantsQuery.data ?? [];
+
+  useEffect(() => {
+    const plan = detailQuery.data?.tenant.plan;
+    if (plan) {
+      setSelectedPlanId(plan.id);
+    }
+  }, [detailQuery.data?.tenant.plan]);
+
+  function invalidate(tenantId?: string) {
+    void queryClient.invalidateQueries({ queryKey: ['admin', 'tenants'] });
+    void queryClient.invalidateQueries({ queryKey: ['admin', 'dashboard'] });
+    if (tenantId) {
+      void queryClient.invalidateQueries({
+        queryKey: ['admin', 'tenant', tenantId],
+      });
+    }
+  }
+
+  const createMutation = useMutation({
+    mutationFn: async () =>
+      adminFetch<TenantSummary>('/admin/tenants', {
+        method: 'POST',
+        body: {
+          name: createForm.name,
+          slug: createForm.slug,
+          ownerName: createForm.ownerName,
+          planId: createForm.planId,
+          trialDays: Number(createForm.trialDays) || 14,
+        },
+      }),
+    onSuccess: (tenant) => {
+      toast(`Tenant ${tenant.name} dibuat.`, 'success');
+      setCreateOpen(false);
+      setCreateForm(emptyCreate);
+      invalidate(tenant.id);
+    },
+    onError: (error) => toast(getAdminErrorMessage(error), 'error'),
+  });
+
+  const planMutation = useMutation({
+    mutationFn: async () => {
+      if (!detailId) {
+        throw new Error('Tenant tidak ditemukan.');
+      }
+      return adminFetch<TenantSummary>(`/admin/tenants/${detailId}/plan`, {
+        method: 'PATCH',
+        body: { planId: selectedPlanId },
+      });
+    },
+    onSuccess: () => {
+      toast('Paket tenant diperbarui.', 'success');
+      setDetailError('');
+      invalidate(detailId ?? undefined);
+    },
+    onError: (error) => {
+      if (error instanceof AdminApiError && error.code === 'PLAN_LIMIT') {
+        const details = error.details as PlanLimitDetails;
+        setDetailError(
+          details?.violations
+            .map(
+              (violation) => `${violation.resource}: ${violation.usage}/${violation.limit ?? '∞'}`,
+            )
+            .join(' · ') || error.message,
+        );
+        toast('Downgrade diblokir oleh batas paket.', 'error');
+      } else {
+        setDetailError(getAdminErrorMessage(error));
+        toast(getAdminErrorMessage(error), 'error');
+      }
+    },
+  });
+
+  const extendMutation = useMutation({
+    mutationFn: async () => {
+      if (!detailId) {
+        throw new Error('Tenant tidak ditemukan.');
+      }
+      return adminFetch<TenantSummary>(`/admin/tenants/${detailId}/extend`, {
+        method: 'POST',
+        body: { days: 30 },
+      });
+    },
+    onSuccess: () => {
+      toast('Masa langganan diperpanjang 30 hari.', 'success');
+      invalidate(detailId ?? undefined);
+    },
+    onError: (error) => toast(getAdminErrorMessage(error), 'error'),
+  });
+
+  const statusMutation = useMutation({
+    mutationFn: async (nextStatus: TenantStatus) => {
+      if (!detailId) {
+        throw new Error('Tenant tidak ditemukan.');
+      }
+      return adminFetch<TenantSummary>(`/admin/tenants/${detailId}/status`, {
+        method: 'PATCH',
+        body: { status: nextStatus, reason: 'Diubah dari dashboard admin' },
+      });
+    },
+    onSuccess: () => {
+      toast('Status tenant diperbarui.', 'success');
+      invalidate(detailId ?? undefined);
+    },
+    onError: (error) => toast(getAdminErrorMessage(error), 'error'),
+  });
+
+  function openCreate() {
+    setCreateForm({
+      ...emptyCreate,
+      planId: plans[0]?.id ?? '',
+    });
+    setCreateOpen(true);
+  }
+
+  const detail = detailQuery.data;
+  const detailTenant = detail?.tenant;
+  const entitlements = detail?.entitlements;
+
+  return (
+    <div>
+      <PageHeader
+        title="Tenant"
+        description="Kelola tenant, paket, langganan, dan status akses."
+        actions={
+          <>
+            <Button size="sm" onClick={() => void tenantsQuery.refetch()}>
+              Muat ulang
+            </Button>
+            <Button size="sm" variant="dark" onClick={openCreate}>
+              + Tenant baru
+            </Button>
+          </>
+        }
+      />
+
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <Input
+          value={q}
+          onChange={(event) => setQ(event.target.value)}
+          placeholder="Cari tenant atau pemilik"
+          className="max-w-[260px]"
+          aria-label="Cari tenant"
+        />
+        <Select
+          value={status}
+          onChange={(event) => setStatus(event.target.value as StatusFilter)}
+          className="w-auto"
+          aria-label="Filter status"
+        >
+          <option value="">Semua status</option>
+          {TENANT_STATUSES.map((item) => (
+            <option key={item} value={item}>
+              {TENANT_STATUS_LABELS[item]}
+            </option>
+          ))}
+        </Select>
+        <Select
+          value={planId}
+          onChange={(event) => setPlanId(event.target.value)}
+          className="w-auto"
+          aria-label="Filter paket"
+        >
+          <option value="">Semua paket</option>
+          {plans.map((plan) => (
+            <option key={plan.id} value={plan.id}>
+              {plan.name}
+            </option>
+          ))}
+        </Select>
+        <span className="ml-auto text-[10px] text-muted">{tenants.length} tenant</span>
+      </div>
+
+      {tenantsQuery.isLoading && <LoadingState label="Memuat tenant..." />}
+      {tenantsQuery.isError && (
+        <ErrorState
+          description={getAdminErrorMessage(tenantsQuery.error)}
+          action={
+            <Button size="sm" onClick={() => void tenantsQuery.refetch()}>
+              Coba lagi
+            </Button>
+          }
+        />
+      )}
+      {!tenantsQuery.isLoading && !tenantsQuery.isError && tenants.length === 0 && (
+        <EmptyState
+          title="Tidak ada tenant"
+          description="Ubah filter atau tambahkan tenant baru."
+        />
+      )}
+
+      {tenants.length > 0 && (
+        <Table>
+          <thead>
+            <tr>
+              <Th>Tenant</Th>
+              <Th>Paket</Th>
+              <Th>Status</Th>
+              <Th>Berakhir</Th>
+              <Th align="right">Pemakaian</Th>
+              <Th />
+            </tr>
+          </thead>
+          <tbody>
+            {tenants.map((tenant) => (
+              <Tr key={tenant.id}>
+                <Td>
+                  <b>{tenant.name}</b>
+                  <div className="text-[10px] text-muted">
+                    {tenant.ownerName || '-'} · {tenant.slug}
+                  </div>
+                </Td>
+                <Td>
+                  {tenant.plan.name}
+                  <div className="text-[10px] text-muted">{formatIDR(tenant.plan.price)}/bln</div>
+                </Td>
+                <Td>
+                  <Badge tone={tenantStatusTone(tenant.status)}>
+                    {TENANT_STATUS_LABELS[tenant.status]}
+                  </Badge>
+                </Td>
+                <Td>{formatDate(tenant.subscriptionEndsAt)}</Td>
+                <Td align="right">
+                  {tenant.usage.outlets} outlet · {tenant.usage.staff} staf ·{' '}
+                  {tenant.usage.products} produk
+                </Td>
+                <Td align="right">
+                  <Button
+                    size="sm"
+                    onClick={() => {
+                      setDetailError('');
+                      setDetailId(tenant.id);
+                    }}
+                  >
+                    Buka
+                  </Button>
+                </Td>
+              </Tr>
+            ))}
+          </tbody>
+        </Table>
+      )}
+
+      <Modal
+        open={createOpen}
+        onClose={() => setCreateOpen(false)}
+        title="Tenant baru"
+        description="Tenant baru dibuat dalam status Trial."
+        size="sm"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setCreateOpen(false)} className="flex-1">
+              Batal
+            </Button>
+            <Button
+              variant="dark"
+              className="flex-1"
+              onClick={() => createMutation.mutate()}
+              disabled={
+                createMutation.isPending ||
+                !createForm.name ||
+                !createForm.slug ||
+                !createForm.planId
+              }
+            >
+              Buat tenant
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-2">
+          <Field label="Nama tenant">
+            <Input
+              value={createForm.name}
+              onChange={(event) =>
+                setCreateForm((current) => ({ ...current, name: event.target.value }))
+              }
+            />
+          </Field>
+          <Field label="Slug subdomain">
+            <Input
+              value={createForm.slug}
+              onChange={(event) =>
+                setCreateForm((current) => ({
+                  ...current,
+                  slug: event.target.value.toLowerCase(),
+                }))
+              }
+              placeholder="kopi-senja"
+            />
+          </Field>
+          <Field label="Nama pemilik">
+            <Input
+              value={createForm.ownerName}
+              onChange={(event) =>
+                setCreateForm((current) => ({
+                  ...current,
+                  ownerName: event.target.value,
+                }))
+              }
+            />
+          </Field>
+          <Field label="Paket">
+            <Select
+              value={createForm.planId}
+              onChange={(event) =>
+                setCreateForm((current) => ({
+                  ...current,
+                  planId: event.target.value,
+                }))
+              }
+            >
+              {plans.map((plan) => (
+                <option key={plan.id} value={plan.id}>
+                  {plan.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="Masa trial (hari)">
+            <Input
+              type="number"
+              min={1}
+              max={90}
+              value={createForm.trialDays}
+              onChange={(event) =>
+                setCreateForm((current) => ({
+                  ...current,
+                  trialDays: event.target.value,
+                }))
+              }
+            />
+          </Field>
+        </div>
+      </Modal>
+
+      <Modal
+        open={Boolean(detailId)}
+        onClose={() => setDetailId(null)}
+        title={detailTenant ? detailTenant.name : 'Detail tenant'}
+        description={
+          detailTenant
+            ? `${detailTenant.slug} · ${detailTenant.ownerName || 'Tanpa pemilik'}`
+            : undefined
+        }
+        size="lg"
+        footer={
+          <Button variant="ghost" onClick={() => setDetailId(null)} className="flex-1">
+            Tutup
+          </Button>
+        }
+      >
+        {detailQuery.isLoading && <LoadingState label="Memuat tenant..." />}
+        {detailQuery.isError && (
+          <ErrorState description={getAdminErrorMessage(detailQuery.error)} />
+        )}
+
+        {detailTenant && entitlements && (
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge tone={tenantStatusTone(detailTenant.status)}>
+                {TENANT_STATUS_LABELS[detailTenant.status]}
+              </Badge>
+              <Badge tone="muted">{detailTenant.plan.name}</Badge>
+              <span className="text-[10px] text-muted">
+                Berakhir {formatDate(detailTenant.subscriptionEndsAt)}
+              </span>
+            </div>
+
+            <div className="grid gap-2 sm:grid-cols-3">
+              {(
+                [
+                  ['outlets', 'Outlet'],
+                  ['staff', 'Staf'],
+                  ['products', 'Produk'],
+                ] as const
+              ).map(([resource, label]) => {
+                const usage = detailTenant.usage[resource];
+                const limit = entitlements.limits[resource];
+                return (
+                  <div key={resource} className="rounded-lg border border-line p-3">
+                    <span className="text-[10px] text-muted">{label}</span>
+                    <b className="mt-1 block text-[16px]">
+                      {usage}
+                      <span className="text-[11px] font-normal text-muted"> / {limit ?? '∞'}</span>
+                    </b>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div>
+              <h3 className="mb-1 text-[11px] font-bold">Fitur aktif</h3>
+              <div className="flex flex-wrap gap-1.5">
+                {(Object.keys(FEATURE_LABELS) as FeatureCode[]).map((code) => (
+                  <Badge key={code} tone={entitlements.features[code] ? 'ok' : 'muted'}>
+                    {FEATURE_LABELS[code]}
+                  </Badge>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid gap-2 sm:grid-cols-2">
+              <Field label="Paket">
+                <Select
+                  value={selectedPlanId}
+                  onChange={(event) => setSelectedPlanId(event.target.value)}
+                >
+                  {plans.map((plan) => (
+                    <option key={plan.id} value={plan.id}>
+                      {plan.name} · {formatIDR(plan.price)}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+              <div className="flex items-end">
+                <Button
+                  variant="dark"
+                  className="w-full"
+                  onClick={() => planMutation.mutate()}
+                  disabled={
+                    planMutation.isPending ||
+                    !selectedPlanId ||
+                    selectedPlanId === detailTenant.plan.id
+                  }
+                >
+                  Simpan paket
+                </Button>
+              </div>
+            </div>
+
+            {detailError && (
+              <div className="rounded-lg border border-[#f0d6d6] bg-[#fbf3f3] p-3 text-[10px] text-out">
+                {detailError}
+              </div>
+            )}
+
+            <div className="flex flex-wrap gap-2 border-t border-line pt-3">
+              <Button
+                size="sm"
+                onClick={() => extendMutation.mutate()}
+                disabled={extendMutation.isPending}
+              >
+                Perpanjang 30 hari
+              </Button>
+              {detailTenant.status === 'SUSPENDED' ? (
+                <Button
+                  size="sm"
+                  variant="dark"
+                  onClick={() => statusMutation.mutate('ACTIVE')}
+                  disabled={statusMutation.isPending}
+                >
+                  Aktifkan kembali
+                </Button>
+              ) : detailTenant.status !== 'TERMINATED' ? (
+                <Button
+                  size="sm"
+                  variant="danger"
+                  onClick={() => statusMutation.mutate('SUSPENDED')}
+                  disabled={statusMutation.isPending}
+                >
+                  Tangguhkan
+                </Button>
+              ) : (
+                <span className="text-[10px] text-muted">
+                  Tenant berhenti; data menunggu retensi.
+                </span>
+              )}
+            </div>
+
+            {detailTenant.notes && (
+              <p className="rounded-lg border border-line bg-soft p-3 text-[10px] text-muted">
+                Catatan internal: {detailTenant.notes}
+              </p>
+            )}
+          </div>
+        )}
+      </Modal>
+    </div>
+  );
+}

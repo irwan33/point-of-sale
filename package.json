@@ -1,0 +1,36 @@
+{
+  "name": "pos",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@9.9.0",
+  "engines": {
+    "node": ">=20.11.0",
+    "pnpm": ">=9.0.0"
+  },
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "test": "turbo run test",
+    "typecheck": "turbo run typecheck",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "db:generate": "dotenv -e .env -- pnpm --filter @pos/db run prisma:generate",
+    "db:migrate": "dotenv -e .env -- pnpm --filter @pos/db run prisma:migrate:deploy && dotenv -e .env -- pnpm --filter @pos/db run rls:setup",
+    "db:migrate:dev": "dotenv -e .env -- pnpm --filter @pos/db run prisma:migrate:dev",
+    "db:seed": "dotenv -e .env -- pnpm --filter @pos/db run seed",
+    "db:studio": "dotenv -e .env -- pnpm --filter @pos/db run prisma:studio",
+    "db:rls:setup": "dotenv -e .env -- pnpm --filter @pos/db run rls:setup",
+    "dev:proxy": "pnpm --filter @pos/shared build && dotenv -e .env -- node scripts/dev-proxy.mjs",
+    "test:e2e": "playwright test",
+    "test:e2e:headed": "playwright test --headed"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.49.1",
+    "@pos/config": "workspace:*",
+    "dotenv-cli": "^7.4.4",
+    "prettier": "^3.3.3",
+    "turbo": "^2.1.1",
+    "typescript": "^5.5.4"
+  }
+}

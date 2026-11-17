@@ -1,0 +1,188 @@
+import { z } from 'zod';
+
+import { ORDER_CHANNELS } from '../constants/channels';
+import { ORDER_STATUSES, ORDER_TYPES, PAYMENT_METHODS, PAYMENT_STATUSES } from '../constants/order';
+import {
+  MAX_DISCOUNT_PERCENT,
+  MAX_ITEM_NOTE_LENGTH,
+  MAX_ORDER_NOTE_LENGTH,
+} from '../constants/limits';
+import {
+  customerPhoneSchema,
+  dateSchema,
+  idempotencyKeySchema,
+  optionalBooleanQuerySchema,
+  paginationQuerySchema,
+  positiveMoneySchema,
+  uuidSchema,
+} from './common';
+
+export const orderChannelSchema = z.enum(ORDER_CHANNELS);
+export const orderTypeSchema = z.enum(ORDER_TYPES);
+export const orderStatusSchema = z.enum(ORDER_STATUSES);
+export const paymentStatusSchema = z.enum(PAYMENT_STATUSES);
+export const paymentMethodSchema = z.enum(PAYMENT_METHODS);
+export const publicPaymentModeSchema = z.enum(['CASHIER', 'NOW']);
+
+export const orderLineSchema = z.object({
+  productId: uuidSchema,
+  quantity: z.number().int().positive().max(999),
+  modifierIds: z.array(uuidSchema).default([]),
+  note: z.string().trim().max(MAX_ITEM_NOTE_LENGTH).default(''),
+});
+
+export const orderCustomerSchema = z.object({
+  name: z.string().trim().min(2, 'Nama minimal 2 karakter').max(80),
+  phone: customerPhoneSchema,
+});
+
+export const createOrderSchema = z
+  .object({
+    idempotencyKey: idempotencyKeySchema,
+    channel: orderChannelSchema,
+    type: orderTypeSchema,
+    tableId: uuidSchema.optional(),
+    tableSessionId: uuidSchema.optional(),
+    customer: orderCustomerSchema.optional(),
+    note: z.string().trim().max(MAX_ORDER_NOTE_LENGTH).default(''),
+    discountPercent: z.number().finite().min(0).max(MAX_DISCOUNT_PERCENT).default(0),
+    paymentMethod: paymentMethodSchema.default('CASH'),
+    lines: z.array(orderLineSchema).min(1, 'Keranjang tidak boleh kosong'),
+  })
+  .superRefine((value, context) => {
+    if (value.type === 'DINE_IN' && !value.tableId) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Pesanan dine-in wajib memilih meja',
+        path: ['tableId'],
+      });
+    }
+
+    if (value.channel === 'WEBSITE' && !value.customer) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Pesanan website wajib mengisi nama dan nomor telepon',
+        path: ['customer'],
+      });
+    }
+
+    if (value.channel === 'WEBSITE' && !value.tableId) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Pesanan website wajib memilih nomor meja',
+        path: ['tableId'],
+      });
+    }
+  });
+
+export const publicCreateOrderSchema = z
+  .object({
+    idempotencyKey: idempotencyKeySchema,
+    channel: z.enum(['TABLE_QR', 'WEBSITE']),
+    tableToken: z.string().trim().min(8).max(128).optional(),
+    tableId: uuidSchema.optional(),
+    customer: orderCustomerSchema.optional(),
+    note: z.string().trim().max(MAX_ORDER_NOTE_LENGTH).default(''),
+    paymentMode: publicPaymentModeSchema.default('CASHIER'),
+    lines: z.array(orderLineSchema).min(1, 'Keranjang tidak boleh kosong'),
+  })
+  .superRefine((value, context) => {
+    if (value.channel === 'TABLE_QR' && !value.tableToken) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Token QR meja wajib diisi',
+        path: ['tableToken'],
+      });
+    }
+
+    if (value.channel === 'WEBSITE' && !value.customer) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Nama dan nomor telepon wajib diisi',
+        path: ['customer'],
+      });
+    }
+
+    if (value.channel === 'WEBSITE' && !value.tableId) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Nomor meja wajib dipilih',
+        path: ['tableId'],
+      });
+    }
+  });
+
+export const orderListQuerySchema = paginationQuerySchema
+  .extend({
+    channel: orderChannelSchema.optional(),
+    status: orderStatusSchema.optional(),
+    paymentStatus: paymentStatusSchema.optional(),
+    tableId: uuidSchema.optional(),
+    tableSessionId: uuidSchema.optional(),
+    q: z.string().trim().max(120).optional(),
+    from: dateSchema.optional(),
+    to: dateSchema.optional(),
+    activeOnly: optionalBooleanQuerySchema,
+  })
+  .refine(
+    (value) => !value.from || !value.to || value.from <= value.to,
+    'Rentang tanggal tidak valid',
+  );
+
+export const updateOrderStatusSchema = z.object({
+  status: orderStatusSchema,
+  note: z.string().trim().max(200).default(''),
+});
+
+export const cancelOrderSchema = z.object({
+  reason: z.string().trim().min(1, 'Alasan pembatalan wajib diisi').max(200),
+  returnStock: z.boolean().default(false),
+});
+
+export const recordPaymentSchema = z.object({
+  method: z.enum(['CASH', 'QRIS', 'CARD']),
+  amount: positiveMoneySchema.optional(),
+  reference: z.string().trim().max(120).optional(),
+});
+
+export const refundOrderSchema = z.object({
+  reason: z.string().trim().min(1, 'Alasan refund wajib diisi').max(200),
+});
+
+export const publicSessionSchema = z.object({
+  tableToken: z.string().trim().min(8).max(128),
+});
+
+export const publicServiceRequestSchema = z.object({
+  tableToken: z.string().trim().min(8).max(128),
+  sessionId: uuidSchema.optional(),
+  type: z.enum(['WAITER', 'BILL']),
+});
+
+export const publicOrderLookupQuerySchema = z.object({
+  token: z.string().trim().max(128).optional(),
+  sessionId: uuidSchema.optional(),
+});
+
+export const publicOrderPaySchema = z.object({
+  method: z.enum(['QRIS', 'CASH', 'CARD']).default('QRIS'),
+});
+
+export type OrderChannelInput = z.infer<typeof orderChannelSchema>;
+export type OrderTypeInput = z.infer<typeof orderTypeSchema>;
+export type OrderStatusInput = z.infer<typeof orderStatusSchema>;
+export type PaymentStatusInput = z.infer<typeof paymentStatusSchema>;
+export type PaymentMethodInput = z.infer<typeof paymentMethodSchema>;
+export type OrderLineInput = z.infer<typeof orderLineSchema>;
+export type OrderCustomerInput = z.infer<typeof orderCustomerSchema>;
+export type CreateOrderInput = z.infer<typeof createOrderSchema>;
+export type PublicCreateOrderInput = z.infer<typeof publicCreateOrderSchema>;
+export type OrderListQueryInput = z.infer<typeof orderListQuerySchema>;
+export type UpdateOrderStatusInput = z.infer<typeof updateOrderStatusSchema>;
+export type CancelOrderInput = z.infer<typeof cancelOrderSchema>;
+export type RecordPaymentInput = z.infer<typeof recordPaymentSchema>;
+export type RefundOrderInput = z.infer<typeof refundOrderSchema>;
+export type PublicSessionInput = z.infer<typeof publicSessionSchema>;
+export type PublicServiceRequestInput = z.infer<typeof publicServiceRequestSchema>;
+export type PublicOrderLookupQueryInput = z.infer<typeof publicOrderLookupQuerySchema>;
+export type PublicOrderPayInput = z.infer<typeof publicOrderPaySchema>;

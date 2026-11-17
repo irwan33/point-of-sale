@@ -1,0 +1,286 @@
+import {
+  changePinSchema,
+  createStaffSchema,
+  setStaffStatusSchema,
+  staffIdParamSchema,
+  staffListQuerySchema,
+  updateStaffSchema,
+} from '@pos/shared';
+
+import { actorFromUser } from '../../lib/actor';
+import { writeAudit } from '../../lib/audit';
+import { conflict, notFound } from '../../lib/errors';
+import { assertUsageLimitTx } from '../../lib/entitlements';
+import { success } from '../../lib/http';
+import { hashPin } from '../../lib/password';
+import { prisma } from '../../lib/prisma';
+import { serializeStaff } from '../../lib/serialization';
+import { getStoreContext } from '../../lib/store';
+import { withTenantLimitLock } from '../../lib/transaction';
+import type { AppInstance } from '../../types';
+
+async function assertOwnerSafety(
+  staffId: string,
+  storeId: string,
+  currentUserId: string,
+  nextRole: 'OWNER' | 'MANAGER' | 'CASHIER' | 'KITCHEN' | undefined,
+  nextActive: boolean | undefined,
+): Promise<void> {
+  if (staffId === currentUserId && nextActive === false) {
+    throw conflict('Anda tidak dapat menonaktifkan akun yang sedang dipakai.');
+  }
+
+  const staff = await prisma.staff.findFirst({
+    where: { id: staffId, storeId },
+  });
+
+  if (!staff) {
+    throw notFound('Staf tidak ditemukan.');
+  }
+
+  const losesOwnerRole = staff.role === 'OWNER' && nextRole !== undefined && nextRole !== 'OWNER';
+  const becomesInactive = staff.role === 'OWNER' && nextActive === false;
+
+  if (losesOwnerRole || becomesInactive) {
+    const remainingOwners = await prisma.staff.count({
+      where: {
+        storeId,
+        role: 'OWNER',
+        isActive: true,
+        id: { not: staff.id },
+      },
+    });
+
+    if (remainingOwners === 0) {
+      throw conflict('Minimal satu Owner harus tetap aktif.');
+    }
+  }
+}
+
+export async function staffRoutes(app: AppInstance): Promise<void> {
+  app.get(
+    '/staff',
+    {
+      preHandler: [app.requirePermission('manage_staff')],
+      schema: {
+        tags: ['Staff'],
+        summary: 'Daftar staf',
+        security: [{ bearerAuth: [] }],
+        querystring: staffListQuerySchema,
+      },
+    },
+    async (request) => {
+      const store = await getStoreContext();
+      const { page, limit, role, active, q } = request.query;
+      const where = {
+        storeId: store.id,
+        ...(role ? { role } : {}),
+        ...(active === undefined ? {} : { isActive: active }),
+        ...(q ? { name: { contains: q, mode: 'insensitive' as const } } : {}),
+      };
+
+      const [total, staff] = await Promise.all([
+        prisma.staff.count({ where }),
+        prisma.staff.findMany({
+          where,
+          orderBy: [{ role: 'asc' }, { name: 'asc' }],
+          skip: (page - 1) * limit,
+          take: limit,
+        }),
+      ]);
+
+      return success(staff.map(serializeStaff), {
+        page,
+        limit,
+        total,
+        totalPages: total === 0 ? 0 : Math.ceil(total / limit),
+      });
+    },
+  );
+
+  app.post(
+    '/staff',
+    {
+      preHandler: [app.requirePermission('manage_staff')],
+      schema: {
+        tags: ['Staff'],
+        summary: 'Tambah staf',
+        security: [{ bearerAuth: [] }],
+        body: createStaffSchema,
+      },
+    },
+    async (request) => {
+      const store = await getStoreContext();
+      const pinHash = await hashPin(request.body.pin);
+      const staff = await withTenantLimitLock(store.tenantId, async (tx) => {
+        await assertUsageLimitTx(tx, store.tenantId, 'staff', 1, 'create');
+        return tx.staff.create({
+          data: {
+            tenantId: store.tenantId,
+            storeId: store.id,
+            name: request.body.name,
+            role: request.body.role,
+            pinHash,
+            isActive: true,
+            mustChangePin: true,
+            pinUpdatedAt: null,
+          },
+        });
+      });
+
+      await writeAudit(
+        actorFromUser(request.user),
+        `Staf baru ${staff.name} ditambahkan`,
+        'staff',
+        staff.id,
+      );
+
+      return success(serializeStaff(staff));
+    },
+  );
+
+  app.patch(
+    '/staff/:id',
+    {
+      preHandler: [app.requirePermission('manage_staff')],
+      schema: {
+        tags: ['Staff'],
+        summary: 'Ubah data staf',
+        security: [{ bearerAuth: [] }],
+        params: staffIdParamSchema,
+        body: updateStaffSchema,
+      },
+    },
+    async (request) => {
+      const store = await getStoreContext();
+      await assertOwnerSafety(
+        request.params.id,
+        store.id,
+        request.user.sub,
+        request.body.role,
+        request.body.isActive,
+      );
+
+      const staff = await withTenantLimitLock(store.tenantId, async (tx) => {
+        const current = await tx.staff.findFirst({
+          where: { id: request.params.id, storeId: store.id },
+          select: { isActive: true },
+        });
+
+        if (!current) {
+          throw notFound('Staf tidak ditemukan.');
+        }
+
+        if (request.body.isActive === true && !current.isActive) {
+          await assertUsageLimitTx(tx, store.tenantId, 'staff', 1, 'reactivate');
+        }
+
+        return tx.staff.update({
+          where: { id: request.params.id },
+          data: request.body,
+        });
+      });
+
+      await writeAudit(
+        actorFromUser(request.user),
+        `Data staf ${staff.name} diubah`,
+        'staff',
+        staff.id,
+      );
+
+      return success(serializeStaff(staff));
+    },
+  );
+
+  app.patch(
+    '/staff/:id/status',
+    {
+      preHandler: [app.requirePermission('manage_staff')],
+      schema: {
+        tags: ['Staff'],
+        summary: 'Aktifkan atau nonaktifkan staf',
+        security: [{ bearerAuth: [] }],
+        params: staffIdParamSchema,
+        body: setStaffStatusSchema,
+      },
+    },
+    async (request) => {
+      const store = await getStoreContext();
+      await assertOwnerSafety(
+        request.params.id,
+        store.id,
+        request.user.sub,
+        undefined,
+        request.body.isActive,
+      );
+
+      const staff = await withTenantLimitLock(store.tenantId, async (tx) => {
+        const current = await tx.staff.findFirst({
+          where: { id: request.params.id, storeId: store.id },
+          select: { isActive: true },
+        });
+
+        if (!current) {
+          throw notFound('Staf tidak ditemukan.');
+        }
+
+        if (request.body.isActive && !current.isActive) {
+          await assertUsageLimitTx(tx, store.tenantId, 'staff', 1, 'reactivate');
+        }
+
+        return tx.staff.update({
+          where: { id: request.params.id },
+          data: { isActive: request.body.isActive },
+        });
+      });
+
+      await writeAudit(
+        actorFromUser(request.user),
+        `Staf ${staff.name} ${staff.isActive ? 'diaktifkan' : 'dinonaktifkan'}`,
+        'staff',
+        staff.id,
+      );
+
+      return success(serializeStaff(staff));
+    },
+  );
+
+  app.post(
+    '/staff/:id/pin',
+    {
+      preHandler: [app.requirePermission('manage_staff')],
+      schema: {
+        tags: ['Staff'],
+        summary: 'Ubah PIN staf',
+        security: [{ bearerAuth: [] }],
+        params: staffIdParamSchema,
+        body: changePinSchema,
+      },
+    },
+    async (request) => {
+      const store = await getStoreContext();
+      const staff = await prisma.staff.findFirst({
+        where: { id: request.params.id, storeId: store.id },
+      });
+
+      if (!staff) {
+        throw notFound('Staf tidak ditemukan.');
+      }
+
+      const pinHash = await hashPin(request.body.pin);
+      const updated = await prisma.staff.update({
+        where: { id: staff.id },
+        data: { pinHash },
+      });
+
+      await writeAudit(
+        actorFromUser(request.user),
+        `PIN staf ${staff.name} diubah`,
+        'staff',
+        staff.id,
+      );
+
+      return success(serializeStaff(updated));
+    },
+  );
+}

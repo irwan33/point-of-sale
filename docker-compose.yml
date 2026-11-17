@@ -1,0 +1,125 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: pos-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-pos}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-pos}
+      POSTGRES_DB: ${POSTGRES_DB:-pos}
+    ports:
+      - '${POSTGRES_PORT:-5432}:5432'
+    volumes:
+      - pos_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-pos} -d ${POSTGRES_DB:-pos}']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    container_name: pos-api
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      API_HOST: 0.0.0.0
+      API_PORT: 4000
+      DATABASE_URL: postgresql://${POSTGRES_USER:-pos}:${POSTGRES_PASSWORD:-pos}@db:5432/${POSTGRES_DB:-pos}?schema=public
+      APP_DATABASE_URL: postgresql://${APP_DB_USER:-pos_app}:${APP_DB_PASSWORD:-change-me-app-db-password}@db:5432/${POSTGRES_DB:-pos}?schema=public
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET wajib diisi di .env}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-12h}
+      ADMIN_JWT_SECRET: ${ADMIN_JWT_SECRET:?ADMIN_JWT_SECRET wajib diisi di .env}
+      ADMIN_JWT_EXPIRES_IN: ${ADMIN_JWT_EXPIRES_IN:-15m}
+      REFRESH_TOKEN_DAYS: ${REFRESH_TOKEN_DAYS:-30}
+      CORS_ORIGIN: ${CORS_ORIGIN:-}
+      PUBLIC_APP_URL: ${PUBLIC_APP_URL:-http://localhost:3000}
+      BASE_DOMAIN: ${BASE_DOMAIN:?BASE_DOMAIN wajib diisi di .env}
+      ADMIN_SUBDOMAIN: ${ADMIN_SUBDOMAIN:-admin}
+      TRUST_PROXY: 'true'
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      RATE_LIMIT_MAX: ${RATE_LIMIT_MAX:-300}
+      RATE_LIMIT_WINDOW: ${RATE_LIMIT_WINDOW:-1 minute}
+      ENABLE_DEV_ROUTES: 'false'
+      STORAGE_DIR: /app/storage
+      BILLING_JOB_ENABLED: ${BILLING_JOB_ENABLED:-true}
+      BILLING_JOB_INTERVAL_MINUTES: ${BILLING_JOB_INTERVAL_MINUTES:-60}
+      INVOICE_DUE_DAYS: ${INVOICE_DUE_DAYS:-7}
+      INVOICE_PERIOD_DAYS: ${INVOICE_PERIOD_DAYS:-30}
+    ports:
+      - '127.0.0.1:${API_PORT:-4000}:4000'
+    volumes:
+      - pos_storage:/app/storage
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -qO- http://localhost:4000/health >/dev/null 2>&1']
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-/api/v1}
+        NEXT_PUBLIC_BASE_DOMAIN: ${BASE_DOMAIN:?BASE_DOMAIN wajib diisi di .env}
+        NEXT_PUBLIC_ADMIN_SUBDOMAIN: ${ADMIN_SUBDOMAIN:-admin}
+    container_name: pos-web
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      HOSTNAME: 0.0.0.0
+    expose:
+      - '3000'
+    depends_on:
+      api:
+        condition: service_healthy
+
+  admin-web:
+    build:
+      context: .
+      dockerfile: apps/admin-web/Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-/api/v1}
+        NEXT_PUBLIC_BASE_DOMAIN: ${BASE_DOMAIN:?BASE_DOMAIN wajib diisi di .env}
+        NEXT_PUBLIC_ADMIN_SUBDOMAIN: ${ADMIN_SUBDOMAIN:-admin}
+    container_name: pos-admin-web
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: 3200
+      HOSTNAME: 0.0.0.0
+    expose:
+      - '3200'
+    depends_on:
+      api:
+        condition: service_healthy
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: pos-proxy
+    restart: unless-stopped
+    environment:
+      BASE_DOMAIN: ${BASE_DOMAIN:?BASE_DOMAIN wajib diisi di .env}
+    ports:
+      - '${WEB_PORT:-3000}:3000'
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - pos_caddy_data:/data
+      - pos_caddy_config:/config
+    depends_on:
+      - web
+      - admin-web
+      - api
+
+volumes:
+  pos_db_data:
+  pos_storage:
+  pos_caddy_data:
+  pos_caddy_config:

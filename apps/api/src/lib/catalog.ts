@@ -1,0 +1,235 @@
+import {
+  LOW_STOCK_THRESHOLD,
+  computeCapacity,
+  computeHpp,
+  computeIngredientNeeds,
+  findLimitingIngredient,
+  type ProductChannel,
+} from '@pos/shared';
+
+import type { ProductWithRelations } from './query-types';
+import { numberValue } from './serialization';
+
+export type ProductStockStatus = 'AVAILABLE' | 'LOW' | 'OUT' | 'SETUP';
+
+export interface ProductRecipeLine {
+  ingredientId: string;
+  ingredientName: string;
+  baseUnit: string;
+  quantity: number;
+  costPerUnit: number;
+  available: number;
+}
+
+export interface ProductModifierView {
+  id: string;
+  name: string;
+  price: number;
+  isActive: boolean;
+  effects: Array<{
+    id: string;
+    mode: 'ADD' | 'REPLACE';
+    quantity: number;
+    ingredientId: string;
+    ingredientName: string;
+    replacesIngredientId: string | null;
+    replacesIngredientName: string | null;
+  }>;
+}
+
+export interface ProductMetrics {
+  recipe: ProductRecipeLine[];
+  modifiers: ProductModifierView[];
+  channels: Record<ProductChannel, boolean>;
+  capacity: number | null;
+  hpp: number | null;
+  marginPercent: number | null;
+  stockStatus: ProductStockStatus;
+  limitingIngredient: {
+    ingredientId: string;
+    ingredientName: string;
+    baseUnit: string;
+    available: number;
+    requiredPerUnit: number;
+    capacity: number;
+  } | null;
+}
+
+function toProductChannels(product: ProductWithRelations): Record<ProductChannel, boolean> {
+  const channels: Record<ProductChannel, boolean> = {
+    POS: false,
+    QR: false,
+    WEB: false,
+  };
+
+  for (const channel of product.channels) {
+    channels[channel.channel] = channel.isPublished;
+  }
+
+  return channels;
+}
+
+export function computeProductMetrics(product: ProductWithRelations): ProductMetrics {
+  const recipe: ProductRecipeLine[] = product.recipeItems.map((item) => ({
+    ingredientId: item.ingredientId,
+    ingredientName: item.ingredient.name,
+    baseUnit: item.ingredient.baseUnit,
+    quantity: numberValue(item.quantity),
+    costPerUnit: numberValue(item.ingredient.costPerBaseUnit),
+    available: Math.max(
+      0,
+      numberValue(item.ingredient.currentStock) - numberValue(item.ingredient.reservedStock),
+    ),
+  }));
+
+  const needs = computeIngredientNeeds(
+    recipe.map((item) => ({
+      ingredientId: item.ingredientId,
+      quantity: item.quantity,
+    })),
+  );
+
+  const available = Object.fromEntries(recipe.map((item) => [item.ingredientId, item.available]));
+  const costs = Object.fromEntries(recipe.map((item) => [item.ingredientId, item.costPerUnit]));
+
+  const capacity = !product.isTracked
+    ? null
+    : recipe.length === 0
+      ? 0
+      : computeCapacity(needs, available);
+  const hpp = product.isTracked ? computeHpp(needs, costs) : null;
+  const price = numberValue(product.price);
+  const marginPercent = hpp !== null && price > 0 ? Math.round((1 - hpp / price) * 100) : null;
+
+  let stockStatus: ProductStockStatus = 'AVAILABLE';
+  if (product.isTracked) {
+    if (recipe.length === 0) {
+      stockStatus = 'SETUP';
+    } else if (capacity !== null && capacity <= 0) {
+      stockStatus = 'OUT';
+    } else if (capacity !== null && capacity <= LOW_STOCK_THRESHOLD) {
+      stockStatus = 'LOW';
+    }
+  }
+
+  const limiting = findLimitingIngredient(needs, available);
+  const limitingRecipe = limiting
+    ? recipe.find((item) => item.ingredientId === limiting.ingredientId)
+    : undefined;
+
+  return {
+    recipe,
+    modifiers: product.productModifiers.map(({ modifier }) => ({
+      id: modifier.id,
+      name: modifier.name,
+      price: numberValue(modifier.price),
+      isActive: modifier.isActive,
+      effects: modifier.effects.map((effect) => ({
+        id: effect.id,
+        mode: effect.mode,
+        quantity: numberValue(effect.quantity),
+        ingredientId: effect.ingredientId,
+        ingredientName: effect.ingredient.name,
+        replacesIngredientId: effect.replacesIngredientId,
+        replacesIngredientName: effect.replacesIngredient?.name ?? null,
+      })),
+    })),
+    channels: toProductChannels(product),
+    capacity,
+    hpp,
+    marginPercent,
+    stockStatus,
+    limitingIngredient:
+      limiting && limitingRecipe
+        ? {
+            ingredientId: limiting.ingredientId,
+            ingredientName: limitingRecipe.ingredientName,
+            baseUnit: limitingRecipe.baseUnit,
+            available: limitingRecipe.available,
+            requiredPerUnit: limiting.requiredPerUnit,
+            capacity: limiting.capacity,
+          }
+        : null,
+  };
+}
+
+export function serializeProduct(product: ProductWithRelations) {
+  const metrics = computeProductMetrics(product);
+
+  return {
+    id: product.id,
+    name: product.name,
+    description: product.description,
+    category: {
+      id: product.category.id,
+      name: product.category.name,
+    },
+    price: numberValue(product.price),
+    imageUrl: product.imageUrl,
+    isTracked: product.isTracked,
+    isActive: product.isActive,
+    publishedChannels: metrics.channels,
+    recipe: metrics.recipe,
+    modifiers: metrics.modifiers,
+    hpp: metrics.hpp,
+    marginPercent: metrics.marginPercent,
+    capacity: metrics.capacity,
+    stockStatus: metrics.stockStatus,
+    limitingIngredient: metrics.limitingIngredient,
+    createdAt: product.createdAt.toISOString(),
+    updatedAt: product.updatedAt.toISOString(),
+  };
+}
+
+export function serializeProductPublic(product: ProductWithRelations) {
+  const metrics = computeProductMetrics(product);
+  const available = !product.isTracked || metrics.stockStatus !== 'OUT';
+
+  return {
+    id: product.id,
+    name: product.name,
+    description: product.description,
+    category: {
+      id: product.category.id,
+      name: product.category.name,
+    },
+    price: numberValue(product.price),
+    imageUrl: product.imageUrl,
+    stockStatus: metrics.stockStatus,
+    available,
+    capacity: metrics.capacity,
+    modifiers: metrics.modifiers
+      .filter((modifier) => modifier.isActive)
+      .map((modifier) => ({
+        id: modifier.id,
+        name: modifier.name,
+        price: modifier.price,
+        effects: modifier.effects.map((effect) => ({
+          mode: effect.mode,
+          ingredientId: effect.ingredientId,
+          quantity: effect.quantity,
+          replacesIngredientId: effect.replacesIngredientId,
+        })),
+      })),
+  };
+}
+
+export function whyProductNotReady(product: ProductWithRelations): string {
+  const metrics = computeProductMetrics(product);
+
+  if (metrics.stockStatus === 'SETUP') {
+    return 'Resep belum lengkap.';
+  }
+
+  if (metrics.stockStatus === 'OUT' && metrics.limitingIngredient) {
+    const limiting = metrics.limitingIngredient;
+    return `Bahan pembatas: ${limiting.ingredientName} (tersedia ${limiting.available} ${limiting.baseUnit}, butuh ${limiting.requiredPerUnit}).`;
+  }
+
+  if (metrics.stockStatus === 'LOW' && metrics.limitingIngredient) {
+    const limiting = metrics.limitingIngredient;
+    return `Kapasitas ${metrics.capacity ?? 0} porsi, dibatasi ${limiting.ingredientName}.`;
+  }
+
+  return '';
+}

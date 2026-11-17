@@ -1,0 +1,21 @@
+export const queryKeys = {
+  store: ['store'] as const,
+  dashboard: ['dashboard'] as const,
+  products: (params?: string) => ['products', params ?? ''] as const,
+  ingredients: (params?: string) => ['ingredients', params ?? ''] as const,
+  categories: ['categories'] as const,
+  modifiers: ['modifiers'] as const,
+  tables: (params?: string) => ['tables', params ?? ''] as const,
+  orders: (params?: string) => ['orders', params ?? ''] as const,
+  order: (orderNo: string) => ['order', orderNo] as const,
+  stockMovements: (params?: string) => ['stock-movements', params ?? ''] as const,
+  staff: ['staff'] as const,
+  channels: ['channels'] as const,
+  audit: ['audit'] as const,
+  serviceRequests: ['service-requests'] as const,
+  reports: (name: string, params?: string) => ['reports', name, params ?? ''] as const,
+  publicStore: ['public-store'] as const,
+  publicMenu: (channel: string, token?: string) => ['public-menu', channel, token ?? ''] as const,
+  publicOrders: (token?: string, sessionId?: string) =>
+    ['public-orders', token ?? '', sessionId ?? ''] as const,
+};

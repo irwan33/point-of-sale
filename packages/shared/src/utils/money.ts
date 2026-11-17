@@ -1,0 +1,46 @@
+import type { OrderTotals, OrderTotalsInput, PricedLine } from '../types/order';
+
+export function roundTo(value: number, step: number): number {
+  if (step <= 0) {
+    return value;
+  }
+
+  return Math.round(value / step) * step;
+}
+
+export function computeOrderTotals(input: OrderTotalsInput): OrderTotals {
+  const subtotal = Math.max(0, input.subtotal);
+  const discountAmount = Math.round((subtotal * input.discountPercent) / 100);
+  const netSubtotal = subtotal - discountAmount;
+  const serviceAmount = Math.round((netSubtotal * input.serviceRate) / 100);
+  const taxAmount = Math.round(((netSubtotal + serviceAmount) * input.taxRate) / 100);
+  const beforeRounding = netSubtotal + serviceAmount + taxAmount;
+  const total = roundTo(beforeRounding, input.rounding);
+  const roundingAmount = total - beforeRounding;
+
+  return {
+    subtotal,
+    discountAmount,
+    serviceAmount,
+    taxAmount,
+    roundingAmount,
+    total,
+  };
+}
+
+export function sumLineTotals(lines: readonly PricedLine[]): number {
+  return lines.reduce((total, line) => total + line.unitPrice * line.quantity, 0);
+}
+
+export function formatIDR(value: number): string {
+  const rounded = Math.round(value);
+  return `Rp${rounded.toLocaleString('id-ID')}`;
+}
+
+export function formatNumberID(value: number): string {
+  return value.toLocaleString('id-ID');
+}
+
+export function toSafeInteger(value: number): number {
+  return Math.round(Number.isFinite(value) ? value : 0);
+}

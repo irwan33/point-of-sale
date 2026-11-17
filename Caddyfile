@@ -1,0 +1,32 @@
+{
+	auto_https off
+}
+
+:3000 {
+	@api path /api/*
+	handle @api {
+		reverse_proxy api:4000 {
+			header_up Host {host}
+			header_up X-Forwarded-Host {host}
+			header_up X-Forwarded-Proto {scheme}
+			header_up X-Forwarded-For {remote_host}
+		}
+	}
+
+	@admin host admin.{$BASE_DOMAIN}
+	handle @admin {
+		reverse_proxy admin-web:3200 {
+			header_up Host {host}
+			header_up X-Forwarded-Host {host}
+			header_up X-Forwarded-Proto {scheme}
+		}
+	}
+
+	handle {
+		reverse_proxy web:3000 {
+			header_up Host {host}
+			header_up X-Forwarded-Host {host}
+			header_up X-Forwarded-Proto {scheme}
+		}
+	}
+}

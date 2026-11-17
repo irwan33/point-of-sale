@@ -1,0 +1,72 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "globalDependencies": [".env", ".env.local", "tsconfig.json"],
+  "globalEnv": [
+    "NODE_ENV",
+    "DATABASE_URL",
+    "APP_DATABASE_URL",
+    "APP_DB_USER",
+    "APP_DB_PASSWORD",
+    "POSTGRES_DB",
+    "SEED_OWNER_PIN",
+    "ADMIN_BOOTSTRAP_EMAIL",
+    "ADMIN_BOOTSTRAP_PASSWORD",
+    "ADMIN_BOOTSTRAP_NAME",
+    "ADMIN_BOOTSTRAP_ROLE",
+    "JWT_SECRET",
+    "JWT_EXPIRES_IN",
+    "ADMIN_JWT_SECRET",
+    "ADMIN_JWT_EXPIRES_IN",
+    "REFRESH_TOKEN_DAYS",
+    "CORS_ORIGIN",
+    "PUBLIC_APP_URL",
+    "COOKIE_SECURE",
+    "BASE_DOMAIN",
+    "ADMIN_SUBDOMAIN",
+    "TRUST_PROXY",
+    "PROXY_PORT",
+    "POS_WEB_PORT",
+    "LOG_LEVEL",
+    "RATE_LIMIT_MAX",
+    "RATE_LIMIT_WINDOW",
+    "AUTH_RATE_LIMIT_MAX",
+    "ENABLE_DEV_ROUTES",
+    "STORAGE_DIR",
+    "BILLING_JOB_ENABLED",
+    "BILLING_JOB_INTERVAL_MINUTES",
+    "INVOICE_DUE_DAYS",
+    "INVOICE_PERIOD_DAYS",
+    "NEXT_PUBLIC_API_URL",
+    "NEXT_PUBLIC_BASE_DOMAIN",
+    "NEXT_PUBLIC_ADMIN_SUBDOMAIN"
+  ],
+  "tasks": {
+    "build": {
+      "dependsOn": ["^build"],
+      "outputs": ["dist/**", ".next/**", "!.next/cache/**"]
+    },
+    "dev": {
+      "dependsOn": ["^build"],
+      "cache": false,
+      "persistent": true
+    },
+    "lint": {
+      "dependsOn": ["^lint"]
+    },
+    "typecheck": {
+      "dependsOn": ["^typecheck"]
+    },
+    "test": {
+      "dependsOn": ["^build"]
+    },
+    "db:generate": {
+      "cache": false
+    },
+    "db:migrate": {
+      "cache": false
+    },
+    "db:seed": {
+      "cache": false
+    }
+  }
+}

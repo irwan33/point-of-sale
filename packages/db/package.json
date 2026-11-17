@@ -1,0 +1,55 @@
+{
+  "name": "@pos/db",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "prisma/schema.prisma"
+  ],
+  "scripts": {
+    "build": "tsup src/index.ts --format esm --dts --sourcemap --clean --out-dir dist",
+    "dev": "tsup src/index.ts --format esm --dts --sourcemap --watch --out-dir dist",
+    "lint": "eslint src prisma --max-warnings=0",
+    "typecheck": "tsc --noEmit",
+    "prisma:generate": "prisma generate",
+    "prisma:validate": "prisma validate",
+    "prisma:migrate:dev": "prisma migrate dev",
+    "prisma:migrate:deploy": "prisma migrate deploy",
+    "prisma:studio": "prisma studio",
+    "seed": "tsx prisma/seed.ts",
+    "seed:reset": "prisma migrate reset --force",
+    "rls:setup": "tsx prisma/setup-rls.ts",
+    "reconcile:cost": "tsx prisma/reconcile-cost.ts"
+  },
+  "prisma": {
+    "seed": "tsx prisma/seed.ts"
+  },
+  "dependencies": {
+    "@pos/shared": "workspace:*",
+    "@prisma/client": "6.19.3",
+    "bcryptjs": "^2.4.3",
+    "dotenv": "^16.4.5"
+  },
+  "devDependencies": {
+    "@pos/config": "workspace:*",
+    "@types/bcryptjs": "^2.4.6",
+    "@types/node": "^22.5.0",
+    "eslint": "^8.57.0",
+    "prisma": "6.19.3",
+    "tsx": "^4.19.2",
+    "tsup": "^8.2.4",
+    "typescript": "^5.5.4"
+  }
+}

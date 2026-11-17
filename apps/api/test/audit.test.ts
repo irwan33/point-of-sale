@@ -1,0 +1,118 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import { buildApp } from '../src/app';
+import { prismaAdmin } from '../src/lib/prisma';
+
+type TestApp = Awaited<ReturnType<typeof buildApp>>;
+const KOPISORE = '00000000-0000-0000-0000-000000000001';
+
+async function databaseReachable(): Promise<boolean> {
+  try {
+    await Promise.race([
+      prismaAdmin.$queryRaw`SELECT 1`,
+      new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 1_500)),
+    ]);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+const dbAvailable = await databaseReachable();
+
+describe.runIf(dbAvailable)('ingredient cost audit and HPP dry-run', () => {
+  let app: TestApp;
+  let token = '';
+
+  beforeAll(async () => {
+    app = await buildApp();
+    await app.ready();
+    const owner = await prismaAdmin.staff.findFirstOrThrow({
+      where: { tenantId: KOPISORE, role: 'OWNER', isActive: true },
+      select: { id: true, tenantId: true, storeId: true, name: true, role: true },
+    });
+    token = app.jwt.sign({
+      sub: owner.id,
+      tenantId: owner.tenantId,
+      storeId: owner.storeId,
+      name: owner.name,
+      role: owner.role,
+    });
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  function request(url: string) {
+    return app.inject({
+      method: 'GET',
+      url,
+      headers: { host: 'kopisore.localhost', authorization: `Bearer ${token}` },
+    });
+  }
+
+  it('menampilkan movement dan konversi satuan Biji Kopi', async () => {
+    const response = await request('/api/v1/reports/ingredient-cost-audit');
+    expect(response.statusCode).toBe(200);
+    const body = response.json().data as {
+      ingredients: Array<{
+        name: string;
+        baseUnit: string;
+        units: Array<{ name: string; conversionFactor: number }>;
+        movements: Array<{ inputUnit: string | null; runningAverage: number }>;
+      }>;
+    };
+    const biji = body.ingredients.find((ingredient) => ingredient.name === 'Biji kopi');
+    expect(biji).toBeTruthy();
+    expect(biji?.baseUnit).toBe('g');
+    expect(biji?.units.some((unit) => unit.name === 'kg' && unit.conversionFactor === 1000)).toBe(
+      true,
+    );
+    expect(biji?.movements.some((movement) => movement.inputUnit === 'kg')).toBe(true);
+    expect(biji?.movements.some((movement) => movement.runningAverage > 0)).toBe(true);
+
+    const bodyWithAudit = response.json().data as {
+      ingredients: Array<{
+        name: string;
+        costMismatch: boolean;
+        costDifference: number;
+        replayedCost: number;
+      }>;
+      productsWithoutRecipe: unknown[];
+      zeroHppOrders: unknown[];
+    };
+    const bijiAudit = bodyWithAudit.ingredients.find(
+      (ingredient) => ingredient.name === 'Biji kopi',
+    );
+    expect(typeof bijiAudit?.costMismatch).toBe('boolean');
+    expect(typeof bijiAudit?.costDifference).toBe('number');
+    expect(Array.isArray(bodyWithAudit.productsWithoutRecipe)).toBe(true);
+    expect(Array.isArray(bodyWithAudit.zeroHppOrders)).toBe(true);
+  });
+
+  it('dry-run backfill tidak mengubah hppAmount pesanan', async () => {
+    const before = await prismaAdmin.order.aggregate({
+      where: { tenantId: KOPISORE, status: { not: 'CANCELLED' } },
+      _sum: { hppAmount: true },
+      _count: { _all: true },
+    });
+    const response = await request('/api/v1/reports/hpp-backfill/dry-run');
+    expect(response.statusCode).toBe(200);
+    const body = response.json().data as {
+      dryRun: boolean;
+      orders: Array<{ oldHpp: number; newHpp: number; difference: number }>;
+      summary: { orderCount: number; oldHpp: number };
+    };
+    expect(body.dryRun).toBe(true);
+    expect(body.orders.length).toBe(body.summary.orderCount);
+
+    const after = await prismaAdmin.order.aggregate({
+      where: { tenantId: KOPISORE, status: { not: 'CANCELLED' } },
+      _sum: { hppAmount: true },
+      _count: { _all: true },
+    });
+    expect(String(after._sum.hppAmount)).toBe(String(before._sum.hppAmount));
+    expect(after._count._all).toBe(before._count._all);
+  });
+});

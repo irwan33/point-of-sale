@@ -1,0 +1,66 @@
+import { parseDomainConfig, type DomainConfig } from '@pos/shared';
+import { z } from 'zod';
+
+export const envSchema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  API_HOST: z.string().min(1).default('0.0.0.0'),
+  API_PORT: z.coerce.number().int().min(1).max(65_535).default(4_000),
+  DATABASE_URL: z.string().min(1),
+  JWT_SECRET: z.string().min(32, 'JWT_SECRET minimal 32 karakter'),
+  JWT_EXPIRES_IN: z.string().min(1).default('12h'),
+  ADMIN_JWT_SECRET: z.string().min(32, 'ADMIN_JWT_SECRET minimal 32 karakter'),
+  ADMIN_JWT_EXPIRES_IN: z.string().min(1).default('15m'),
+  REFRESH_TOKEN_DAYS: z.coerce.number().int().min(1).max(365).default(30),
+  CORS_ORIGIN: z.string().default(''),
+  PUBLIC_APP_URL: z.string().url().default('http://localhost:3000'),
+  COOKIE_SECURE: z
+    .enum(['true', 'false'])
+    .optional()
+    .transform((value) => (value === undefined ? undefined : value === 'true')),
+  LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
+  RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(300),
+  RATE_LIMIT_WINDOW: z.string().min(1).default('1 minute'),
+  AUTH_RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(5),
+  STORAGE_DIR: z.string().trim().min(1).default('storage'),
+  BILLING_JOB_ENABLED: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((value) => value === 'true'),
+  BILLING_JOB_INTERVAL_MINUTES: z.coerce.number().int().min(1).max(1440).default(60),
+  INVOICE_DUE_DAYS: z.coerce.number().int().min(1).max(60).default(7),
+  INVOICE_PERIOD_DAYS: z.coerce.number().int().min(1).max(365).default(30),
+  ENABLE_DEV_ROUTES: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((value) => value === 'true'),
+});
+
+export type Env = z.infer<typeof envSchema> & { domain: DomainConfig };
+
+let cachedEnv: Env | null = null;
+
+export function getEnv(): Env {
+  if (!cachedEnv) {
+    cachedEnv = {
+      ...envSchema.parse(process.env),
+      domain: parseDomainConfig(process.env),
+    };
+  }
+
+  return cachedEnv;
+}
+
+export function getDomainConfig(): DomainConfig {
+  return getEnv().domain;
+}
+
+export function getCorsOrigins(): string[] {
+  return getEnv()
+    .CORS_ORIGIN.split(',')
+    .map((origin) => origin.trim())
+    .filter((origin) => Boolean(origin) && origin !== '*');
+}
+
+export function resetEnvCache(): void {
+  cachedEnv = null;
+}

@@ -1,0 +1,206 @@
+import { getEnv } from './env';
+import { AppError } from './lib/errors';
+import { getTenantContext } from './lib/tenant-context';
+import { prismaAdmin } from './lib/prisma';
+import { auditRoutes } from './modules/audit/routes';
+import { adminAuthRoutes } from './modules/admin/auth/routes';
+import { adminBankAccountRoutes } from './modules/admin/bank-accounts/routes';
+import { adminDashboardRoutes } from './modules/admin/dashboard/routes';
+import { adminInvoiceRoutes } from './modules/admin/invoices/routes';
+import { adminPlanRoutes } from './modules/admin/plans/routes';
+import { adminTenantRoutes } from './modules/admin/tenants/routes';
+import { entitlementRoutes } from './modules/entitlements/routes';
+import { assertFeature, getEntitlements } from './lib/entitlements';
+import { authRoutes } from './modules/auth/routes';
+import { billingRoutes } from './modules/billing/routes';
+import { categoryRoutes } from './modules/categories/routes';
+import { channelRoutes } from './modules/channels/routes';
+import { dashboardRoutes } from './modules/dashboard/routes';
+import { devRoutes } from './modules/dev/routes';
+import { cashCountRoutes } from './modules/cash-counts/routes';
+import { equityRoutes } from './modules/equity/routes';
+import { expenseRoutes } from './modules/expenses/routes';
+import { ingredientRoutes } from './modules/ingredients/routes';
+import { modifierRoutes } from './modules/modifiers/routes';
+import { orderRoutes } from './modules/orders/routes';
+import { productRoutes } from './modules/products/routes';
+import { periodCloseRoutes } from './modules/period-close/routes';
+import { purchaseRoutes } from './modules/purchases/routes';
+import { publicRoutes } from './modules/public/routes';
+import { fixedAssetRoutes } from './modules/fixed-assets/routes';
+import { loanRoutes } from './modules/loans/routes';
+import { auditReportRoutes } from './modules/reports/audit';
+import { financialReportRoutes } from './modules/reports/financial';
+import { reportRoutes } from './modules/reports/routes';
+import { serviceRequestRoutes } from './modules/service-requests/routes';
+import { staffRoutes } from './modules/staff/routes';
+import { storeRoutes } from './modules/store/routes';
+import { tableRoutes } from './modules/tables/routes';
+import type { AppInstance } from './types';
+
+const FINANCE_DATE_PATHS = [
+  '/expenses',
+  '/purchases',
+  '/equity',
+  '/fixed-assets',
+  '/loans',
+  '/cash-counts',
+];
+
+async function recordDateForMutation(
+  url: string,
+  tenantId: string,
+): Promise<string | null> {
+  const match = /\/(expenses|purchases|equity|fixed-assets|loans|cash-counts)\/([0-9a-f-]{36})/i.exec(
+    url,
+  );
+  if (!match) {
+    return null;
+  }
+
+  const module = match[1];
+  const id = match[2];
+  if (!id) {
+    return null;
+  }
+
+  if (module === 'expenses') {
+    const row = await prismaAdmin.expense.findFirst({
+      where: { id, tenantId },
+      select: { date: true },
+    });
+    return row?.date.toISOString().slice(0, 10) ?? null;
+  }
+  if (module === 'purchases') {
+    if (url.includes('/void')) {
+      const row = await prismaAdmin.purchase.findFirst({
+        where: { id, tenantId },
+        select: { date: true },
+      });
+      return row?.date.toISOString().slice(0, 10) ?? null;
+    }
+    return null;
+  }
+  if (module === 'equity') {
+    const row = await prismaAdmin.ownerEquityEntry.findFirst({
+      where: { id, tenantId },
+      select: { date: true },
+    });
+    return row?.date.toISOString().slice(0, 10) ?? null;
+  }
+  if (module === 'fixed-assets') {
+    const row = await prismaAdmin.fixedAsset.findFirst({
+      where: { id, tenantId },
+      select: { acquisitionDate: true },
+    });
+    return row?.acquisitionDate.toISOString().slice(0, 10) ?? null;
+  }
+  if (module === 'loans') {
+    if (url.includes('/void')) {
+      const row = await prismaAdmin.loan.findFirst({
+        where: { id, tenantId },
+        select: { disbursementDate: true },
+      });
+      return row?.disbursementDate.toISOString().slice(0, 10) ?? null;
+    }
+    return null;
+  }
+  if (module === 'cash-counts') {
+    const row = await prismaAdmin.cashCount.findFirst({
+      where: { id, tenantId },
+      select: { date: true },
+    });
+    return row?.date.toISOString().slice(0, 10) ?? null;
+  }
+
+  return null;
+}
+
+export async function registerRoutes(app: AppInstance): Promise<void> {
+  app.addHook('preHandler', async (request) => {
+    if (request.method === 'GET' || request.method === 'DELETE') {
+      return;
+    }
+
+    if (!FINANCE_DATE_PATHS.some((path) => request.url.includes(path))) {
+      return;
+    }
+
+    const tenantId = getTenantContext()?.tenantId;
+    if (!tenantId) {
+      return;
+    }
+
+    const body = request.body as Record<string, unknown> | undefined;
+    const bodyDates = [
+      typeof body?.date === 'string' ? body.date : null,
+      typeof body?.acquisitionDate === 'string' ? body.acquisitionDate : null,
+      typeof body?.disbursementDate === 'string' ? body.disbursementDate : null,
+    ].filter((value): value is string => Boolean(value));
+
+    const recordDate = await recordDateForMutation(request.url, tenantId);
+    const dates = [...new Set([...bodyDates, ...(recordDate ? [recordDate] : [])])];
+
+    for (const date of dates) {
+      const yearMonth = date.slice(0, 7);
+      const closed = await prismaAdmin.periodClose.findFirst({
+        where: { tenantId, yearMonth, reopenedAt: null },
+        select: { id: true, closedAt: true },
+      });
+
+      if (closed) {
+        throw new AppError(
+          'PERIOD_CLOSED',
+          `Periode ${yearMonth} sudah ditutup. Buka kembali periode untuk mengubah transaksi.`,
+          409,
+          { yearMonth, closedAt: closed.closedAt.toISOString() },
+        );
+      }
+    }
+  });
+
+  await authRoutes(app);
+  await entitlementRoutes(app);
+  await billingRoutes(app);
+  await adminAuthRoutes(app);
+  await adminDashboardRoutes(app);
+  await adminTenantRoutes(app);
+  await adminPlanRoutes(app);
+  await adminInvoiceRoutes(app);
+  await adminBankAccountRoutes(app);
+  await storeRoutes(app);
+  await staffRoutes(app);
+  await categoryRoutes(app);
+  await ingredientRoutes(app);
+  await productRoutes(app);
+  await modifierRoutes(app);
+  await app.register(async (scope) => {
+    scope.addHook('preHandler', async (request, reply) => {
+      await scope.authenticate(request, reply);
+      const entitlements = await getEntitlements(request.user.tenantId);
+      assertFeature(entitlements, 'qr');
+    });
+    await tableRoutes(scope);
+  });
+  await orderRoutes(app);
+  await publicRoutes(app);
+  await dashboardRoutes(app);
+  await reportRoutes(app);
+  await financialReportRoutes(app);
+  await auditReportRoutes(app);
+  await expenseRoutes(app);
+  await purchaseRoutes(app);
+  await equityRoutes(app);
+  await fixedAssetRoutes(app);
+  await loanRoutes(app);
+  await cashCountRoutes(app);
+  await periodCloseRoutes(app);
+  await channelRoutes(app);
+  await auditRoutes(app);
+  await serviceRequestRoutes(app);
+
+  const env = getEnv();
+  if (env.NODE_ENV !== 'production' && env.ENABLE_DEV_ROUTES) {
+    await devRoutes(app);
+  }
+}

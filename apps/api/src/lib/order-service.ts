@@ -1,0 +1,899 @@
+import {
+  ORDER_STATUS_LABELS,
+  ORDER_TO_PRODUCT_CHANNEL,
+  canTransitionOrderStatus,
+  computeIngredientNeeds,
+  computeOrderTotals,
+  formatOrderNumber,
+  mergeNeeds,
+  multiplyNeeds,
+  unique,
+  type IngredientNeeds,
+  type ModifierEffectValue,
+  type OrderChannel,
+  type OrderType,
+  type PaymentMethod,
+  type PaymentStatus,
+} from '@pos/shared';
+import type { Prisma } from '@pos/db';
+
+import {
+  conflict,
+  insufficientStock,
+  internalError,
+  invalidOrderState,
+  notFound,
+  tableUnavailable,
+} from './errors';
+import { prisma } from './prisma';
+import { numberValue } from './serialization';
+import { lockIngredients, withSerializableRetry } from './transaction';
+import {
+  orderInclude,
+  productInclude,
+  type OrderWithRelations,
+  type StoreWithConfig,
+} from './query-types';
+
+const SEQUENCE_START: Record<OrderChannel, number> = {
+  POS: 1_024,
+  TABLE_QR: 2_001,
+  WEBSITE: 3_001,
+};
+
+export interface CreateOrderLine {
+  productId: string;
+  quantity: number;
+  modifierIds: string[];
+  note: string;
+}
+
+export interface CreateOrderParams {
+  store: StoreWithConfig;
+  channel: OrderChannel;
+  type: OrderType;
+  tableId: string | null;
+  tableSessionId: string | null;
+  customer: { name: string; phone: string } | null;
+  note: string;
+  discountPercent: number;
+  paymentMethod: PaymentMethod;
+  paymentStatus?: PaymentStatus;
+  idempotencyKey: string;
+  lines: CreateOrderLine[];
+  actor: { id?: string; name: string };
+}
+
+export interface CreateOrderResult {
+  order: OrderWithRelations;
+  duplicate: boolean;
+}
+
+interface PreparedModifier {
+  id: string;
+  name: string;
+  price: number;
+  effects: ModifierEffectValue[];
+}
+
+interface PreparedLine {
+  productId: string;
+  productName: string;
+  unitPrice: number;
+  quantity: number;
+  note: string;
+  lineTotal: number;
+  modifiers: PreparedModifier[];
+  needs: IngredientNeeds;
+}
+
+async function loadOrderById(
+  client: Prisma.TransactionClient | typeof prisma,
+  orderId: string,
+): Promise<OrderWithRelations> {
+  const order = await client.order.findUnique({
+    where: { id: orderId },
+    include: orderInclude,
+  });
+
+  if (!order) {
+    throw notFound('Pesanan tidak ditemukan.');
+  }
+
+  return order;
+}
+
+function assertSettings(store: StoreWithConfig) {
+  if (!store.settings) {
+    throw internalError('Pengaturan toko belum lengkap.');
+  }
+
+  return store.settings;
+}
+
+async function prepareLines(
+  tx: Prisma.TransactionClient,
+  store: StoreWithConfig,
+  channel: OrderChannel,
+  lines: CreateOrderLine[],
+): Promise<PreparedLine[]> {
+  const productIds = unique(lines.map((line) => line.productId));
+  const products = await tx.product.findMany({
+    where: {
+      id: { in: productIds },
+      storeId: store.id,
+      isActive: true,
+    },
+    include: productInclude,
+  });
+
+  if (products.length !== productIds.length) {
+    throw notFound('Beberapa produk tidak ditemukan atau sudah nonaktif.');
+  }
+
+  const productMap = new Map(products.map((product) => [product.id, product]));
+  const productChannel = ORDER_TO_PRODUCT_CHANNEL[channel];
+  const prepared: PreparedLine[] = [];
+
+  for (const line of lines) {
+    const product = productMap.get(line.productId);
+    if (!product) {
+      throw notFound('Produk tidak ditemukan.');
+    }
+
+    const isPublished = product.channels.some(
+      (publication) => publication.channel === productChannel && publication.isPublished,
+    );
+
+    if (!isPublished) {
+      throw conflict(`${product.name} tidak dapat dipesan melalui kanal ini.`);
+    }
+
+    if (product.isTracked && product.recipeItems.length === 0) {
+      throw conflict(`${product.name} belum memiliki resep yang lengkap.`);
+    }
+
+    const availableModifiers = new Map(
+      product.productModifiers.map(({ modifier }) => [modifier.id, modifier]),
+    );
+    const modifiers: PreparedModifier[] = [];
+
+    for (const modifierId of unique(line.modifierIds)) {
+      const modifier = availableModifiers.get(modifierId);
+      if (!modifier || !modifier.isActive) {
+        throw conflict(`Modifier untuk ${product.name} tidak tersedia.`);
+      }
+
+      modifiers.push({
+        id: modifier.id,
+        name: modifier.name,
+        price: numberValue(modifier.price),
+        effects: modifier.effects.map((effect) => ({
+          mode: effect.mode,
+          ingredientId: effect.ingredientId,
+          quantity: numberValue(effect.quantity),
+          ...(effect.replacesIngredientId
+            ? { replacesIngredientId: effect.replacesIngredientId }
+            : {}),
+        })),
+      });
+    }
+
+    const recipe = product.recipeItems.map((item) => ({
+      ingredientId: item.ingredientId,
+      quantity: numberValue(item.quantity),
+    }));
+
+    const needs = product.isTracked
+      ? computeIngredientNeeds(
+          recipe,
+          modifiers.flatMap((modifier) => modifier.effects),
+        )
+      : {};
+
+    const unitPrice =
+      numberValue(product.price) + modifiers.reduce((total, modifier) => total + modifier.price, 0);
+
+    prepared.push({
+      productId: product.id,
+      productName: product.name,
+      unitPrice,
+      quantity: line.quantity,
+      note: line.note,
+      lineTotal: unitPrice * line.quantity,
+      modifiers,
+      needs,
+    });
+  }
+
+  return prepared;
+}
+
+async function assertTable(
+  tx: Prisma.TransactionClient,
+  store: StoreWithConfig,
+  tableId: string | null,
+  tableSessionId: string | null,
+): Promise<void> {
+  if (tableId) {
+    const table = await tx.table.findFirst({
+      where: {
+        id: tableId,
+        storeId: store.id,
+        isActive: true,
+      },
+      select: { id: true },
+    });
+
+    if (!table) {
+      throw tableUnavailable('Meja tidak aktif atau tidak ditemukan.');
+    }
+  }
+
+  if (tableSessionId) {
+    const session = await tx.tableSession.findFirst({
+      where: {
+        id: tableSessionId,
+        status: 'OPEN',
+        ...(tableId ? { tableId } : {}),
+      },
+      select: { id: true },
+    });
+
+    if (!session) {
+      throw tableUnavailable('Sesi meja tidak aktif.');
+    }
+  }
+}
+
+async function checkAndLockStock(
+  tx: Prisma.TransactionClient,
+  store: StoreWithConfig,
+  needs: IngredientNeeds,
+): Promise<void> {
+  const ingredientIds = Object.keys(needs).sort();
+  if (ingredientIds.length === 0) {
+    return;
+  }
+
+  await lockIngredients(tx, ingredientIds);
+
+  const ingredients = await tx.ingredient.findMany({
+    where: {
+      id: { in: ingredientIds },
+      storeId: store.id,
+      isActive: true,
+    },
+  });
+
+  if (ingredients.length !== ingredientIds.length) {
+    throw conflict('Sebagian bahan tidak ditemukan atau sudah nonaktif.');
+  }
+
+  const shortages: string[] = [];
+
+  for (const ingredient of ingredients) {
+    const required = needs[ingredient.id] ?? 0;
+    const available = numberValue(ingredient.currentStock) - numberValue(ingredient.reservedStock);
+
+    if (available + 1e-9 < required) {
+      shortages.push(ingredient.name);
+    }
+  }
+
+  if (shortages.length > 0) {
+    throw insufficientStock(shortages, { shortages });
+  }
+}
+
+export async function confirmOrderTx(
+  tx: Prisma.TransactionClient,
+  orderId: string,
+  actor: { id?: string; name: string },
+): Promise<void> {
+  const order = await tx.order.findUnique({
+    where: { id: orderId },
+    include: {
+      ingredientLines: {
+        include: {
+          ingredient: true,
+        },
+      },
+    },
+  });
+
+  if (!order) {
+    throw notFound('Pesanan tidak ditemukan.');
+  }
+
+  if (order.confirmedAt) {
+    return;
+  }
+
+  if (order.status !== 'PENDING_CONFIRMATION') {
+    throw invalidOrderState('Pesanan tidak berada pada status yang dapat dikonfirmasi.');
+  }
+
+  let hppAmount = 0;
+
+  for (const line of order.ingredientLines) {
+    if (line.status !== 'RESERVED') {
+      continue;
+    }
+
+    const quantity = numberValue(line.reservedQuantity);
+    if (quantity <= 0) {
+      continue;
+    }
+
+    await tx.ingredient.update({
+      where: { id: line.ingredientId },
+      data: {
+        currentStock: { decrement: quantity },
+        reservedStock: { decrement: quantity },
+      },
+    });
+
+    await tx.stockMovement.create({
+      data: {
+        tenantId: order.tenantId,
+        storeId: order.storeId,
+        ingredientId: line.ingredientId,
+        orderId: order.id,
+        type: 'CONSUMPTION',
+        quantity: -quantity,
+        isPhysical: true,
+        reference: order.orderNo,
+        reason: 'Pesanan dikonfirmasi',
+        actorStaffId: actor.id ?? null,
+        actorName: actor.name,
+      },
+    });
+
+    await tx.orderIngredient.update({
+      where: { id: line.id },
+      data: {
+        reservedQuantity: 0,
+        consumedQuantity: quantity,
+        status: 'CONSUMED',
+      },
+    });
+
+    hppAmount += quantity * numberValue(line.ingredient.costPerBaseUnit);
+  }
+
+  const now = new Date();
+
+  await tx.order.update({
+    where: { id: order.id },
+    data: {
+      status: 'CONFIRMED',
+      confirmedAt: now,
+      hppAmount,
+    },
+  });
+
+  await tx.orderStatusHistory.create({
+    data: {
+      tenantId: order.tenantId,
+      orderId: order.id,
+      fromStatus: order.status,
+      toStatus: 'CONFIRMED',
+      actorStaffId: actor.id ?? null,
+      actorName: actor.name,
+      note: 'Stok dikonsumsi satu kali',
+    },
+  });
+}
+
+export async function createOrder(params: CreateOrderParams): Promise<CreateOrderResult> {
+  const settings = assertSettings(params.store);
+
+  return withSerializableRetry(async (tx) => {
+    const existing = await tx.order.findUnique({
+      where: { idempotencyKey: params.idempotencyKey },
+      include: orderInclude,
+    });
+
+    if (existing) {
+      return { order: existing, duplicate: true };
+    }
+
+    await assertTable(tx, params.store, params.tableId, params.tableSessionId);
+
+    const prepared = await prepareLines(tx, params.store, params.channel, params.lines);
+
+    let totalNeeds: IngredientNeeds = {};
+    for (const line of prepared) {
+      totalNeeds = mergeNeeds(totalNeeds, multiplyNeeds(line.needs, line.quantity));
+    }
+
+    await checkAndLockStock(tx, params.store, totalNeeds);
+
+    const sequence = await tx.orderSequence.upsert({
+      where: {
+        storeId_channel: {
+          storeId: params.store.id,
+          channel: params.channel,
+        },
+      },
+      update: {
+        lastNumber: { increment: 1 },
+      },
+      create: {
+        tenantId: params.store.tenantId,
+        storeId: params.store.id,
+        channel: params.channel,
+        lastNumber: SEQUENCE_START[params.channel],
+      },
+    });
+
+    const orderNo = formatOrderNumber(params.channel, sequence.lastNumber);
+    const subtotal = prepared.reduce((total, line) => total + line.lineTotal, 0);
+    const totals = computeOrderTotals({
+      subtotal,
+      discountPercent: params.discountPercent,
+      serviceRate: numberValue(settings.serviceRate),
+      taxRate: numberValue(settings.taxRate),
+      rounding: settings.rounding,
+    });
+
+    const paymentStatus: PaymentStatus =
+      params.paymentStatus ?? (params.paymentMethod === 'UNPAID' ? 'UNPAID' : 'PAID');
+    const paymentMethod = params.paymentMethod === 'UNPAID' ? null : params.paymentMethod;
+
+    const order = await tx.order.create({
+      data: {
+        tenantId: params.store.tenantId,
+        storeId: params.store.id,
+        orderNo,
+        idempotencyKey: params.idempotencyKey,
+        channel: params.channel,
+        type: params.type,
+        tableId: params.tableId,
+        tableSessionId: params.tableSessionId,
+        customerName: params.customer?.name ?? null,
+        customerPhone: params.customer?.phone ?? null,
+        note: params.note,
+        subtotal: totals.subtotal,
+        discountPercent: params.discountPercent,
+        discountAmount: totals.discountAmount,
+        serviceAmount: totals.serviceAmount,
+        taxAmount: totals.taxAmount,
+        roundingAmount: totals.roundingAmount,
+        hppAmount: 0,
+        total: totals.total,
+        status: 'PENDING_CONFIRMATION',
+        paymentStatus,
+        paymentMethod,
+        items: {
+          create: prepared.map((line) => ({
+            tenantId: params.store.tenantId,
+            productId: line.productId,
+            nameSnapshot: line.productName,
+            unitPrice: line.unitPrice,
+            quantity: line.quantity,
+            note: line.note,
+            lineTotal: line.lineTotal,
+            ...(line.modifiers.length > 0
+              ? {
+                  modifiers: {
+                    create: line.modifiers.map((modifier) => ({
+                      tenantId: params.store.tenantId,
+                      modifierId: modifier.id,
+                      nameSnapshot: modifier.name,
+                      price: modifier.price,
+                    })),
+                  },
+                }
+              : {}),
+          })),
+        },
+        ingredientLines: {
+          create: Object.entries(totalNeeds).map(([ingredientId, quantity]) => ({
+            tenantId: params.store.tenantId,
+            ingredientId,
+            reservedQuantity: quantity,
+            consumedQuantity: 0,
+            status: 'RESERVED',
+          })),
+        },
+        statusHistory: {
+          create: {
+            tenantId: params.store.tenantId,
+            fromStatus: null,
+            toStatus: 'PENDING_CONFIRMATION',
+            actorStaffId: params.actor.id ?? null,
+            actorName: params.actor.name,
+            note: 'Pesanan dibuat',
+          },
+        },
+        ...(paymentStatus === 'PAID' && paymentMethod
+          ? {
+              payments: {
+                create: {
+                  tenantId: params.store.tenantId,
+                  method: paymentMethod,
+                  amount: totals.total,
+                  status: 'PAID' as const,
+                  paidAt: new Date(),
+                },
+              },
+            }
+          : {}),
+      },
+      include: orderInclude,
+    });
+
+    for (const [ingredientId, quantity] of Object.entries(totalNeeds)) {
+      if (quantity <= 0) {
+        continue;
+      }
+
+      await tx.ingredient.update({
+        where: { id: ingredientId },
+        data: {
+          reservedStock: { increment: quantity },
+        },
+      });
+
+      await tx.stockMovement.create({
+        data: {
+          tenantId: params.store.tenantId,
+          storeId: params.store.id,
+          ingredientId,
+          orderId: order.id,
+          type: 'RESERVE',
+          quantity,
+          isPhysical: false,
+          reference: orderNo,
+          reason: 'Reservasi pesanan',
+          actorStaffId: params.actor.id ?? null,
+          actorName: params.actor.name,
+        },
+      });
+    }
+
+    const shouldAutoConfirm =
+      params.channel === 'POS' || (settings.autoConfirmQr && paymentStatus !== 'PENDING');
+
+    if (shouldAutoConfirm) {
+      await confirmOrderTx(tx, order.id, params.actor);
+    }
+
+    const finalOrder = await loadOrderById(tx, order.id);
+
+    return { order: finalOrder, duplicate: false };
+  });
+}
+
+export async function confirmOrder(
+  orderId: string,
+  actor: { id?: string; name: string },
+): Promise<OrderWithRelations> {
+  return withSerializableRetry(async (tx) => {
+    await confirmOrderTx(tx, orderId, actor);
+    return loadOrderById(tx, orderId);
+  });
+}
+
+export async function updateOrderStatus(
+  orderId: string,
+  target: OrderWithRelations['status'],
+  actor: { id?: string; name: string },
+  note: string,
+): Promise<OrderWithRelations> {
+  return withSerializableRetry(async (tx) => {
+    const order = await tx.order.findUnique({
+      where: { id: orderId },
+      include: orderInclude,
+    });
+
+    if (!order) {
+      throw notFound('Pesanan tidak ditemukan.');
+    }
+
+    if (target === 'CANCELLED') {
+      throw invalidOrderState('Gunakan endpoint pembatalan pesanan.');
+    }
+
+    if (target === 'CONFIRMED') {
+      await confirmOrderTx(tx, order.id, actor);
+      return loadOrderById(tx, order.id);
+    }
+
+    if (order.status === target) {
+      return loadOrderById(tx, order.id);
+    }
+
+    if (!canTransitionOrderStatus(order.status, target)) {
+      throw invalidOrderState(
+        `Status ${ORDER_STATUS_LABELS[order.status]} tidak dapat diubah menjadi ${ORDER_STATUS_LABELS[target]}.`,
+      );
+    }
+
+    await tx.order.update({
+      where: { id: order.id },
+      data: { status: target },
+    });
+
+    await tx.orderStatusHistory.create({
+      data: {
+        tenantId: order.tenantId,
+        orderId: order.id,
+        fromStatus: order.status,
+        toStatus: target,
+        actorStaffId: actor.id ?? null,
+        actorName: actor.name,
+        note,
+      },
+    });
+
+    return loadOrderById(tx, order.id);
+  });
+}
+
+export async function cancelOrder(
+  orderId: string,
+  input: { reason: string; returnStock: boolean },
+  actor: { id?: string; name: string },
+): Promise<OrderWithRelations> {
+  return withSerializableRetry(async (tx) => {
+    const order = await tx.order.findUnique({
+      where: { id: orderId },
+      include: {
+        ingredientLines: true,
+      },
+    });
+
+    if (!order) {
+      throw notFound('Pesanan tidak ditemukan.');
+    }
+
+    if (order.status === 'CANCELLED') {
+      return loadOrderById(tx, order.id);
+    }
+
+    if (order.status === 'COMPLETED') {
+      throw invalidOrderState('Pesanan yang sudah selesai tidak dapat dibatalkan.');
+    }
+
+    if (!order.confirmedAt) {
+      for (const line of order.ingredientLines) {
+        if (line.status !== 'RESERVED') {
+          continue;
+        }
+
+        const quantity = numberValue(line.reservedQuantity);
+        if (quantity <= 0) {
+          continue;
+        }
+
+        await tx.ingredient.update({
+          where: { id: line.ingredientId },
+          data: {
+            reservedStock: { decrement: quantity },
+          },
+        });
+
+        await tx.stockMovement.create({
+          data: {
+            tenantId: order.tenantId,
+            storeId: order.storeId,
+            ingredientId: line.ingredientId,
+            orderId: order.id,
+            type: 'RELEASE',
+            quantity,
+            isPhysical: false,
+            reference: order.orderNo,
+            reason: input.reason,
+            actorStaffId: actor.id ?? null,
+            actorName: actor.name,
+          },
+        });
+
+        await tx.orderIngredient.update({
+          where: { id: line.id },
+          data: {
+            reservedQuantity: 0,
+            status: 'RELEASED',
+          },
+        });
+      }
+    } else if (input.returnStock) {
+      for (const line of order.ingredientLines) {
+        const quantity = numberValue(line.consumedQuantity);
+        if (quantity <= 0) {
+          continue;
+        }
+
+        await tx.ingredient.update({
+          where: { id: line.ingredientId },
+          data: {
+            currentStock: { increment: quantity },
+          },
+        });
+
+        await tx.stockMovement.create({
+          data: {
+            tenantId: order.tenantId,
+            storeId: order.storeId,
+            ingredientId: line.ingredientId,
+            orderId: order.id,
+            type: 'REVERSAL',
+            quantity,
+            isPhysical: true,
+            reference: order.orderNo,
+            reason: 'Batal, bahan belum terpakai',
+            actorStaffId: actor.id ?? null,
+            actorName: actor.name,
+          },
+        });
+      }
+    }
+
+    const now = new Date();
+
+    await tx.order.update({
+      where: { id: order.id },
+      data: {
+        status: 'CANCELLED',
+        cancelledAt: now,
+        cancelReason: input.reason,
+        paymentStatus: order.paymentStatus === 'PENDING' ? 'FAILED' : order.paymentStatus,
+      },
+    });
+
+    await tx.orderStatusHistory.create({
+      data: {
+        tenantId: order.tenantId,
+        orderId: order.id,
+        fromStatus: order.status,
+        toStatus: 'CANCELLED',
+        actorStaffId: actor.id ?? null,
+        actorName: actor.name,
+        note: input.reason,
+      },
+    });
+
+    return loadOrderById(tx, order.id);
+  });
+}
+
+export async function recordPayment(
+  orderId: string,
+  input: { method: Exclude<PaymentMethod, 'UNPAID'>; amount?: number; reference?: string },
+  actor: { id?: string; name: string },
+): Promise<OrderWithRelations> {
+  return withSerializableRetry(async (tx) => {
+    const order = await tx.order.findUnique({
+      where: { id: orderId },
+      include: orderInclude,
+    });
+
+    if (!order) {
+      throw notFound('Pesanan tidak ditemukan.');
+    }
+
+    if (order.status === 'CANCELLED') {
+      throw invalidOrderState('Pesanan yang dibatalkan tidak dapat dibayar.');
+    }
+
+    if (order.paymentStatus === 'PAID') {
+      throw conflict('Pesanan sudah lunas.');
+    }
+
+    const amount = input.amount ?? numberValue(order.total);
+
+    await tx.payment.create({
+      data: {
+        tenantId: order.tenantId,
+        orderId: order.id,
+        method: input.method,
+        amount,
+        status: 'PAID',
+        reference: input.reference ?? null,
+        paidAt: new Date(),
+      },
+    });
+
+    await tx.orderStatusHistory.create({
+      data: {
+        tenantId: order.tenantId,
+        orderId: order.id,
+        fromStatus: order.status,
+        toStatus: order.status,
+        actorStaffId: actor.id ?? null,
+        actorName: actor.name,
+        note: 'Pembayaran diterima',
+      },
+    });
+
+    await tx.order.update({
+      where: { id: order.id },
+      data: {
+        paymentStatus: 'PAID',
+        paymentMethod: input.method,
+      },
+    });
+
+    if (order.status === 'PENDING_CONFIRMATION') {
+      await confirmOrderTx(tx, order.id, actor);
+    }
+
+    return loadOrderById(tx, order.id);
+  });
+}
+
+export async function refundOrder(
+  orderId: string,
+  reason: string,
+  actor: { id?: string; name: string },
+): Promise<OrderWithRelations> {
+  return withSerializableRetry(async (tx) => {
+    const order = await tx.order.findUnique({
+      where: { id: orderId },
+      include: orderInclude,
+    });
+
+    if (!order) {
+      throw notFound('Pesanan tidak ditemukan.');
+    }
+
+    if (order.paymentStatus !== 'PAID') {
+      throw invalidOrderState('Hanya pesanan yang sudah lunas yang dapat direfund.');
+    }
+
+    const method = order.paymentMethod ?? 'CASH';
+
+    await tx.payment.create({
+      data: {
+        tenantId: order.tenantId,
+        orderId: order.id,
+        method,
+        amount: numberValue(order.total),
+        status: 'REFUNDED',
+        reference: reason,
+        paidAt: new Date(),
+      },
+    });
+
+    await tx.order.update({
+      where: { id: order.id },
+      data: {
+        paymentStatus: 'REFUNDED',
+      },
+    });
+
+    await tx.orderStatusHistory.create({
+      data: {
+        tenantId: order.tenantId,
+        orderId: order.id,
+        fromStatus: order.status,
+        toStatus: order.status,
+        actorStaffId: actor.id ?? null,
+        actorName: actor.name,
+        note: `Refund: ${reason}`,
+      },
+    });
+
+    return loadOrderById(tx, order.id);
+  });
+}
+
+export async function getOrderByNo(orderNo: string): Promise<OrderWithRelations> {
+  const order = await prisma.order.findUnique({
+    where: { orderNo },
+    include: orderInclude,
+  });
+
+  if (!order) {
+    throw notFound('Pesanan tidak ditemukan.');
+  }
+
+  return order;
+}
+
+export async function getOrderById(orderId: string): Promise<OrderWithRelations> {
+  return loadOrderById(prisma, orderId);
+}
