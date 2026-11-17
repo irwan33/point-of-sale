@@ -279,6 +279,9 @@ export async function financialReportRoutes(app: AppInstance): Promise<void> {
                     product: { select: { category: { select: { name: true } } } },
                   },
                 },
+                payments: {
+                  select: { status: true, createdAt: true },
+                },
               },
             },
           },
@@ -449,10 +452,22 @@ export async function financialReportRoutes(app: AppInstance): Promise<void> {
       let beverageRevenue = 0;
       let foodRevenue = 0;
       let periodRevenue = 0;
+      let priorPeriodRefund = 0;
 
       for (const payment of periodPayments) {
         const signedAmount =
           payment.status === 'PAID' ? numberValue(payment.amount) : -numberValue(payment.amount);
+
+        if (
+          payment.status === 'REFUNDED' &&
+          payment.order.payments.some(
+            (history) => history.status === 'PAID' && history.createdAt < fromStart,
+          )
+        ) {
+          priorPeriodRefund += numberValue(payment.amount);
+          continue;
+        }
+
         periodRevenue += signedAmount;
 
         const itemTotal = payment.order.items.reduce(
@@ -512,7 +527,7 @@ export async function financialReportRoutes(app: AppInstance): Promise<void> {
       );
       const totalOperatingExpenses = salaries + rent + utilities + otherExpenses + depreciation;
       const periodRevenueWithOther = periodRevenue + (numberValue(periodOtherIncome._sum.amount));
-      const grossProfit = periodRevenueWithOther - cogs;
+      const grossProfit = periodRevenueWithOther - cogs - priorPeriodRefund;
 
       const activeLoans = loans.filter((loan) => loan.status !== 'VOID');
 
@@ -802,6 +817,7 @@ export async function financialReportRoutes(app: AppInstance): Promise<void> {
             beverages: beverageRevenue,
             food: foodRevenue,
             otherIncome: numberValue(periodOtherIncome._sum.amount),
+            refundPriorPeriod: priorPeriodRefund,
             total: periodRevenue + (numberValue(periodOtherIncome._sum.amount)),
           },
           cogs,

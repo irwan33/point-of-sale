@@ -43,8 +43,10 @@ export default function PeriodClosePage() {
   const [yearMonth, setYearMonth] = useState(monthNow());
   const [note, setNote] = useState('');
   const [skipReason, setSkipReason] = useState('');
+  const [skipPendingReason, setSkipPendingReason] = useState('');
   const [reopenTarget, setReopenTarget] = useState<PeriodCloseDto | null>(null);
   const [reopenReason, setReopenReason] = useState('');
+  const [reopenPin, setReopenPin] = useState('');
 
   const closesQuery = useQuery({
     queryKey: ['period-closes'],
@@ -65,6 +67,7 @@ export default function PeriodClosePage() {
           yearMonth,
           note,
           ...(skipReason ? { skipCashCountReason: skipReason } : {}),
+          ...(skipPendingReason ? { skipPendingOrdersReason: skipPendingReason } : {}),
         },
       }),
     onSuccess: () => {
@@ -72,6 +75,7 @@ export default function PeriodClosePage() {
       setOpen(false);
       setNote('');
       setSkipReason('');
+      setSkipPendingReason('');
       invalidate();
     },
     onError: (error) => toast(getApiErrorMessage(error), 'error'),
@@ -82,13 +86,14 @@ export default function PeriodClosePage() {
       if (!reopenTarget) throw new Error('Periode tidak ditemukan.');
       return apiFetch<PeriodCloseDto>(`/period-closes/${reopenTarget.id}/reopen`, {
         method: 'POST',
-        body: { reason: reopenReason },
+        body: { reason: reopenReason, pin: reopenPin },
       });
     },
     onSuccess: () => {
       toast('Periode dibuka kembali.', 'success');
       setReopenTarget(null);
       setReopenReason('');
+      setReopenPin('');
       invalidate();
     },
     onError: (error) => toast(getApiErrorMessage(error), 'error'),
@@ -206,6 +211,9 @@ export default function PeriodClosePage() {
           <Field label="Alasan lewati CashCount (opsional)">
             <Input value={skipReason} onChange={(event) => setSkipReason(event.target.value)} placeholder="Contoh: kas fisik belum tersedia" />
           </Field>
+          <Field label="Alasan lewati pesanan pending (opsional, OWNER)">
+            <Input value={skipPendingReason} onChange={(event) => setSkipPendingReason(event.target.value)} placeholder="Contoh: pesanan uji akan dibatalkan besok" />
+          </Field>
         </div>
       </Modal>
 
@@ -217,7 +225,12 @@ export default function PeriodClosePage() {
         footer={
           <>
             <Button variant="ghost" onClick={() => setReopenTarget(null)} className="flex-1">Batal</Button>
-            <Button variant="dark" onClick={() => reopenMutation.mutate()} disabled={reopenReason.trim().length < 3} className="flex-1">
+            <Button
+              variant="dark"
+              onClick={() => reopenMutation.mutate()}
+              disabled={reopenReason.trim().length < 3 || !/^\d{4}$/.test(reopenPin)}
+              className="flex-1"
+            >
               Buka
             </Button>
           </>
@@ -225,6 +238,15 @@ export default function PeriodClosePage() {
       >
         <Field label="Alasan wajib">
           <Input value={reopenReason} onChange={(event) => setReopenReason(event.target.value)} />
+        </Field>
+        <Field label="PIN OWNER" hint="Wajib untuk membuka kembali periode">
+          <Input
+            type="password"
+            inputMode="numeric"
+            maxLength={4}
+            value={reopenPin}
+            onChange={(event) => setReopenPin(event.target.value.replace(/\D/g, ''))}
+          />
         </Field>
       </Modal>
     </div>

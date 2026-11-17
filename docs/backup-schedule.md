@@ -9,7 +9,7 @@ Repo menyediakan `deploy/cron/pos-maintenance`.
 30 3 * * 0 cd /path/ke/POS && set -a; . ./.env; set +a; ./scripts/restore-drill.sh >> backups/restore-drill.log 2>&1
 ```
 
-Ganti `/path/ke/POS`. Backup berjalan harian 02:15; drill restore berjalan mingguan Minggu 03:30.
+Ganti `/path/ke/POS`. Waktu mengikuti zona waktu host; untuk WIB tambahkan `CRON_TZ=Asia/Jakarta` (cron yang mendukung) atau set `TZ=Asia/Jakarta` pada crontab. Backup berjalan harian 02:15 WIB; drill restore berjalan mingguan Minggu 03:30 WIB. Nama file dump tetap memakai UTC agar unik.
 Setiap drill membuat database sementara `pos_restore_drill_*`, restore dump terbaru, menghitung tenant, lalu menghapus database.
 Keberhasilan dicatat di `backups/restore-drill.log` sebagai `SUKSES: restore drill ... tenants=N`.
 
@@ -35,7 +35,7 @@ Persistent=true
 WantedBy=timers.target
 ```
 
-Buat unit serupa untuk `scripts/restore-drill.sh` dengan `OnCalendar=Sun *-*-* 03:30:00`.
+Buat unit serupa untuk `scripts/restore-drill.sh` dengan `OnCalendar=Sun *-*-* 03:30:00`; systemd memakai timezone host (`timedatectl set-timezone Asia/Jakarta` untuk WIB).
 Aktifkan dengan `systemctl enable --now pos-backup.timer pos-restore-drill.timer`.
 Simpan log ke `backups/`; untuk produksi unggah dump terenkripsi ke object storage dengan lifecycle policy.
 

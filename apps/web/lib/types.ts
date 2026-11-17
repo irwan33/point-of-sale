@@ -854,7 +854,13 @@ export interface FinancialReportMeta {
 }
 
 export interface FinancialIncomeStatement {
-  revenue: { beverages: number; food: number; otherIncome: number; total: number };
+  revenue: {
+    beverages: number;
+    food: number;
+    otherIncome: number;
+    refundPriorPeriod: number;
+    total: number;
+  };
   cogs: number;
   grossProfit: number;
   expenses: {

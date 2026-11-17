@@ -234,6 +234,9 @@ describe.runIf(dbAvailable).sequential('zona waktu dan refund terlambat', () => 
       url: '/api/v1/reports/financial?from=2026-11-01&to=2026-11-17&asOf=2026-11-17',
     });
     expect(report.statusCode).toBe(200);
+    expect(report.json().data.income.revenue.refundPriorPeriod).toBe(15_000);
+    expect(report.json().data.income.revenue.total).toBe(15_000);
     expect(report.json().data.meta.notes.join(' ')).toContain('tanggal tindakan');
+    await expect(revenueForMonth('2026-06-01', '2026-06-30')).resolves.toBe(30_000);
   });
 });

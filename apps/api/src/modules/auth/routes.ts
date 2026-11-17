@@ -1,9 +1,10 @@
 import { changePinSchema, staffLoginSchema, staffRefreshSchema } from '@pos/shared';
 
 import { getEnv } from '../../env';
-import { badRequest, unauthorized } from '../../lib/errors';
+import { badRequest, rateLimited, unauthorized } from '../../lib/errors';
 import { success } from '../../lib/http';
-import { hashPin, verifyPin } from '../../lib/password';
+import { hashPin } from '../../lib/password';
+import { verifyPinWithLockout } from '../../lib/pin-lockout';
 import {
   findValidRefreshToken,
   revokeRefreshTokenByValue,
@@ -20,10 +21,6 @@ import {
 } from '../../lib/session-cookies';
 import { getTenantContext } from '../../lib/tenant-context';
 import type { AppInstance } from '../../types';
-
-const MAX_PIN_ATTEMPTS = 5;
-const PIN_LOCK_MINUTES = 15;
-const PIN_LOCK_MS = PIN_LOCK_MINUTES * 60_000;
 
 export async function authRoutes(app: AppInstance): Promise<void> {
   app.post(
@@ -71,32 +68,22 @@ export async function authRoutes(app: AppInstance): Promise<void> {
         throw unauthorized('Langganan tenant telah berhenti. Hubungi admin.');
       }
 
-      if (staff.lockedUntil && staff.lockedUntil.getTime() > Date.now()) {
+      const pinCheck = await verifyPinWithLockout({
+        client: prisma,
+        staff,
+        pin,
+        ip: request.ip,
+        source: 'LOGIN',
+      });
+      if (pinCheck.ipLimited) {
+        throw rateLimited('Terlalu banyak percobaan PIN dari alamat ini.');
+      }
+      if (pinCheck.locked) {
         throw unauthorized('Akun terkunci sementara karena percobaan PIN gagal.');
       }
-
-      const validPin = await verifyPin(pin, staff.pinHash);
-      if (!validPin) {
-        const nextAttempts = staff.failedPinAttempts + 1;
-        await prisma.staff.update({
-          where: { id: staff.id },
-          data: {
-            failedPinAttempts: nextAttempts,
-            lockedUntil:
-              nextAttempts >= MAX_PIN_ATTEMPTS ? new Date(Date.now() + PIN_LOCK_MS) : null,
-          },
-        });
-
+      if (!pinCheck.valid) {
         throw unauthorized('PIN atau akun tidak valid.');
       }
-
-      await prisma.staff.update({
-        where: { id: staff.id },
-        data: {
-          failedPinAttempts: 0,
-          lockedUntil: null,
-        },
-      });
 
       const token = await reply.jwtSign({
         sub: staff.id,

@@ -249,7 +249,7 @@ describe.runIf(dbAvailable).sequential('period close', () => {
         await request('OWNER', {
           method: 'POST',
           url: `/api/v1/period-closes/${active.id}/reopen`,
-          payload: { reason: 'E2E-PERIOD cleanup reopen' },
+          payload: { reason: 'E2E-PERIOD cleanup reopen', pin: '2468' },
         });
       }
     }
@@ -474,14 +474,21 @@ describe.runIf(dbAvailable).sequential('period close', () => {
     const managerReopen = await request('MANAGER', {
       method: 'POST',
       url: `/api/v1/period-closes/${closeId}/reopen`,
-      payload: { reason: 'E2E-PERIOD manager reopen' },
+      payload: { reason: 'E2E-PERIOD manager reopen', pin: '2468' },
     });
     expect(managerReopen.statusCode).toBe(403);
+
+    const wrongPin = await request('OWNER', {
+      method: 'POST',
+      url: `/api/v1/period-closes/${closeId}/reopen`,
+      payload: { reason: 'E2E-PERIOD wrong pin', pin: '0000' },
+    });
+    expect(wrongPin.statusCode).toBe(401);
 
     const ownerReopen = await request('OWNER', {
       method: 'POST',
       url: `/api/v1/period-closes/${closeId}/reopen`,
-      payload: { reason: 'E2E-PERIOD owner reopen' },
+      payload: { reason: 'E2E-PERIOD owner reopen', pin: '2468' },
     });
     expect(ownerReopen.statusCode).toBe(200);
 

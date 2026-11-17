@@ -466,6 +466,13 @@ export default function FinancePage() {
                   {report.income.revenue.otherIncome !== 0 && (
                     <StatementRow label="Pendapatan lain" value={report.income.revenue.otherIncome} indent />
                   )}
+                  {report.income.revenue.refundPriorPeriod !== 0 && (
+                    <StatementRow
+                      label="Refund pesanan periode sebelumnya"
+                      value={-report.income.revenue.refundPriorPeriod}
+                      indent
+                    />
+                  )}
                   <StatementRow label="Total pendapatan" value={report.income.revenue.total} strong />
                   <StatementRow label="Harga pokok penjualan (HPP)" value={report.income.cogs} strong />
                   <StatementRow label="Laba kotor" value={report.income.grossProfit} strong />

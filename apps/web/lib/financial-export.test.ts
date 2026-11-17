@@ -16,7 +16,13 @@ const report: FinancialReport = {
     notes: ['Catatan uji'],
   },
   income: {
-    revenue: { beverages: 303_000, food: 0, otherIncome: 0, total: 303_000 },
+    revenue: {
+      beverages: 303_000,
+      food: 0,
+      otherIncome: 0,
+      refundPriorPeriod: 0,
+      total: 303_000,
+    },
     cogs: 44_040,
     grossProfit: 258_960,
     expenses: {

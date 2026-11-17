@@ -7,10 +7,12 @@ import {
 
 import { actorFromUser } from '../../lib/actor';
 import { writeAudit } from '../../lib/audit';
-import { badRequest, internalError, notFound } from '../../lib/errors';
+import { badRequest, internalError, notFound, rateLimited, unauthorized } from '../../lib/errors';
 import { success } from '../../lib/http';
 import { prisma } from '../../lib/prisma';
 import { getStoreContext, getStoreTimezone } from '../../lib/store';
+import { verifyPinWithLockout } from '../../lib/pin-lockout';
+import { endOfLocalDateExclusive, startOfLocalDate } from '../../lib/time';
 import type { AppInstance } from '../../types';
 
 function monthRange(yearMonth: string): { from: string; to: string } {
@@ -140,6 +142,27 @@ export async function periodCloseRoutes(app: AppInstance): Promise<void> {
         );
       }
 
+      const pendingOrders = await prisma.order.findMany({
+        where: {
+          storeId: store.id,
+          status: 'PENDING_CONFIRMATION',
+          createdAt: {
+            gte: startOfLocalDate(from, timezone),
+            lt: endOfLocalDateExclusive(to, timezone),
+          },
+        },
+        select: { orderNo: true },
+        orderBy: { createdAt: 'asc' },
+      });
+      if (pendingOrders.length > 0 && !request.body.skipPendingOrdersReason) {
+        throw badRequest(
+          `Masih ada pesanan PENDING_CONFIRMATION: ${pendingOrders
+            .map((order) => order.orderNo)
+            .join(', ')}. Selesaikan pesanan atau isi alasan pelewatan OWNER.`,
+          { pendingOrderNos: pendingOrders.map((order) => order.orderNo) },
+        );
+      }
+
       const existing = await prisma.periodClose.findUnique({
         where: { tenantId_yearMonth: { tenantId: store.tenantId, yearMonth: request.body.yearMonth } },
       });
@@ -179,6 +202,8 @@ export async function periodCloseRoutes(app: AppInstance): Promise<void> {
         {
           yearMonth: request.body.yearMonth,
           skippedCashCountReason: request.body.skipCashCountReason ?? null,
+          skippedPendingOrdersReason: request.body.skipPendingOrdersReason ?? null,
+          pendingOrderNos: pendingOrders.map((order) => order.orderNo),
         },
       );
 
@@ -202,6 +227,37 @@ export async function periodCloseRoutes(app: AppInstance): Promise<void> {
       const before = await prisma.periodClose.findUnique({ where: { id: request.params.id } });
       if (!before) throw notFound('Penutupan periode tidak ditemukan.');
       if (before.reopenedAt) throw badRequest('Periode sudah dibuka kembali.');
+
+      const owner = await prisma.staff.findUnique({
+        where: { id: request.user.sub },
+        select: {
+          id: true,
+          tenantId: true,
+          storeId: true,
+          name: true,
+          pinHash: true,
+          failedPinAttempts: true,
+          lockedUntil: true,
+        },
+      });
+      if (!owner) throw unauthorized('Akun OWNER tidak ditemukan.');
+
+      const pinCheck = await verifyPinWithLockout({
+        client: prisma,
+        staff: owner,
+        pin: request.body.pin,
+        ip: request.ip,
+        source: 'REOPEN_PERIOD',
+      });
+      if (pinCheck.ipLimited) {
+        throw rateLimited('Terlalu banyak percobaan PIN dari alamat ini.');
+      }
+      if (pinCheck.locked) {
+        throw unauthorized('Akun terkunci sementara karena percobaan PIN gagal.');
+      }
+      if (!pinCheck.valid) {
+        throw unauthorized('PIN OWNER tidak valid.');
+      }
 
       const close = await prisma.periodClose.update({
         where: { id: before.id },
