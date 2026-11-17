@@ -22,6 +22,7 @@ export default defineConfig(() => {
         ADMIN_JWT_SECRET: 'test-only-admin-jwt-secret-at-least-32-chars',
         ADMIN_JWT_EXPIRES_IN: '15m',
         REFRESH_TOKEN_DAYS: '30',
+        AUTH_RATE_LIMIT_MAX: '100',
         BASE_DOMAIN: process.env.BASE_DOMAIN ?? 'localhost',
         ADMIN_SUBDOMAIN: process.env.ADMIN_SUBDOMAIN ?? 'admin',
         TRUST_PROXY: 'false',

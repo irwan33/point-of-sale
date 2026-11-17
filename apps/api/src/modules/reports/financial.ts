@@ -1,11 +1,11 @@
-import { TIMEZONE_IANA, financialReportQuerySchema, type ExpenseCategory, type TimezoneCode } from '@pos/shared';
+import { financialReportQuerySchema, type ExpenseCategory } from '@pos/shared';
 
 import { accumulatedDepreciation, depreciationForPeriod } from '../../lib/depreciation';
 import { success } from '../../lib/http';
 import { prisma } from '../../lib/prisma';
 import { numberValue } from '../../lib/serialization';
 import { getStoreContext, getStoreTimezone } from '../../lib/store';
-import { endOfLocalDateExclusive, startOfLocalDate } from '../../lib/time';
+import { endOfLocalDateExclusive, localDateString, startOfLocalDate } from '../../lib/time';
 import type { AppInstance } from '../../types';
 
 const FOOD_CATEGORY_HINTS = ['makan', 'food', 'dessert', 'snack', 'pastry', 'bakery', 'cake', 'roti'];
@@ -14,15 +14,6 @@ const CASH_EXPENSE_CATEGORIES: ExpenseCategory[] = ['GAJI', 'SEWA', 'UTILITAS', 
 function isFoodCategory(name: string | null | undefined): boolean {
   const value = (name ?? '').toLowerCase();
   return FOOD_CATEGORY_HINTS.some((hint) => value.includes(hint));
-}
-
-function localDateString(date: Date, timezone: TimezoneCode): string {
-  return new Intl.DateTimeFormat('en-CA', {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    timeZone: TIMEZONE_IANA[timezone],
-  }).format(date);
 }
 
 function monthStart(dateString: string): string {
@@ -775,6 +766,7 @@ export async function financialReportRoutes(app: AppInstance): Promise<void> {
         'Penyusutan dihitung otomatis dari jadwal aset tetap (garis lurus), bukan dari Expense manual.',
         'Pembayaran ke pemasok adalah pembayaran bersih (PurchasePayment - PurchaseRefund) pada periode.',
         'Beban bunga berasal dari LoanPayment.interestAmount pada periode.',
+    'Refund dan pembayaran terlambat diakui pada tanggal tindakan; refund tertaut ke pesanan asal dan mengurangi pendapatan periode berjalan.',
         'Pelepasan/penjualan aset tetap belum didukung.',
         'Jadwal angsuran pinjaman belum tersedia; bagian jatuh tempo <= 12 bulan belum dipisahkan.',
         'Persediaan historis memakai rata-rata tertimbang pergerakan stok sampai tanggal posisi.',

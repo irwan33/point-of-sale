@@ -1,9 +1,8 @@
-import { TIMEZONE_IANA } from '@pos/shared';
-
 import { getEnv } from './env';
 import { AppError } from './lib/errors';
 import { getTenantContext } from './lib/tenant-context';
 import { getStoreContext, getStoreTimezone } from './lib/store';
+import { localDateString } from './lib/time';
 import { prismaAdmin } from './lib/prisma';
 import { auditRoutes } from './modules/audit/routes';
 import { adminAuthRoutes } from './modules/admin/auth/routes';
@@ -122,7 +121,11 @@ async function recordDateForMutation(
   return null;
 }
 
-async function recordDateForOrder(url: string, tenantId: string): Promise<string | null> {
+async function recordDateForOrder(
+  url: string,
+  tenantId: string,
+  timezone: ReturnType<typeof getStoreTimezone>,
+): Promise<string | null> {
   const match = /\/(?:public\/)?orders\/([^/?#]+)/.exec(url);
   const orderNo = match?.[1];
   if (!orderNo || orderNo === 'payments' || orderNo === 'refund') {
@@ -133,7 +136,8 @@ async function recordDateForOrder(url: string, tenantId: string): Promise<string
     where: { orderNo, tenantId },
     select: { createdAt: true, confirmedAt: true },
   });
-  return (order?.confirmedAt ?? order?.createdAt)?.toISOString().slice(0, 10) ?? null;
+  const date = order?.confirmedAt ?? order?.createdAt;
+  return date ? localDateString(date, timezone) : null;
 }
 
 export async function registerRoutes(app: AppInstance): Promise<void> {
@@ -161,19 +165,22 @@ export async function registerRoutes(app: AppInstance): Promise<void> {
       typeof body?.disbursementDate === 'string' ? body.disbursementDate : null,
     ].filter((value): value is string => Boolean(value));
 
+    let timezone: ReturnType<typeof getStoreTimezone> | null = null;
+    if (isOrderPath || isStockMutation) {
+      timezone = getStoreTimezone(await getStoreContext());
+    }
+
+    const actionDatedOrderMutation =
+      isOrderPath && /\/(pay|payments|refund)(\/|$)/.test(request.url);
+    const todayLocal = timezone ? localDateString(new Date(), timezone) : null;
     let recordDate =
       (await recordDateForMutation(request.url, tenantId)) ??
-      (isOrderPath ? await recordDateForOrder(request.url, tenantId) : null);
+      (isOrderPath && timezone && !actionDatedOrderMutation
+        ? await recordDateForOrder(request.url, tenantId, timezone)
+        : null);
 
     if (!recordDate && (isOrderPath || isStockMutation)) {
-      const store = await getStoreContext();
-      const timezone = getStoreTimezone(store);
-      recordDate = new Intl.DateTimeFormat('en-CA', {
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit',
-        timeZone: TIMEZONE_IANA[timezone],
-      }).format(new Date());
+      recordDate = todayLocal;
     }
 
     const dates = [...new Set([...bodyDates, ...(recordDate ? [recordDate] : [])])];

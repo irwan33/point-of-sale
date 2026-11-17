@@ -9,6 +9,17 @@ const TIMEZONE_OFFSET_MINUTES: Record<TimezoneCode, number> = {
 const MILLISECONDS_PER_MINUTE = 60_000;
 const MILLISECONDS_PER_DAY = 86_400_000;
 
+export function localDateString(date: Date, timezone: TimezoneCode): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    timeZone: `${
+      timezone === 'WIB' ? 'Asia/Jakarta' : timezone === 'WITA' ? 'Asia/Makassar' : 'Asia/Jayapura'
+    }`,
+  }).format(date);
+}
+
 export function toTimezoneCode(value: string): TimezoneCode {
   return (TIMEZONE_CODES as readonly string[]).includes(value) ? (value as TimezoneCode) : 'WIB';
 }

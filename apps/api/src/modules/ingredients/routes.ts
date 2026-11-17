@@ -22,7 +22,7 @@ import { prisma } from '../../lib/prisma';
 import type { IngredientWithUnits } from '../../lib/query-types';
 import { getStoreContext, getStoreTimezone } from '../../lib/store';
 import { numberValue, serializeIngredient } from '../../lib/serialization';
-import { localDateRange } from '../../lib/time';
+import { localDateRange, localDateString } from '../../lib/time';
 import { lockIngredients } from '../../lib/transaction';
 import type { AppInstance } from '../../types';
 
@@ -294,7 +294,8 @@ export async function ingredientRoutes(app: AppInstance): Promise<void> {
 
       const baseUnitCost = purchasePrice / factor;
       const lineTotal = Math.round(request.body.quantity * purchasePrice * 100) / 100;
-      const purchaseDate = new Date(`${new Date().toISOString().slice(0, 10)}T00:00:00.000Z`);
+      const timezone = getStoreTimezone(store);
+      const purchaseDate = new Date(`${localDateString(new Date(), timezone)}T00:00:00.000Z`);
 
       const ingredient = await prisma.$transaction(async (tx) => {
         await lockIngredients(tx, [existing.id]);

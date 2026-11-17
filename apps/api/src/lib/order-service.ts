@@ -853,7 +853,7 @@ export async function refundOrder(
         method,
         amount: numberValue(order.total),
         status: 'REFUNDED',
-        reference: reason,
+        reference: `Refund ${order.orderNo}: ${reason}`,
         paidAt: new Date(),
       },
     });
