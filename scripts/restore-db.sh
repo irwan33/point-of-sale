@@ -27,7 +27,7 @@ if [[ ! -f "$BACKUP_FILE" ]]; then
 fi
 
 if [[ -f "${BACKUP_FILE}.sha256" ]]; then
-  (cd "$(dirname "$BACKUP_FILE")" && shasum -a 256 -c "$(basename "${BACKUP_FILE}.sha256")")
+  shasum -a 256 -c "${BACKUP_FILE}.sha256"
 fi
 
 printf 'Memulihkan %s ke database %s ...\n' "$BACKUP_FILE" "$TARGET_DB"
