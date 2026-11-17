@@ -32,6 +32,7 @@ import {
 import { useEffect, useState } from 'react';
 
 import { AdminApiError, adminFetch, getAdminErrorMessage } from '@/lib/api';
+import { useDebouncedValue } from '@/lib/use-debounced-value';
 import { formatDate, tenantStatusTone } from '@/lib/format';
 import type { TenantDetailResponse } from '@/lib/types';
 
@@ -57,6 +58,7 @@ export default function AdminTenantsPage() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const [q, setQ] = useState('');
+  const debouncedQ = useDebouncedValue(q);
   const [status, setStatus] = useState<StatusFilter>('');
   const [planId, setPlanId] = useState('');
   const [createOpen, setCreateOpen] = useState(false);
@@ -71,10 +73,10 @@ export default function AdminTenantsPage() {
   });
 
   const tenantsQuery = useQuery({
-    queryKey: ['admin', 'tenants', q, status, planId],
+    queryKey: ['admin', 'tenants', debouncedQ, status, planId],
     queryFn: () => {
       const params = new URLSearchParams({ limit: '100' });
-      if (q) params.set('q', q);
+      if (debouncedQ) params.set('q', debouncedQ);
       if (status) params.set('status', status);
       if (planId) params.set('planId', planId);
       return adminFetch<TenantSummary[]>(`/admin/tenants?${params.toString()}`);

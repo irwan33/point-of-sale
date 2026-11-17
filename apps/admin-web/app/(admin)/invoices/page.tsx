@@ -30,6 +30,7 @@ import { useState } from 'react';
 
 import { useAdminAuth } from '@/components/admin/admin-auth-provider';
 import { adminDownload, adminFetch, getAdminErrorMessage } from '@/lib/api';
+import { useDebouncedValue } from '@/lib/use-debounced-value';
 import { formatDate, formatDateTime, invoiceStatusTone } from '@/lib/format';
 import type { AdminInvoiceDetail, AdminInvoiceListItem } from '@/lib/types';
 
@@ -46,6 +47,7 @@ export default function AdminInvoicesPage() {
   const { toast } = useToast();
   const { admin } = useAdminAuth();
   const [q, setQ] = useState('');
+  const debouncedQ = useDebouncedValue(q);
   const [status, setStatus] = useState<'' | InvoiceStatus>('');
   const [detailId, setDetailId] = useState<string | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
@@ -57,10 +59,10 @@ export default function AdminInvoicesPage() {
   const canCancel = admin?.role === 'ADMIN';
 
   const invoicesQuery = useQuery({
-    queryKey: ['admin', 'invoices', q, status],
+    queryKey: ['admin', 'invoices', debouncedQ, status],
     queryFn: () => {
       const params = new URLSearchParams({ limit: '100' });
-      if (q) params.set('q', q);
+      if (debouncedQ) params.set('q', debouncedQ);
       if (status) params.set('status', status);
       return adminFetch<AdminInvoiceListItem[]>(`/admin/invoices?${params.toString()}`);
     },
