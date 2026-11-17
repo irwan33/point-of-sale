@@ -34,6 +34,7 @@ const dbAvailable = await databaseReachable();
 describe.runIf(dbAvailable)('cash counts', () => {
   let app: TestApp;
   const tokens: Record<string, string> = {};
+  let cashFixtureId = '';
 
   beforeAll(async () => {
     app = await buildApp();
@@ -53,6 +54,20 @@ describe.runIf(dbAvailable)('cash counts', () => {
         });
       }
     }
+
+    const cash = await request('OWNER', {
+      method: 'POST',
+      url: '/api/v1/equity',
+      payload: {
+        date: dateString(new Date()),
+        type: 'SETORAN_TUNAI',
+        amount: 100_000,
+        paymentMethod: 'CASH',
+        description: 'E2E-CASH fixture modal',
+      },
+    });
+    expect(cash.statusCode).toBe(200);
+    cashFixtureId = cash.json().data.id as string;
   });
 
   async function cleanup(): Promise<void> {
@@ -70,6 +85,9 @@ describe.runIf(dbAvailable)('cash counts', () => {
   afterEach(cleanup);
   afterAll(async () => {
     await cleanup();
+    if (cashFixtureId) {
+      await prismaAdmin.ownerEquityEntry.deleteMany({ where: { id: cashFixtureId } });
+    }
     await app.close();
   });
 

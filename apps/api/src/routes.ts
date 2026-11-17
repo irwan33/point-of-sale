@@ -96,7 +96,7 @@ async function recordDateForMutation(
     return row?.acquisitionDate.toISOString().slice(0, 10) ?? null;
   }
   if (module === 'loans') {
-    if (url.includes('/void')) {
+    if (url.includes('/void') || url.includes('/installments')) {
       const row = await prismaAdmin.loan.findFirst({
         where: { id, tenantId },
         select: { disbursementDate: true },

@@ -12,7 +12,7 @@ import {
   updateSupplierSchema,
   voidPurchaseSchema,
 } from '@pos/shared';
-import type { Prisma } from '@pos/db';
+import { writeIngredientCost, type Prisma } from '@pos/db';
 
 import { actorFromUser } from '../../lib/actor';
 import { writeAudit } from '../../lib/audit';
@@ -373,7 +373,15 @@ export async function purchaseRoutes(app: AppInstance): Promise<void> {
       const ingredientIds = [...new Set(request.body.items.map((item) => item.ingredientId))];
       const ingredients = await prisma.ingredient.findMany({
         where: { id: { in: ingredientIds }, storeId: store.id, isActive: true },
-        include: { units: true },
+        include: {
+          units: true,
+          stockMovements: {
+            where: { type: { in: ['OPENING', 'OPENING_BALANCE'] } },
+            orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+            take: 1,
+            select: { unitCost: true },
+          },
+        },
       });
 
       if (ingredients.length !== ingredientIds.length) {
@@ -404,6 +412,10 @@ export async function purchaseRoutes(app: AppInstance): Promise<void> {
         const baseQuantity = item.quantity * factor;
         const baseUnitCost = item.unitCost / factor;
         const lineTotal = Math.round(item.quantity * item.unitCost * 100) / 100;
+        const currentCost = numberValue(ingredient.costPerBaseUnit);
+        const openingCost = numberValue(ingredient.stockMovements[0]?.unitCost ?? 0);
+        const referenceCost = currentCost > 0 ? currentCost : openingCost;
+        const deviationRatio = referenceCost > 0 ? baseUnitCost / referenceCost : null;
 
         return {
           ingredient,
@@ -413,12 +425,41 @@ export async function purchaseRoutes(app: AppInstance): Promise<void> {
           lineTotal,
           baseQuantity,
           baseUnitCost,
+          referenceCost,
+          deviationRatio,
         };
       });
 
       const totalAmount = preparedItems.reduce((total, item) => total + item.lineTotal, 0);
       if (!Number.isFinite(totalAmount) || totalAmount <= 0) {
         throw badRequest('Total pembelian tidak valid.');
+      }
+
+      const priceDeviations = preparedItems
+        .filter(
+          (item) =>
+            item.deviationRatio !== null &&
+            (item.deviationRatio > 3 || item.deviationRatio < 1 / 3),
+        )
+        .map((item) => ({
+          ingredientId: item.ingredient.id,
+          ingredientName: item.ingredient.name,
+          baseUnit: item.ingredient.baseUnit,
+          referenceCost: item.referenceCost,
+          unitCost: item.baseUnitCost,
+          ratio: item.deviationRatio,
+        }));
+
+      if (priceDeviations.length > 0 && !request.body.confirmPriceDeviation) {
+        throw badRequest(
+          `Harga pembelian menyimpang >3x atau <1/3 dari biaya rata-rata/saldo awal: ${priceDeviations
+            .map(
+              (item) =>
+                `${item.ingredientName} ${item.unitCost}/${item.baseUnit} vs ${item.referenceCost}/${item.baseUnit}`,
+            )
+            .join(', ')}. Kirim confirmPriceDeviation=true untuk melanjutkan.`,
+          { priceDeviations },
+        );
       }
 
       const actor = actorFromUser(request.user);
@@ -485,12 +526,20 @@ export async function purchaseRoutes(app: AppInstance): Promise<void> {
             incomingUnitCost: item.baseUnitCost,
           });
 
-          await tx.ingredient.update({
-            where: { id: item.ingredient.id },
-            data: {
-              currentStock: { increment: item.baseQuantity },
-              costPerBaseUnit: nextCost,
+          await writeIngredientCost({
+            client: tx,
+            ingredient: {
+              id: item.ingredient.id,
+              tenantId: item.ingredient.tenantId,
+              storeId: item.ingredient.storeId,
+              name: item.ingredient.name,
             },
+            oldCost: numberValue(current.costPerBaseUnit),
+            newCost: nextCost,
+            data: { currentStock: { increment: item.baseQuantity } },
+            source: 'PURCHASE',
+            reason: `Pembelian ${request.body.reference ?? created.id.slice(0, 8)}`,
+            actor: { staffId: actor.id ?? null, name: actor.name },
           });
 
           await tx.stockMovement.create({
@@ -526,6 +575,9 @@ export async function purchaseRoutes(app: AppInstance): Promise<void> {
           supplier: supplier.name,
           totalAmount,
           itemCount: preparedItems.length,
+          priceDeviationConfirmed:
+            priceDeviations.length > 0 && request.body.confirmPriceDeviation,
+          priceDeviations,
         },
       );
 

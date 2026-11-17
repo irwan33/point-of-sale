@@ -67,22 +67,29 @@ export default function AuditPage() {
               <div>
                 <b className="text-[12px] text-ink">Ringkasan</b>
                 <p className="text-[10px] text-muted">
-                  {audit.anomalies.length} bahan melebihi 10x median satuan dasar.
+                  {audit.anomalies.length} bahan dengan spike harga atau biaya di luar batas ·{' '}
+                  {audit.ingredientsWithoutCostBounds.length} bahan belum punya batas min/max ·{' '}
+                  {audit.purchaseSpikes.length} spike pembelian.
                 </p>
               </div>
               <Badge tone={audit.anomalies.length > 0 ? 'out' : 'ok'}>
-                {audit.anomalies.length > 0 ? 'Ada anomali' : 'Tidak ada anomali >10x'}
+                {audit.anomalies.length > 0 ? 'Ada anomali' : 'Tidak ada anomali'}
               </Badge>
             </div>
-            <div className="mt-2 grid gap-1 text-[10px] text-muted sm:grid-cols-5">
-              {audit.highestRatio.map((item) => (
-                <div key={`${item.name}-${item.baseUnit}`} className="rounded-lg border border-line px-2 py-1.5">
-                  <b className="block text-[11px] text-ink">{item.name}</b>
-                  {money(item.currentCost)}/{item.baseUnit} · {item.ratio.toFixed(2)}x median
-                </div>
-              ))}
-            </div>
           </Card>
+
+          {audit.ingredientsWithoutCostBounds.length > 0 && (
+            <Card className="mb-3 p-3">
+              <b className="text-[11px] text-ink">Bahan belum punya batas biaya min/max</b>
+              <div className="mt-1.5 flex flex-wrap gap-1 text-[10px] text-muted">
+                {audit.ingredientsWithoutCostBounds.map((ingredient) => (
+                  <span key={ingredient.id} className="rounded border border-line px-1.5 py-1">
+                    {ingredient.name} ({money(ingredient.currentCost)}/{ingredient.baseUnit})
+                  </span>
+                ))}
+              </div>
+            </Card>
+          )}
 
           {audit.costMismatches.length > 0 && (
             <Card className="mb-3 p-3">
@@ -119,7 +126,7 @@ export default function AuditPage() {
               </label>
               {selected && (
                 <div className="text-[10px] text-muted">
-                  Biaya sekarang <b className="text-ink">{money(selected.currentCost)}/{selected.baseUnit}</b> · stok {selected.currentStock} {selected.baseUnit} · median {money(selected.medianCost)} · rasio {selected.costRatioToMedian.toFixed(2)}x
+                  Biaya sekarang <b className="text-ink">{money(selected.currentCost)}/{selected.baseUnit}</b> · stok {selected.currentStock} {selected.baseUnit} · batas {selected.minCostPerBaseUnit === null ? '-' : money(selected.minCostPerBaseUnit)} s/d {selected.maxCostPerBaseUnit === null ? '-' : money(selected.maxCostPerBaseUnit)}
                 </div>
               )}
             </div>

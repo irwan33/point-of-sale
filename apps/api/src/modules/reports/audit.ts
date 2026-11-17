@@ -9,15 +9,6 @@ import { numberValue } from '../../lib/serialization';
 import { getStoreContext, getStoreTimezone } from '../../lib/store';
 import type { AppInstance } from '../../types';
 
-function median(values: number[]): number {
-  if (values.length === 0) return 0;
-  const sorted = [...values].sort((a, b) => a - b);
-  const middle = Math.floor(sorted.length / 2);
-  return sorted.length % 2 === 0
-    ? ((sorted[middle - 1] ?? 0) + (sorted[middle] ?? 0)) / 2
-    : (sorted[middle] ?? 0);
-}
-
 function localDate(value: Date, timezone: TimezoneCode): string {
   return new Intl.DateTimeFormat('en-CA', {
     year: 'numeric',
@@ -107,14 +98,6 @@ export async function auditReportRoutes(app: AppInstance): Promise<void> {
         movementMap.set(movement.ingredientId, list);
       }
 
-      const byBaseUnit = new Map<string, number[]>();
-      for (const ingredient of ingredients) {
-        const cost = numberValue(ingredient.costPerBaseUnit);
-        const list = byBaseUnit.get(ingredient.baseUnit) ?? [];
-        list.push(cost);
-        byBaseUnit.set(ingredient.baseUnit, list);
-      }
-
       const auditIngredients = ingredients.map((ingredient) => {
         const state = { quantity: 0, value: 0 };
         const fallbackCost = numberValue(ingredient.costPerBaseUnit);
@@ -148,8 +131,6 @@ export async function auditReportRoutes(app: AppInstance): Promise<void> {
           };
         });
 
-        const medianCost = median(byBaseUnit.get(ingredient.baseUnit) ?? []);
-        const ratio = medianCost > 0 ? numberValue(ingredient.costPerBaseUnit) / medianCost : 0;
         const replayedCost =
           rows.length > 0 ? (rows[rows.length - 1]?.runningAverage ?? fallbackCost) : fallbackCost;
         const costDifference = fallbackCost - replayedCost;
@@ -164,30 +145,29 @@ export async function auditReportRoutes(app: AppInstance): Promise<void> {
         const outsideBounds =
           (minBound !== null && fallbackCost < minBound - 0.0001) ||
           (maxBound !== null && fallbackCost > maxBound + 0.0001);
+        const openingCost =
+          rows.find((row) => row.type === 'OPENING' || row.type === 'OPENING_BALANCE')
+            ?.unitCost ?? fallbackCost;
         const purchaseSpikes = rows
-          .map((row, index) => ({ row, previous: rows[index - 1] }))
+          .map((row, index) => ({
+            row,
+            referenceCost:
+              index > 0 ? (rows[index - 1]?.runningAverage ?? openingCost) : openingCost,
+          }))
           .filter(
             (entry) =>
               entry.row.type === 'PURCHASE' &&
-              entry.previous?.type === 'PURCHASE' &&
               entry.row.unitCost !== null &&
-              entry.previous.unitCost !== null &&
-              entry.previous.unitCost > 0,
+              entry.referenceCost > 0,
           )
           .map((entry) => ({
             date: entry.row.date,
             reference: entry.row.reference,
-            previousUnitCost: entry.previous?.unitCost ?? 0,
+            previousUnitCost: entry.referenceCost,
             unitCost: entry.row.unitCost ?? 0,
-            ratio: (entry.row.unitCost ?? 0) / (entry.previous?.unitCost ?? 1),
+            ratio: (entry.row.unitCost ?? 0) / entry.referenceCost,
           }))
-          .filter(
-            (spike) =>
-              (minBound !== null && spike.unitCost < minBound - 0.0001) ||
-              (maxBound !== null && spike.unitCost > maxBound + 0.0001) ||
-              spike.ratio > 3 ||
-              spike.ratio < 1 / 3,
-          );
+          .filter((spike) => spike.ratio > 3 || spike.ratio < 1 / 3);
 
         return {
           id: ingredient.id,
@@ -202,9 +182,7 @@ export async function auditReportRoutes(app: AppInstance): Promise<void> {
             name: unit.name,
             conversionFactor: numberValue(unit.conversionFactor),
           })),
-          medianCost,
-          costRatioToMedian: ratio,
-          anomaly: ratio > 10 || outsideBounds,
+          anomaly: outsideBounds || purchaseSpikes.length > 0,
           replayedCost,
           costDifference,
           costMismatch: Math.abs(costDifference) > 0.01,
@@ -233,17 +211,25 @@ export async function auditReportRoutes(app: AppInstance): Promise<void> {
         timezone,
         ingredients: auditIngredients,
         anomalies: auditIngredients.filter((ingredient) => ingredient.anomaly),
-        highestRatio: auditIngredients
-          .slice()
-          .sort((a, b) => b.costRatioToMedian - a.costRatioToMedian)
-          .slice(0, 5)
+        ingredientsWithoutCostBounds: auditIngredients
+          .filter(
+            (ingredient) =>
+              ingredient.minCostPerBaseUnit === null ||
+              ingredient.maxCostPerBaseUnit === null,
+          )
           .map((ingredient) => ({
+            id: ingredient.id,
             name: ingredient.name,
             baseUnit: ingredient.baseUnit,
             currentCost: ingredient.currentCost,
-            medianCost: ingredient.medianCost,
-            ratio: ingredient.costRatioToMedian,
           })),
+        purchaseSpikes: auditIngredients.flatMap((ingredient) =>
+          ingredient.purchaseSpikes.map((spike) => ({
+            ingredientId: ingredient.id,
+            ingredientName: ingredient.name,
+            ...spike,
+          })),
+        ),
         costMismatches: auditIngredients.filter((ingredient) => ingredient.costMismatch),
         productsWithoutRecipe: productsWithoutRecipe.map((product) => ({
           id: product.id,

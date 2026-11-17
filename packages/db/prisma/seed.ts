@@ -3,6 +3,7 @@ import bcrypt from 'bcryptjs';
 import { config } from 'dotenv';
 import { fileURLToPath } from 'node:url';
 
+import { createIngredientWithCost, writeIngredientCost } from '../src/ingredient-cost';
 import {
   DEFAULT_RECEIPT_SETTINGS,
   DEFAULT_STORE_HOURS,
@@ -853,27 +854,49 @@ async function main(): Promise<void> {
 
       const ingredientIds = new Map<string, string>();
       for (const ingredientDefinition of INGREDIENTS) {
-        const ingredient = await tx.ingredient.upsert({
+        const existingIngredient = await tx.ingredient.findUnique({
           where: { storeId_name: { storeId, name: ingredientDefinition.name } },
-          update: {
-            tenantId,
-            baseUnit: ingredientDefinition.baseUnit,
-            costPerBaseUnit: ingredientDefinition.costPerBaseUnit,
-            minStock: ingredientDefinition.minStock,
-            isActive: true,
-          },
-          create: {
-            tenantId,
-            storeId,
-            name: ingredientDefinition.name,
-            baseUnit: ingredientDefinition.baseUnit,
-            costPerBaseUnit: ingredientDefinition.costPerBaseUnit,
-            minStock: ingredientDefinition.minStock,
-            currentStock: ingredientDefinition.stock,
-            reservedStock: 0,
-            isActive: true,
-          },
         });
+        let ingredient;
+        if (existingIngredient) {
+          ingredient = await writeIngredientCost({
+            client: tx,
+            ingredient: {
+              id: existingIngredient.id,
+              tenantId,
+              storeId,
+              name: existingIngredient.name,
+            },
+            oldCost: Number(existingIngredient.costPerBaseUnit),
+            newCost: ingredientDefinition.costPerBaseUnit,
+            data: {
+              baseUnit: ingredientDefinition.baseUnit,
+              minStock: ingredientDefinition.minStock,
+              isActive: true,
+            },
+            source: 'SEED',
+            reason: 'Seed data contoh',
+            actor: { staffId: null, name: 'Sistem' },
+          });
+        } else {
+          ingredient = await createIngredientWithCost({
+            client: tx,
+            data: {
+              tenantId,
+              storeId,
+              name: ingredientDefinition.name,
+              baseUnit: ingredientDefinition.baseUnit,
+              minStock: ingredientDefinition.minStock,
+              currentStock: ingredientDefinition.stock,
+              reservedStock: 0,
+              isActive: true,
+            },
+            costPerBaseUnit: ingredientDefinition.costPerBaseUnit,
+            source: 'SEED',
+            reason: 'Seed data contoh',
+            actor: { staffId: null, name: 'Sistem' },
+          });
+        }
 
         ingredientIds.set(ingredientDefinition.name, ingredient.id);
 
@@ -919,6 +942,31 @@ async function main(): Promise<void> {
             },
           });
         }
+      }
+
+      const openingInventoryValue = INGREDIENTS.reduce(
+        (total, ingredient) => total + ingredient.stock * ingredient.costPerBaseUnit,
+        0,
+      );
+      const openingEquity = await tx.ownerEquityEntry.findFirst({
+        where: {
+          tenantId,
+          type: 'SETORAN_PERSEDIAAN_AWAL',
+          voidedAt: null,
+        },
+        select: { id: true },
+      });
+      if (!openingEquity) {
+        await tx.ownerEquityEntry.create({
+          data: {
+            tenantId,
+            date: new Date(),
+            type: 'SETORAN_PERSEDIAAN_AWAL',
+            amount: openingInventoryValue,
+            paymentMethod: 'LAINNYA',
+            description: 'Setoran persediaan awal (seed)',
+          },
+        });
       }
 
       const modifierIds = new Map<string, string>();

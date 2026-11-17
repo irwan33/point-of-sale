@@ -1,4 +1,4 @@
-import type { Prisma } from '@pos/db';
+import { createIngredientWithCost, writeIngredientCost, type Prisma } from '@pos/db';
 import {
   STOCK_MOVEMENT_TYPE_LABELS,
   adjustmentIngredientSchema,
@@ -130,13 +130,14 @@ export async function ingredientRoutes(app: AppInstance): Promise<void> {
       const actor = actorFromUser(request.user);
 
       const ingredient = await prisma.$transaction(async (tx) => {
-        const created = await tx.ingredient.create({
+        const created = await createIngredientWithCost({
+          client: tx,
+          costPerBaseUnit: request.body.costPerBaseUnit,
           data: {
             tenantId: store.tenantId,
             storeId: store.id,
             name: request.body.name,
             baseUnit: request.body.baseUnit,
-            costPerBaseUnit: request.body.costPerBaseUnit,
             minCostPerBaseUnit: request.body.minCostPerBaseUnit ?? null,
             maxCostPerBaseUnit: request.body.maxCostPerBaseUnit ?? null,
             minStock: request.body.minStock,
@@ -155,7 +156,9 @@ export async function ingredientRoutes(app: AppInstance): Promise<void> {
                 }
               : {}),
           },
-          include: { units: { orderBy: { name: 'asc' } } },
+          source: 'INGREDIENT_CREATE',
+          reason: 'Membuat bahan baku baru',
+          actor: { staffId: actor.id ?? null, name: actor.name },
         });
 
         if (request.body.initialStock > 0) {
@@ -176,7 +179,10 @@ export async function ingredientRoutes(app: AppInstance): Promise<void> {
           });
         }
 
-        return created;
+        return tx.ingredient.findUniqueOrThrow({
+          where: { id: created.id },
+          include: { units: { orderBy: { name: 'asc' } } },
+        });
       });
 
       await writeAudit(
@@ -343,12 +349,20 @@ export async function ingredientRoutes(app: AppInstance): Promise<void> {
           incomingUnitCost: baseUnitCost,
         });
 
-        await tx.ingredient.update({
-          where: { id: existing.id },
-          data: {
-            currentStock: { increment: baseQuantity },
-            costPerBaseUnit: nextCost,
+        await writeIngredientCost({
+          client: tx,
+          ingredient: {
+            id: existing.id,
+            tenantId: store.tenantId,
+            storeId: store.id,
+            name: existing.name,
           },
+          oldCost: numberValue(current.costPerBaseUnit),
+          newCost: nextCost,
+          data: { currentStock: { increment: baseQuantity } },
+          source: 'RESTOCK',
+          reason: `Restock ${purchase.reference}`,
+          actor: { staffId: actor.id ?? null, name: actor.name },
         });
 
         await tx.stockMovement.create({

@@ -1,5 +1,7 @@
 import { PrismaClient } from '@prisma/client';
 
+import { writeIngredientCost } from '../src/ingredient-cost';
+
 const prisma = new PrismaClient();
 const apply = process.argv.includes('--apply');
 
@@ -64,9 +66,19 @@ async function main(): Promise<void> {
     );
 
     if (apply && Math.abs(difference) > 0.0001) {
-      await prisma.ingredient.update({
-        where: { id: ingredient.id },
-        data: { costPerBaseUnit: replayed },
+      await writeIngredientCost({
+        client: prisma,
+        ingredient: {
+          id: ingredient.id,
+          tenantId: ingredient.tenantId,
+          storeId: ingredient.store.id,
+          name: ingredient.name,
+        },
+        oldCost: fallback,
+        newCost: replayed,
+        source: 'RECONCILE_COST',
+        reason: 'Rekonsiliasi biaya bahan dari replay stock movement',
+        actor: { staffId: null, name: 'Sistem' },
       });
     }
   }

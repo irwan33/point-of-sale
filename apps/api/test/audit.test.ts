@@ -38,17 +38,42 @@ describe.runIf(dbAvailable)('ingredient cost audit and HPP dry-run', () => {
       name: owner.name,
       role: owner.role,
     });
+
+    const biji = await prismaAdmin.ingredient.findFirstOrThrow({
+      where: { tenantId: KOPISORE, name: 'Biji kopi' },
+      select: { id: true },
+    });
+    const supplier = await request('/api/v1/suppliers', {
+      method: 'POST',
+      payload: { name: `E2E-AUDIT-SUP-${Date.now()}`, contact: '' },
+    });
+    expect(supplier.statusCode).toBe(200);
+    const purchase = await request('/api/v1/purchases', {
+      method: 'POST',
+      payload: {
+        supplierId: supplier.json().data.id,
+        date: new Date().toISOString().slice(0, 10),
+        reference: `E2E-AUDIT-BIJI-${Date.now()}`,
+        items: [{ ingredientId: biji.id, quantity: 1, unit: 'kg', unitCost: 180_000 }],
+        confirmPriceDeviation: true,
+      },
+    });
+    expect(purchase.statusCode).toBe(200);
   });
 
   afterAll(async () => {
     await app.close();
   });
 
-  function request(url: string) {
+  function request(
+    url: string,
+    options: { method?: 'GET' | 'POST'; payload?: unknown } = {},
+  ) {
     return app.inject({
-      method: 'GET',
+      method: options.method ?? 'GET',
       url,
       headers: { host: 'kopisore.localhost', authorization: `Bearer ${token}` },
+      ...(options.payload ? { payload: options.payload as object } : {}),
     });
   }
 

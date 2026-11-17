@@ -527,8 +527,9 @@ export interface IngredientCostAuditItem {
   currentCost: number;
   currentStock: number;
   units: Array<{ name: string; conversionFactor: number }>;
-  medianCost: number;
-  costRatioToMedian: number;
+  minCostPerBaseUnit: number | null;
+  maxCostPerBaseUnit: number | null;
+  outsideCostBounds: boolean;
   anomaly: boolean;
   replayedCost: number;
   costDifference: number;
@@ -548,11 +549,19 @@ export interface IngredientCostAuditResponse {
   timezone: string;
   ingredients: IngredientCostAuditItem[];
   anomalies: IngredientCostAuditItem[];
-  highestRatio: Array<{
+  ingredientsWithoutCostBounds: Array<{
+    id: string;
     name: string;
     baseUnit: string;
     currentCost: number;
-    medianCost: number;
+  }>;
+  purchaseSpikes: Array<{
+    ingredientId: string;
+    ingredientName: string;
+    date: string;
+    reference: string;
+    previousUnitCost: number;
+    unitCost: number;
     ratio: number;
   }>;
   costMismatches: IngredientCostAuditItem[];

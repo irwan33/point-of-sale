@@ -54,7 +54,6 @@ describe.runIf(dbAvailable)('purchase module', () => {
   let app: TestApp;
   const tokens: Record<string, string> = {};
   let ingredient: { id: string; baseUnit: string; currentStock: string };
-  const baselineStocks = new Map<string, { stock: string; cost: string }>();
   let supplierCounter = 0;
 
   beforeAll(async () => {
@@ -77,22 +76,29 @@ describe.runIf(dbAvailable)('purchase module', () => {
       }
     }
 
-    const rows = await prismaAdmin.ingredient.findMany({
-      where: { tenantId: KOPISORE, isActive: true },
-      select: { id: true, baseUnit: true, currentStock: true, costPerBaseUnit: true },
-      orderBy: { name: 'asc' },
+    const created = await request('OWNER', {
+      method: 'POST',
+      url: '/api/v1/ingredients',
+      payload: {
+        name: `E2E-TEST-BAHAN-${Date.now()}`,
+        baseUnit: 'g',
+        costPerBaseUnit: 180,
+        minStock: 0,
+        initialStock: 100,
+        purchaseUnits: [{ name: 'kg', conversionFactor: 1_000 }],
+      },
     });
-    ingredient = {
-      id: rows[0]!.id,
-      baseUnit: rows[0]!.baseUnit,
-      currentStock: String(rows[0]!.currentStock),
+    expect(created.statusCode).toBe(200);
+    const body = created.json().data as {
+      id: string;
+      baseUnit: string;
+      currentStock: number;
     };
-    for (const row of rows) {
-      baselineStocks.set(row.id, {
-        stock: String(row.currentStock),
-        cost: String((row as { costPerBaseUnit?: unknown }).costPerBaseUnit ?? '0'),
-      });
-    }
+    ingredient = {
+      id: body.id,
+      baseUnit: body.baseUnit,
+      currentStock: String(body.currentStock),
+    };
   });
 
   async function cleanup(): Promise<void> {
@@ -104,12 +110,9 @@ describe.runIf(dbAvailable)('purchase module', () => {
           { supplier: { name: { startsWith: 'E2E-TEST' } } },
         ],
       },
-      select: { id: true, items: { select: { ingredientId: true } } },
+      select: { id: true },
     });
     const ids = purchases.map((purchase) => purchase.id);
-    const ingredientIds = new Set(
-      purchases.flatMap((purchase) => purchase.items.map((item) => item.ingredientId)),
-    );
 
     if (ids.length > 0) {
       await prismaAdmin.stockMovement.deleteMany({ where: { purchaseId: { in: ids } } });
@@ -119,23 +122,22 @@ describe.runIf(dbAvailable)('purchase module', () => {
       where: { tenantId: KOPISORE, name: { startsWith: 'E2E-TEST' } },
     });
 
-    for (const ingredientId of ingredientIds) {
-      const value = baselineStocks.get(ingredientId);
-      if (value !== undefined) {
-        await prismaAdmin.ingredient.update({
-          where: { id: ingredientId },
-          data: {
-            currentStock: value.stock,
-            costPerBaseUnit: value.cost,
-          },
-        });
-      }
-    }
   }
 
   afterEach(cleanup);
   afterAll(async () => {
     await cleanup();
+    const testIngredients = await prismaAdmin.ingredient.findMany({
+      where: { tenantId: KOPISORE, name: { startsWith: 'E2E-TEST-BAHAN' } },
+      select: { id: true },
+    });
+    const ingredientIds = testIngredients.map((row) => row.id);
+    if (ingredientIds.length > 0) {
+      await prismaAdmin.stockMovement.deleteMany({
+        where: { ingredientId: { in: ingredientIds } },
+      });
+      await prismaAdmin.ingredient.deleteMany({ where: { id: { in: ingredientIds } } });
+    }
     await app.close();
   });
 
@@ -201,6 +203,7 @@ describe.runIf(dbAvailable)('purchase module', () => {
             unitCost: options.amount ?? 10_000,
           },
         ],
+        confirmPriceDeviation: true,
       },
     });
     expect(response.statusCode).toBe(200);
@@ -262,6 +265,7 @@ describe.runIf(dbAvailable)('purchase module', () => {
             unitCost: 1_000,
           },
         ],
+        confirmPriceDeviation: true,
       },
     });
     expect(response.statusCode).toBe(allowed ? 200 : 403);
@@ -327,6 +331,7 @@ describe.runIf(dbAvailable)('purchase module', () => {
             unitCost: 100_000,
           },
         ],
+        confirmPriceDeviation: true,
       },
     });
     expect(response.statusCode).toBe(200);
@@ -339,45 +344,54 @@ describe.runIf(dbAvailable)('purchase module', () => {
       (Number(before.currentStock) * Number(before.costPerBaseUnit) + 1_000 * 100) /
       (Number(before.currentStock) + 1_000);
     expect(Number(after.costPerBaseUnit)).toBeCloseTo(expected, 3);
+
+    const costAudit = await prismaAdmin.auditLog.findFirst({
+      where: {
+        tenantId: KOPISORE,
+        entityType: 'ingredient',
+        entityId: ingredient.id,
+        action: { contains: 'Mengubah biaya bahan' },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+    expect(costAudit?.metadata).toMatchObject({
+      source: 'PURCHASE',
+      oldCost: Number(before.costPerBaseUnit),
+      newCost: Number(after.costPerBaseUnit),
+    });
+    expect(costAudit?.actorName).toBe('Pemilik');
   });
 
   it('menolak pembelian jika stok > 0 tetapi costPerBaseUnit 0', async () => {
-    const before = await prismaAdmin.ingredient.findUniqueOrThrow({
-      where: { id: ingredient.id },
-      select: { costPerBaseUnit: true },
-    });
     const supplierId = await createSupplier();
-    await prismaAdmin.ingredient.update({
-      where: { id: ingredient.id },
-      data: { costPerBaseUnit: 0 },
+    const zeroCost = await request('OWNER', {
+      method: 'POST',
+      url: '/api/v1/ingredients',
+      payload: {
+        name: `E2E-TEST-BAHAN-ZERO-${Date.now()}`,
+        baseUnit: 'g',
+        costPerBaseUnit: 0,
+        initialStock: 10,
+        purchaseUnits: [],
+      },
     });
+    expect(zeroCost.statusCode).toBe(200);
+    const zeroId = zeroCost.json().data.id as string;
 
-    try {
-      const response = await request('OWNER', {
-        method: 'POST',
-        url: '/api/v1/purchases',
-        payload: {
-          supplierId,
-          date: dateString(new Date()),
-          reference: `E2E-TEST-ZERO-COST-${Date.now()}`,
-          items: [
-            {
-              ingredientId: ingredient.id,
-              quantity: 1,
-              unit: ingredient.baseUnit,
-              unitCost: 1_000,
-            },
-          ],
-        },
-      });
-      expect(response.statusCode).toBe(400);
-      expect(response.json().error.message).toContain('rekonsiliasi biaya');
-    } finally {
-      await prismaAdmin.ingredient.update({
-        where: { id: ingredient.id },
-        data: { costPerBaseUnit: before.costPerBaseUnit },
-      });
-    }
+    const response = await request('OWNER', {
+      method: 'POST',
+      url: '/api/v1/purchases',
+      payload: {
+        supplierId,
+        date: dateString(new Date()),
+        reference: `E2E-TEST-ZERO-COST-${Date.now()}`,
+        items: [
+          { ingredientId: zeroId, quantity: 1, unit: 'g', unitCost: 1_000 },
+        ],
+      },
+    });
+    expect(response.statusCode).toBe(400);
+    expect(response.json().error.message).toContain('rekonsiliasi biaya');
   });
 
   it('menolak pembelian di luar batas biaya bahan yang diatur', async () => {
@@ -386,9 +400,10 @@ describe.runIf(dbAvailable)('purchase module', () => {
       select: { minCostPerBaseUnit: true, maxCostPerBaseUnit: true },
     });
     const supplierId = await createSupplier();
-    await prismaAdmin.ingredient.update({
-      where: { id: ingredient.id },
-      data: { minCostPerBaseUnit: 1, maxCostPerBaseUnit: 10 },
+    await request('OWNER', {
+      method: 'PATCH',
+      url: `/api/v1/ingredients/${ingredient.id}`,
+      payload: { minCostPerBaseUnit: 1, maxCostPerBaseUnit: 10 },
     });
 
     try {
@@ -407,19 +422,72 @@ describe.runIf(dbAvailable)('purchase module', () => {
               unitCost: 1_000,
             },
           ],
+          confirmPriceDeviation: true,
         },
       });
       expect(response.statusCode).toBe(400);
       expect(response.json().error.message).toContain('di luar batas biaya');
     } finally {
-      await prismaAdmin.ingredient.update({
-        where: { id: ingredient.id },
-        data: {
+      await request('OWNER', {
+        method: 'PATCH',
+        url: `/api/v1/ingredients/${ingredient.id}`,
+        payload: {
           minCostPerBaseUnit: before.minCostPerBaseUnit,
           maxCostPerBaseUnit: before.maxCostPerBaseUnit,
         },
       });
     }
+  });
+
+  it('menolak harga menyimpang dan mencatat konfirmasi di audit log', async () => {
+    const supplierId = await createSupplier();
+    const fixture = await request('OWNER', {
+      method: 'POST',
+      url: '/api/v1/ingredients',
+      payload: {
+        name: `E2E-TEST-BAHAN-DEVIASI-${Date.now()}`,
+        baseUnit: 'g',
+        costPerBaseUnit: 180,
+        initialStock: 100,
+        purchaseUnits: [],
+      },
+    });
+    expect(fixture.statusCode).toBe(200);
+    const fixtureId = fixture.json().data.id as string;
+    const payload = {
+      supplierId,
+      date: dateString(new Date()),
+      reference: `E2E-TEST-DEVIASI-${Date.now()}`,
+      items: [{ ingredientId: fixtureId, quantity: 20, unit: 'g', unitCost: 10_000 }],
+    };
+
+    const rejected = await request('OWNER', {
+      method: 'POST',
+      url: '/api/v1/purchases',
+      payload,
+    });
+    expect(rejected.statusCode).toBe(400);
+    expect(rejected.json().error.message).toContain('confirmPriceDeviation');
+
+    const confirmed = await request('OWNER', {
+      method: 'POST',
+      url: '/api/v1/purchases',
+      payload: { ...payload, confirmPriceDeviation: true },
+    });
+    expect(confirmed.statusCode).toBe(200);
+    const purchaseId = confirmed.json().data.id as string;
+
+    const audit = await prismaAdmin.auditLog.findFirst({
+      where: {
+        tenantId: KOPISORE,
+        entityType: 'purchase',
+        entityId: purchaseId,
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+    expect(audit?.metadata).toMatchObject({
+      priceDeviationConfirmed: true,
+    });
   });
 
   it('dua pembelian harga berbeda memperbarui biaya rata-rata tertimbang bahan', async () => {

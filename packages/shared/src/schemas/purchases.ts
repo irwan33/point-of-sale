@@ -36,6 +36,7 @@ export const createPurchaseSchema = z.object({
   date: dateSchema,
   reference: z.string().trim().max(64).optional(),
   items: z.array(createPurchaseItemSchema).min(1, 'Minimal satu item pembelian').max(100),
+  confirmPriceDeviation: z.boolean().default(false),
 });
 
 export const createPurchasePaymentSchema = z.object({

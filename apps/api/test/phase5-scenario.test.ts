@@ -3,6 +3,8 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { buildApp } from '../src/app';
+import { createIngredientWithCost } from '@pos/db';
+
 import { prismaAdmin } from '../src/lib/prisma';
 
 type TestApp = Awaited<ReturnType<typeof buildApp>>;
@@ -101,16 +103,20 @@ describe.runIf(dbAvailable)('phase 5 scenario: order -> purchase -> order', () =
     await prismaAdmin.category.create({
       data: { id: categoryId, tenantId, storeId, name: 'E2E' },
     });
-    await prismaAdmin.ingredient.create({
+    await createIngredientWithCost({
+      client: prismaAdmin,
       data: {
         id: ingredientId,
         tenantId,
         storeId,
         name: 'Biji E2E',
         baseUnit: 'g',
-        costPerBaseUnit: 1_000,
         currentStock: 100,
       },
+      costPerBaseUnit: 1_000,
+      source: 'TEST_FIXTURE',
+      reason: 'Fixture skenario fase 5',
+      actor: { staffId: null, name: 'Sistem Tes' },
     });
     await prismaAdmin.product.create({
       data: {

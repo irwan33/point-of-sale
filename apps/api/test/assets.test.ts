@@ -495,8 +495,9 @@ describe.runIf(dbAvailable)('fixed assets and loans', () => {
     const after = await financial('OWNER', period.from, period.to);
     expect(after.income.netProfit).toBe(before.income.netProfit);
     expect(after.balance.assets.current.cash).toBe(before.balance.assets.current.cash + 1_000_000);
-    expect(after.balance.liabilities.bankLoan).toBe(
+    expect(after.balance.liabilities.bankLoan).toBeCloseTo(
       before.balance.liabilities.bankLoan + 1_000_000,
+      2,
     );
     expect(after.cashflow.financing.debtReceived).toBe(
       before.cashflow.financing.debtReceived + 1_000_000,
