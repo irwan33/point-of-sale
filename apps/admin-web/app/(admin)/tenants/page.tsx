@@ -46,6 +46,17 @@ interface CreateForm {
   trialDays: string;
 }
 
+function slugFromName(value: string): string {
+  return value
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .replace(/-+/g, '-')
+    .slice(0, 30)
+    .replace(/^-+|-+$/g, '');
+}
+
 const emptyCreate: CreateForm = {
   name: '',
   slug: '',
@@ -66,6 +77,9 @@ export default function AdminTenantsPage() {
   const [detailId, setDetailId] = useState<string | null>(null);
   const [selectedPlanId, setSelectedPlanId] = useState('');
   const [detailError, setDetailError] = useState('');
+  const [createdTenant, setCreatedTenant] = useState<(TenantSummary & { ownerSetupUrl?: string }) | null>(null);
+  const [slugTouched, setSlugTouched] = useState(false);
+  const [ownerSetupLink, setOwnerSetupLink] = useState('');
 
   const plansQuery = useQuery({
     queryKey: ['admin', 'plans'],
@@ -111,7 +125,7 @@ export default function AdminTenantsPage() {
 
   const createMutation = useMutation({
     mutationFn: async () =>
-      adminFetch<TenantSummary>('/admin/tenants', {
+      adminFetch<TenantSummary & { ownerSetupUrl?: string }>('/admin/tenants', {
         method: 'POST',
         body: {
           name: createForm.name,
@@ -123,6 +137,7 @@ export default function AdminTenantsPage() {
       }),
     onSuccess: (tenant) => {
       toast(`Tenant ${tenant.name} dibuat.`, 'success');
+      setCreatedTenant(tenant);
       setCreateOpen(false);
       setCreateForm(emptyCreate);
       invalidate(tenant.id);
@@ -161,6 +176,21 @@ export default function AdminTenantsPage() {
         toast(getAdminErrorMessage(error), 'error');
       }
     },
+  });
+
+  const setupLinkMutation = useMutation({
+    mutationFn: async () => {
+      if (!detailId) throw new Error('Tenant tidak ditemukan.');
+      return adminFetch<{ ownerSetupUrl: string; expiresAt: string }>(
+        `/admin/tenants/${detailId}/owner-setup-link`,
+        { method: 'POST' },
+      );
+    },
+    onSuccess: (result) => {
+      setOwnerSetupLink(result.ownerSetupUrl);
+      toast('Tautan setup OWNER dibuat.', 'success');
+    },
+    onError: (error) => toast(getAdminErrorMessage(error), 'error'),
   });
 
   const extendMutation = useMutation({
@@ -202,6 +232,7 @@ export default function AdminTenantsPage() {
       ...emptyCreate,
       planId: plans[0]?.id ?? '',
     });
+    setSlugTouched(false);
     setCreateOpen(true);
   }
 
@@ -225,6 +256,34 @@ export default function AdminTenantsPage() {
           </>
         }
       />
+
+      {createdTenant && (
+        <div className="mb-3 rounded-xl border border-[#bfe0cf] bg-[#f4fbf6] p-3 text-[11px]">
+          <b className="text-ok">Tenant {createdTenant.name} dibuat.</b>
+          <div className="mt-1 space-y-1 text-muted">
+            <div>
+              URL tenant:{' '}
+              <a href={createdTenant.subdomainUrl} className="font-semibold text-ink underline">
+                {createdTenant.subdomainUrl}
+              </a>{' '}
+              · Status: <b className="text-ink">{createdTenant.status}</b> ·{' '}
+              {createdTenant.ownerSetupPending ? 'OWNER belum setup PIN' : 'OWNER siap login'}
+            </div>
+            {createdTenant.ownerSetupUrl && (
+              <div>
+                Tautan setup PIN OWNER:{' '}
+                <a href={createdTenant.ownerSetupUrl} className="font-semibold text-ink underline">
+                  {createdTenant.ownerSetupUrl}
+                </a>
+              </div>
+            )}
+            <div>DNS subdomain memakai wildcard domain produksi.</div>
+          </div>
+          <Button size="sm" variant="ghost" className="mt-2" onClick={() => setCreatedTenant(null)}>
+            Tutup info
+          </Button>
+        </div>
+      )}
 
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <Input
@@ -321,6 +380,7 @@ export default function AdminTenantsPage() {
                     size="sm"
                     onClick={() => {
                       setDetailError('');
+                      setOwnerSetupLink('');
                       setDetailId(tenant.id);
                     }}
                   >
@@ -351,7 +411,6 @@ export default function AdminTenantsPage() {
               disabled={
                 createMutation.isPending ||
                 !createForm.name ||
-                !createForm.slug ||
                 !createForm.planId
               }
             >
@@ -364,20 +423,23 @@ export default function AdminTenantsPage() {
           <Field label="Nama tenant">
             <Input
               value={createForm.name}
-              onChange={(event) =>
-                setCreateForm((current) => ({ ...current, name: event.target.value }))
-              }
+              onChange={(event) => {
+                const name = event.target.value;
+                setCreateForm((current) => ({
+                  ...current,
+                  name,
+                  ...(slugTouched ? {} : { slug: slugFromName(name) }),
+                }));
+              }}
             />
           </Field>
           <Field label="Slug subdomain">
             <Input
               value={createForm.slug}
-              onChange={(event) =>
-                setCreateForm((current) => ({
-                  ...current,
-                  slug: event.target.value.toLowerCase(),
-                }))
-              }
+              onChange={(event) => {
+                setSlugTouched(true);
+                setCreateForm((current) => ({ ...current, slug: event.target.value }));
+              }}
               placeholder="kopi-senja"
             />
           </Field>
@@ -457,6 +519,20 @@ export default function AdminTenantsPage() {
               <span className="text-[10px] text-muted">
                 Berakhir {formatDate(detailTenant.subscriptionEndsAt)}
               </span>
+              <a href={detailTenant.subdomainUrl} className="text-[10px] font-semibold underline">
+                {detailTenant.subdomainUrl}
+              </a>
+              <Badge tone={detailTenant.ownerSetupPending ? 'low' : 'ok'}>
+                {detailTenant.ownerSetupPending ? 'OWNER belum setup PIN' : 'OWNER aktif'}
+              </Badge>
+              <Button
+                size="sm"
+                variant="soft"
+                onClick={() => setupLinkMutation.mutate()}
+                disabled={setupLinkMutation.isPending}
+              >
+                Tautan setup OWNER
+              </Button>
             </div>
 
             <div className="grid gap-2 sm:grid-cols-3">
@@ -520,6 +596,15 @@ export default function AdminTenantsPage() {
                 </Button>
               </div>
             </div>
+
+            {ownerSetupLink && (
+              <div className="rounded-lg border border-[#bfe0cf] bg-[#f4fbf6] p-3 text-[10px]">
+                Tautan setup PIN OWNER:{' '}
+                <a href={ownerSetupLink} className="font-semibold text-ink underline">
+                  {ownerSetupLink}
+                </a>
+              </div>
+            )}
 
             {detailError && (
               <div className="rounded-lg border border-[#f0d6d6] bg-[#fbf3f3] p-3 text-[10px] text-out">

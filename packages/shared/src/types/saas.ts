@@ -90,6 +90,9 @@ export interface TenantSummary {
   terminatedAt: string | null;
   deleteAfter: string | null;
   notes: string;
+  subdomainUrl: string;
+  ownerSetupPending: boolean;
+  ownerSetupUrl?: string;
   usage: TenantUsage;
   createdAt: string;
   updatedAt: string;

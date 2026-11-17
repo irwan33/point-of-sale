@@ -16,5 +16,10 @@ export const changePinSchema = z.object({
   pin: pinSchema,
 });
 
+export const ownerSetupSchema = z.object({
+  token: z.string().trim().min(20).max(200),
+  pin: pinSchema,
+});
+
 export type StaffLoginInput = z.infer<typeof staffLoginSchema>;
 export type ChangePinInput = z.infer<typeof changePinSchema>;

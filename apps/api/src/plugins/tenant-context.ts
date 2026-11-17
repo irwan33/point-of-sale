@@ -2,7 +2,7 @@ import { resolveHost } from '@pos/shared';
 import type { FastifyInstance } from 'fastify';
 
 import { getEnv } from '../env';
-import { badRequest, notFound } from '../lib/errors';
+import { badRequest, forbidden, notFound } from '../lib/errors';
 import { prismaAdmin } from '../lib/prisma';
 import { runWithTenantContext } from '../lib/tenant-context';
 
@@ -93,11 +93,20 @@ export async function registerTenantContext(app: FastifyInstance): Promise<void>
     prismaAdmin.tenant
       .findUnique({
         where: { slug },
-        select: { id: true, slug: true },
+        select: { id: true, slug: true, status: true },
       })
       .then((tenant) => {
         if (!tenant) {
-          done(notFound(`Tenant ${slug} tidak ditemukan atau sudah tidak aktif.`));
+          done(notFound(`Tenant ${slug} tidak ditemukan.`));
+          return;
+        }
+
+        if (tenant.status === 'SUSPENDED' || tenant.status === 'TERMINATED') {
+          done(
+            forbidden(
+              `Tenant ${slug} tidak aktif (${tenant.status}). Hubungi admin untuk mengaktifkan kembali.`,
+            ),
+          );
           return;
         }
 

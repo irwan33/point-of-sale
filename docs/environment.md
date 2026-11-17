@@ -8,3 +8,12 @@
 - Env produksi: `NODE_ENV=production`, rahasia dari secret manager (bukan file repo), `COOKIE_SECURE=true`, `TRUST_PROXY` sesuai reverse proxy, dan `SEED_OWNER_PIN` unik wajib diisi saat setup pertama.
 - Migrasi dev: `pnpm db:migrate:dev` boleh membuat migrasi baru.
 - Migrasi produksi: hanya `pnpm db:migrate` (deploy) setelah backup dan review; jangan `migrate reset`.
+
+## Subdomain tenant dinamis
+
+- DNS: buat wildcard `*.domainanda.com` ke load balancer/reverse proxy yang sama dengan aplikasi POS; jangan membuat record per tenant secara manual.
+- Sertifikat: gunakan wildcard TLS `*.domainanda.com` (dan sertifikat apex terpisah bila dibutuhkan).
+- Reverse proxy/hosting: teruskan Host asli (`proxy_set_header Host $host;` / `x-forwarded-host`) dan sertakan `TRUST_PROXY=true` di API produksi.
+- Aplikasi memetakan host `<slug>.<BASE_DOMAIN>` ke tenant dari database pada setiap request; tidak ada daftar tenant yang dimuat saat startup, jadi tenant baru langsung dikenali setelah transaksi pembuatan selesai.
+- Status `SUSPENDED`/`TERMINATED` ditolak dengan pesan tenant tidak aktif; tenant `TRIAL`, `ACTIVE`, dan `OVERDUE` tetap dapat membuka halaman sesuai entitlement.
+- Admin menampilkan URL subdomain dan status OWNER setelah tenant dibuat; tautan setup PIN OWNER dapat dibuat ulang dari detail tenant.

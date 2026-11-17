@@ -1,3 +1,9 @@
+import { createHash } from 'node:crypto';
+
+import { createRandomToken } from '@pos/shared';
+
+import { getEnv } from '../../../env';
+import { provisionTenant, normalizeTenantSlug, assertTenantSlug } from '../../../lib/tenant-provisioning';
 import {
   changeTenantPlanSchema,
   createTenantSchema,
@@ -28,6 +34,18 @@ function addDays(date: Date, days: number): Date {
   return new Date(date.getTime() + days * 86_400_000);
 }
 
+function tenantSubdomainUrl(slug: string): string {
+  const base = new URL(getEnv().PUBLIC_APP_URL);
+  const port = base.port ? `:${base.port}` : '';
+  return `${base.protocol}//${slug}.${getEnv().domain.baseDomain}${port}`;
+}
+
+function tenantSetupUrl(token: string): string {
+  const url = new URL('/setup-owner', getEnv().PUBLIC_APP_URL);
+  url.searchParams.set('token', token);
+  return url.toString();
+}
+
 function serviceEndsAt(tenant: TenantWithSubscription): Date | null {
   return tenant.status === 'TRIAL'
     ? tenant.trialEndsAt
@@ -43,6 +61,14 @@ async function toTenantSummary(
   }
 
   const endsAt = serviceEndsAt(tenant);
+  const owner = tenant.staff[0];
+  const ownerSetupPending =
+    !owner ||
+    Boolean(
+      owner.setupTokenHash &&
+        owner.setupTokenExpiresAt &&
+        owner.setupTokenExpiresAt.getTime() > Date.now(),
+    );
 
   return {
     id: tenant.id,
@@ -57,6 +83,8 @@ async function toTenantSummary(
     terminatedAt: tenant.terminatedAt?.toISOString() ?? null,
     deleteAfter: tenant.deleteAfter?.toISOString() ?? null,
     notes: tenant.notes,
+    subdomainUrl: tenantSubdomainUrl(tenant.slug),
+    ownerSetupPending,
     usage,
     createdAt: tenant.createdAt.toISOString(),
     updatedAt: tenant.updatedAt.toISOString(),
@@ -179,11 +207,21 @@ export async function adminTenantRoutes(app: AppInstance): Promise<void> {
 
       const now = new Date();
       const trialEndsAt = addDays(now, request.body.trialDays);
-      const tenant = await prisma.$transaction(async (tx) => {
+      const slug = normalizeTenantSlug(request.body.slug || request.body.name);
+      try {
+        assertTenantSlug(slug);
+      } catch (error) {
+        throw badRequest(error instanceof Error ? error.message : 'Slug tenant tidak valid.');
+      }
+
+      const result = await prisma.$transaction(async (tx) => {
+        const existing = await tx.tenant.findUnique({ where: { slug }, select: { id: true } });
+        if (existing) throw badRequest('Slug tenant sudah digunakan.');
+
         const created = await tx.tenant.create({
           data: {
             name: request.body.name,
-            slug: request.body.slug,
+            slug,
             ownerName: request.body.ownerName,
             status: 'TRIAL',
             trialEndsAt,
@@ -200,8 +238,16 @@ export async function adminTenantRoutes(app: AppInstance): Promise<void> {
           },
         });
 
-        return created;
+        const provisioning = await provisionTenant(tx, {
+          tenantId: created.id,
+          tenantName: created.name,
+          slug: created.slug,
+          ownerName: created.ownerName,
+        });
+
+        return { created, provisioning };
       });
+      const tenant = result.created;
 
       await writeAdminAudit({
         actor: request.admin,
@@ -220,7 +266,57 @@ export async function adminTenantRoutes(app: AppInstance): Promise<void> {
 
       clearEntitlementsCache(tenant.id);
       const loaded = await loadTenant(tenant.id);
-      return success(await toTenantSummary(loaded, await getTenantUsage(tenant.id)));
+      const summary = await toTenantSummary(loaded, await getTenantUsage(tenant.id));
+      return success({
+        ...summary,
+        ownerSetupUrl: tenantSetupUrl(result.provisioning.setupToken),
+      });
+    },
+  );
+
+  app.post(
+    '/admin/tenants/:id/owner-setup-link',
+    {
+      preHandler: [app.requireAdminRole(['ADMIN'])],
+      schema: {
+        tags: ['Admin'],
+        summary: 'Buat tautan setup PIN OWNER',
+        security: [{ bearerAuth: [] }],
+        params: tenantIdParamSchema,
+      },
+    },
+    async (request) => {
+      const tenant = await loadTenant(request.params.id);
+      const owner = await prisma.staff.findFirst({
+        where: { tenantId: tenant.id, role: 'OWNER' },
+        select: { id: true },
+      });
+      if (!owner) throw badRequest('OWNER belum tersedia; jalankan provisioning tenant.');
+
+      const token = createRandomToken(24);
+      const expiresAt = new Date(Date.now() + 7 * 86_400_000);
+      await prisma.staff.update({
+        where: { id: owner.id },
+        data: {
+          setupTokenHash: createHash('sha256').update(token).digest('hex'),
+          setupTokenExpiresAt: expiresAt,
+          mustChangePin: true,
+        },
+      });
+
+      await writeAdminAudit({
+        actor: request.admin,
+        action: `Membuat tautan setup OWNER ${tenant.name}`,
+        entityType: 'tenant',
+        entityId: tenant.id,
+        tenantId: tenant.id,
+        after: { ownerId: owner.id, expiresAt: expiresAt.toISOString() },
+      });
+
+      return success({
+        ownerSetupUrl: tenantSetupUrl(token),
+        expiresAt: expiresAt.toISOString(),
+      });
     },
   );
 

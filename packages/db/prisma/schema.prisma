@@ -240,6 +240,8 @@ model Staff {
   pinUpdatedAt      DateTime? @map("pin_updated_at") @db.Timestamptz(3)
   failedPinAttempts Int       @default(0) @map("failed_pin_attempts")
   lockedUntil       DateTime? @map("locked_until") @db.Timestamptz(3)
+  setupTokenHash    String?   @map("setup_token_hash") @db.VarChar(128)
+  setupTokenExpiresAt DateTime? @map("setup_token_expires_at") @db.Timestamptz(3)
   createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -272,6 +274,7 @@ model Staff {
   @@unique([storeId, name])
   @@index([storeId, isActive])
   @@index([tenantId])
+  @@index([setupTokenHash])
   @@map("staff")
 }
 

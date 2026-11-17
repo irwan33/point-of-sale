@@ -1,9 +1,10 @@
-import { changePinSchema, staffLoginSchema, staffRefreshSchema } from '@pos/shared';
+import { changePinSchema, ownerSetupSchema, staffLoginSchema, staffRefreshSchema } from '@pos/shared';
 
 import { getEnv } from '../../env';
 import { badRequest, rateLimited, unauthorized } from '../../lib/errors';
 import { success } from '../../lib/http';
 import { hashPin } from '../../lib/password';
+import { createHash } from 'node:crypto';
 import { verifyPinWithLockout } from '../../lib/pin-lockout';
 import {
   findValidRefreshToken,
@@ -11,7 +12,7 @@ import {
   rotateRefreshToken,
   storeRefreshToken,
 } from '../../lib/refresh-tokens';
-import { prisma } from '../../lib/prisma';
+import { prisma, prismaAdmin } from '../../lib/prisma';
 import { serializeStaff } from '../../lib/serialization';
 import {
   clearedSessionCookieHeaders,
@@ -119,6 +120,72 @@ export async function authRoutes(app: AppInstance): Promise<void> {
         refreshToken: refresh.token,
         staff: serializeStaff(staff),
       });
+    },
+  );
+
+  app.post(
+    '/auth/owner/setup',
+    {
+      schema: {
+        tags: ['Auth'],
+        summary: 'Set PIN awal OWNER dari token setup',
+        body: ownerSetupSchema,
+      },
+      config: {
+        rateLimit: {
+          max: 10,
+          timeWindow: '15 minutes',
+        },
+      },
+    },
+    async (request) => {
+      const tokenHash = createHash('sha256').update(request.body.token).digest('hex');
+      const owner = await prismaAdmin.staff.findFirst({
+        where: {
+          setupTokenHash: tokenHash,
+          setupTokenExpiresAt: { gt: new Date() },
+          role: 'OWNER',
+        },
+        select: {
+          id: true,
+          tenantId: true,
+          storeId: true,
+          name: true,
+          tenant: { select: { slug: true } },
+        },
+      });
+
+      if (!owner) {
+        throw badRequest('Token setup tidak valid atau kedaluwarsa.');
+      }
+
+      await prismaAdmin.staff.update({
+        where: { id: owner.id },
+        data: {
+          pinHash: await hashPin(request.body.pin),
+          pinUpdatedAt: new Date(),
+          mustChangePin: false,
+          failedPinAttempts: 0,
+          lockedUntil: null,
+          setupTokenHash: null,
+          setupTokenExpiresAt: null,
+        },
+      });
+
+      await prismaAdmin.auditLog.create({
+        data: {
+          tenantId: owner.tenantId,
+          storeId: owner.storeId,
+          actorStaffId: owner.id,
+          actorName: owner.name,
+          action: 'Menyetel PIN awal OWNER',
+          entityType: 'staff',
+          entityId: owner.id,
+          metadata: { source: 'OWNER_SETUP' },
+        },
+      });
+
+      return success({ slug: owner.tenant.slug });
     },
   );
 

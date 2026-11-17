@@ -105,6 +105,10 @@ export const tenantInclude = {
       },
     },
   },
+  staff: {
+    where: { role: 'OWNER' },
+    select: { id: true, setupTokenHash: true, setupTokenExpiresAt: true },
+  },
 } satisfies Prisma.TenantInclude;
 
 export type TenantWithSubscription = Prisma.TenantGetPayload<{
