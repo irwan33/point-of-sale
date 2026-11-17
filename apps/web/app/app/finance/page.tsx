@@ -175,7 +175,7 @@ export default function FinancePage() {
     return (
       <ErrorState
         title="Akses ditolak"
-        description="Laporan Keuangan hanya dapat diakses oleh Pemilik dan Manajer."
+        description="Finance hanya dapat diakses oleh Pemilik dan Manajer."
       />
     );
   }
@@ -192,7 +192,7 @@ export default function FinancePage() {
   return (
     <div className="mx-auto w-full max-w-6xl">
       <PageHeader
-        title="Laporan Keuangan"
+        title="Finance"
         description="Laba rugi, neraca, dan arus kas dari transaksi toko."
         actions={
           <>

@@ -30,7 +30,7 @@ export const STAFF_TAB_LABELS: Record<StaffTab, string> = {
   web: 'Website',
   rep: 'Laporan',
   bill: 'Tagihan',
-  fin: 'Laporan Keuangan',
+  fin: 'Finance',
   set: 'Pengaturan',
 };
 
