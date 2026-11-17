@@ -1,102 +1,395 @@
-'use client';
-
-import { useQuery } from '@tanstack/react-query';
-import { Badge, Button, Card, Spinner } from '@pos/ui';
+import type { Metadata } from 'next';
+import Image from 'next/image';
 import Link from 'next/link';
 
-import { apiFetch } from '@/lib/api';
-import { initials } from '@/lib/format';
-import type { PublicStoreResponse } from '@/lib/types';
+import { Reveal } from '@/components/landing/reveal';
+import { landingContent as c } from '@/content/landing';
+
+import styles from './landing.module.css';
+
+const baseUrl = process.env.PUBLIC_APP_URL ?? 'http://localhost:3000';
+
+export const metadata: Metadata = {
+  metadataBase: new URL(baseUrl),
+  title: `${c.productName} — Kasir, inventori, HPP, dan laporan kafe`,
+  description:
+    'POS dan manajemen kafe untuk kasir, inventori, resep dan HPP, laporan keuangan, multi-outlet, dan hak akses staf.',
+  alternates: { canonical: '/' },
+  openGraph: {
+    type: 'website',
+    locale: 'id_ID',
+    url: '/',
+    siteName: c.productName,
+    title: `${c.productName} — operasional kafe dalam satu layar`,
+    description:
+      'Kasir, stok, resep, HPP, dan laporan keuangan untuk pemilik dan manajer F&B.',
+    images: [{ url: '/landing/og.webp', width: 1200, height: 630, alt: 'Tampilan kasir POS' }],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: `${c.productName} — operasional kafe dalam satu layar`,
+    description: 'Kasir, stok, resep, HPP, dan laporan keuangan untuk kafe.',
+    images: ['/landing/og.webp'],
+  },
+};
 
 export default function LandingPage() {
-  const { data, isLoading, isError } = useQuery({
-    queryKey: ['public-store'],
-    queryFn: () => apiFetch<PublicStoreResponse>('/public/store'),
-    staleTime: 30_000,
-  });
-
-  const store = data?.store;
-  const brandName = store?.name ?? 'Kopi Sore';
-  const tagline = store?.tagline ?? 'Kopi dan pastry harian';
-  const isOpen = store?.operatingStatus.isOpen ?? false;
+  const organization = {
+    '@context': 'https://schema.org',
+    '@type': 'Organization',
+    name: c.productName,
+    url: baseUrl,
+    description: c.footer.tagline,
+  };
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-canvas p-4 sm:p-8">
-      <div className="w-full max-w-md rounded-[22px] border border-[#ececea] bg-surface p-6 shadow-sm sm:p-8">
-        <div className="mb-6 flex flex-col items-center text-center">
-          <div className="mb-3 flex h-14 w-14 items-center justify-center overflow-hidden rounded-full bg-action text-[16px] font-bold text-white">
-            {store?.logoUrl ? (
-              <img src={store.logoUrl} alt="" className="h-full w-full object-cover" />
-            ) : (
-              initials(brandName)
-            )}
-          </div>
-          <h1 className="text-[22px] font-bold tracking-tight text-ink">{brandName}</h1>
-          <p className="mt-1 text-[11px] text-muted">{tagline}</p>
-          <div className="mt-3 flex items-center gap-2">
-            {isLoading ? (
-              <Spinner />
-            ) : (
-              <Badge tone={isError ? 'muted' : isOpen ? 'ok' : 'out'}>
-                {isError ? 'Status tidak diketahui' : isOpen ? 'Toko buka' : 'Toko tutup'}
-              </Badge>
-            )}
-            {store?.operatingStatus.todayCloseTime && isOpen && (
-              <span className="text-[10px] text-muted">
-                Tutup {store.operatingStatus.todayCloseTime}
-              </span>
-            )}
-          </div>
-        </div>
+    <div className={styles.root}>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(organization) }}
+      />
+      <a href="#main" className={styles.skip}>
+        Lewati ke konten utama
+      </a>
 
-        <div className="grid gap-2.5">
-          <Link href="/order">
-            <Card className="group flex items-center justify-between gap-3 p-4 transition hover:border-action">
+      <header className={styles.header}>
+        <div className={`${styles.shell} ${styles.headerInner}`}>
+          <Link href="/" className={styles.brand} aria-label={`${c.productName} beranda`}>
+            <span className={styles.brandMark}>KS</span>
+            {c.productShortName} <span aria-hidden="true">/</span> POS
+          </Link>
+          <nav className={styles.nav} aria-label="Navigasi utama">
+            {c.nav.map((item) => (
+              <a key={item.href} href={item.href}>
+                {item.label}
+              </a>
+            ))}
+          </nav>
+          <div className={styles.headerCta}>
+            <a href={c.hero.secondaryCta.href} className={styles.buttonGhost}>
+              {c.hero.secondaryCta.label}
+            </a>
+            <a href={c.hero.primaryCta.href} className={styles.buttonDark}>
+              {c.hero.primaryCta.label}
+            </a>
+            <details className={styles.mobileMenu}>
+              <summary>Menu</summary>
               <div>
-                <b className="text-[14px] text-ink">Saya pelanggan</b>
-                <p className="mt-1 text-[11px] leading-relaxed text-muted">
-                  Pesan online atau buka menu meja lewat QR.
-                </p>
+                {c.nav.map((item) => (
+                  <a key={item.href} href={item.href}>
+                    {item.label}
+                  </a>
+                ))}
               </div>
-              <span className="text-[20px] text-muted transition group-hover:translate-x-0.5 group-hover:text-ink">
-                →
-              </span>
-            </Card>
-          </Link>
-
-          <Link href="/login">
-            <Card className="group flex items-center justify-between gap-3 p-4 transition hover:border-action">
-              <div>
-                <b className="text-[14px] text-ink">Saya staf</b>
-                <p className="mt-1 text-[11px] leading-relaxed text-muted">
-                  Masuk ke kasir, dapur, inventory, dan pengaturan toko.
-                </p>
-              </div>
-              <span className="text-[20px] text-muted transition group-hover:translate-x-0.5 group-hover:text-ink">
-                →
-              </span>
-            </Card>
-          </Link>
-        </div>
-
-        <p className="mt-5 text-center text-[10px] leading-relaxed text-faint">
-          Pesanan pelanggan langsung terlihat oleh staf setelah dikirim.
-        </p>
-
-        {isError && (
-          <div className="mt-4 rounded-lg border border-[#f0d6d6] bg-[#fbf3f3] p-3 text-center text-[10px] text-out">
-            Server belum dapat dihubungi. Pastikan API sudah berjalan di port 4000.
+            </details>
           </div>
-        )}
-
-        <div className="mt-4 flex justify-center">
-          <Link href="/order">
-            <Button variant="ghost" size="sm">
-              Lihat menu tanpa meja
-            </Button>
-          </Link>
         </div>
-      </div>
-    </main>
+      </header>
+
+      <main id="main">
+        <section id="hero" className={`${styles.shell} ${styles.hero}`}>
+          <div>
+            <p className={styles.eyebrow}>{c.hero.eyebrow}</p>
+            <h1 className={styles.title}>
+              {c.hero.titleLines.map((line, index) => (
+                <span className={styles.titleLine} key={line}>
+                  <span style={{ animationDelay: `${index * 90}ms` }}>{line}</span>
+                </span>
+              ))}
+            </h1>
+            <p className={styles.lede}>{c.hero.lede}</p>
+            <div className={styles.heroActions}>
+              <a href={c.hero.primaryCta.href} className={styles.button}>
+                {c.hero.primaryCta.label} <span aria-hidden="true">↗</span>
+              </a>
+              <a href={c.hero.secondaryCta.href} className={styles.buttonGhost}>
+                {c.hero.secondaryCta.label}
+              </a>
+            </div>
+            <div className={styles.heroMeta}>
+              <span>{c.hero.note}</span>
+              <span>Data tenant terpisah</span>
+            </div>
+          </div>
+
+          <div className={styles.heroVisual}>
+            <span className={`${styles.chip} ${styles.chipA}`}>{c.hero.chips[0]}</span>
+            <span className={`${styles.chip} ${styles.chipB}`}>{c.hero.chips[1]}</span>
+            <span className={`${styles.chip} ${styles.chipC}`}>{c.hero.chips[2]}</span>
+            <div className={styles.visualFrame}>
+              <div className={styles.visualBar}>
+                <span aria-hidden="true">
+                  <i /> <i /> <i />
+                </span>
+                <span>{c.hero.visualLabel}</span>
+              </div>
+              <Image
+                src="/landing/pos.webp"
+                alt={c.features[0]!.alt}
+                width={1200}
+                height={750}
+                priority
+                sizes="(max-width: 980px) 90vw, 46vw"
+                className={styles.heroShot}
+              />
+            </div>
+          </div>
+        </section>
+
+        <div className={styles.marquee} aria-hidden="true">
+          <div className={styles.marqueeTrack}>
+            {[...c.marquee, ...c.marquee].map((item, index) => (
+              <span className={styles.marqueeItem} key={`${item}-${index}`}>
+                {item}
+              </span>
+            ))}
+          </div>
+        </div>
+
+        <section id="masalah" className={`${styles.shell} ${styles.section}`}>
+          <Reveal>
+            <div className={styles.sectionHead}>
+              <div>
+                <span className={styles.sectionLabel}>{c.problems.label}</span>
+                <h2 className={styles.sectionTitle}>{c.problems.title}</h2>
+              </div>
+              <p className={styles.sectionBody}>
+                Tiga hal ini biasanya muncul bersamaan. Sistem yang rapi membuat bahan, menu, dan
+                laporan berbicara dalam bahasa yang sama.
+              </p>
+            </div>
+          </Reveal>
+          <div className={styles.problems}>
+            {c.problems.items.map((item) => (
+              <Reveal className={styles.problem} key={item.index} delay={60}>
+                <span className={styles.problemIndex}>{item.index}</span>
+                <h3>{item.title}</h3>
+                <p>{item.body}</p>
+              </Reveal>
+            ))}
+          </div>
+        </section>
+
+        <section id="fitur" className={`${styles.shell} ${styles.section}`}>
+          <Reveal>
+            <div className={styles.sectionHead}>
+              <div>
+                <span className={styles.sectionLabel}>Fitur utama</span>
+                <h2 className={styles.sectionTitle}>Satu alur dari pesanan sampai laporan.</h2>
+              </div>
+              <p className={styles.sectionBody}>
+                Fitur mengikuti pekerjaan harian: menerima pesanan, menjaga bahan, membaca margin,
+                lalu menutup periode dengan angka yang bisa ditelusuri.
+              </p>
+            </div>
+          </Reveal>
+          <div className={styles.featureList}>
+            {c.features.map((feature) => (
+              <Reveal className={styles.feature} key={feature.id}>
+                <div className={styles.featureCopy}>
+                  <div className={styles.featureMeta}>
+                    <span>{feature.index}</span>
+                    {feature.label}
+                  </div>
+                  <h3>{feature.title}</h3>
+                  <p>{feature.body}</p>
+                </div>
+                <div className={styles.featureMedia}>
+                  <Image
+                    src={feature.image}
+                    alt={feature.alt}
+                    width={1200}
+                    height={750}
+                    loading="lazy"
+                    sizes="(max-width: 980px) 90vw, 52vw"
+                  />
+                </div>
+              </Reveal>
+            ))}
+          </div>
+        </section>
+
+        <section id="cara-kerja" className={`${styles.thread} ${styles.section}`}>
+          <div className={styles.threadLine} aria-hidden="true" />
+          <div className={styles.shell}>
+            <Reveal>
+              <div className={styles.sectionHead}>
+                <div>
+                  <span className={styles.sectionLabel}>{c.steps.label}</span>
+                  <h2 className={styles.sectionTitle}>{c.steps.title}</h2>
+                </div>
+              </div>
+            </Reveal>
+            <div className={styles.steps}>
+              {c.steps.items.map((step, index) => (
+                <Reveal className={styles.step} key={step.index} delay={index * 70}>
+                  <span className={styles.stepIndex}>{step.index}</span>
+                  <h3>{step.title}</h3>
+                  <p>{step.body}</p>
+                </Reveal>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section id="produk" className={`${styles.shell} ${styles.section}`}>
+          <Reveal>
+            <div className={styles.sectionHead}>
+              <div>
+                <span className={styles.sectionLabel}>{c.showcase.label}</span>
+                <h2 className={styles.sectionTitle}>{c.showcase.title}</h2>
+              </div>
+            </div>
+          </Reveal>
+          <div className={styles.showcase}>
+            {c.showcase.shots.map((shot) => (
+              <figure className={styles.shotCard} key={shot.src}>
+                <Image
+                  src={shot.src}
+                  alt={shot.alt}
+                  width={1200}
+                  height={750}
+                  loading="lazy"
+                  sizes="(max-width: 980px) 90vw, 55vw"
+                />
+                <figcaption className={styles.shotCaption}>
+                  <span>{shot.caption}</span>
+                  <span aria-hidden="true">↗</span>
+                </figcaption>
+              </figure>
+            ))}
+          </div>
+          <p className={styles.showcaseNote}>{c.showcase.note}</p>
+        </section>
+
+        <section id="harga" className={`${styles.shell} ${styles.section}`}>
+          <Reveal>
+            <div className={styles.sectionHead}>
+              <div>
+                <span className={styles.sectionLabel}>{c.pricing.label}</span>
+                <h2 className={styles.sectionTitle}>{c.pricing.title}</h2>
+              </div>
+              <p className={styles.sectionBody}>{c.pricing.note}</p>
+            </div>
+          </Reveal>
+          <div className={styles.pricing}>
+            {c.pricing.plans.map((plan, index) => (
+              <Reveal
+                className={`${styles.plan} ${'featured' in plan && plan.featured ? styles.planFeatured : ''}`}
+                key={plan.code}
+                delay={index * 60}
+              >
+                <div className={styles.planTop}>
+                  <h3>{plan.name}</h3>
+                  <span className={styles.planCode}>{plan.code}</span>
+                </div>
+                <div className={styles.planPrice}>
+                  {plan.price}
+                  <small>{plan.period}</small>
+                </div>
+                <p className={styles.planTagline}>{plan.tagline}</p>
+                <div className={styles.planLimit}>
+                  {plan.limits.map((limit) => (
+                    <span key={limit}>{limit}</span>
+                  ))}
+                </div>
+                <ul className={styles.planList}>
+                  {plan.features.map((feature) => (
+                    <li className={styles.planFeature} key={feature}>
+                      {feature}
+                    </li>
+                  ))}
+                  {plan.excluded.map((feature) => (
+                    <li className={`${styles.planFeature} ${styles.planExcluded}`} key={feature}>
+                      {feature}
+                    </li>
+                  ))}
+                </ul>
+                <a
+                  href="#kontak"
+                  className={`${'featured' in plan && plan.featured ? styles.button : styles.buttonGhost}`}
+                >
+                  {plan.cta}
+                </a>
+              </Reveal>
+            ))}
+          </div>
+        </section>
+
+        <section id="faq" className={`${styles.shell} ${styles.section}`}>
+          <Reveal>
+            <div className={styles.sectionHead}>
+              <div>
+                <span className={styles.sectionLabel}>{c.faq.label}</span>
+                <h2 className={styles.sectionTitle}>{c.faq.title}</h2>
+              </div>
+            </div>
+          </Reveal>
+          <div className={styles.faqList}>
+            {c.faq.items.map((item) => (
+              <details className={styles.faqItem} key={item.q}>
+                <summary>{item.q}</summary>
+                <div className={styles.faqAnswer}>{item.a}</div>
+              </details>
+            ))}
+          </div>
+        </section>
+
+        <section id="kontak" className={`${styles.shell} ${styles.section}`}>
+          <Reveal>
+            <div className={styles.cta}>
+              <span className={styles.ctaLabel}>{c.contact.label}</span>
+              <h2>{c.contact.title}</h2>
+              <p>{c.contact.body}</p>
+              <div className={styles.ctaActions}>
+                <a href={c.contact.primaryCta.href} className={styles.button}>
+                  {c.contact.primaryCta.label}
+                </a>
+                <a href={c.contact.secondaryCta.href} className={styles.buttonGhost}>
+                  {c.contact.secondaryCta.label}
+                </a>
+              </div>
+              <p className={styles.ctaNote}>{c.contact.placeholderNote}</p>
+            </div>
+          </Reveal>
+        </section>
+      </main>
+
+      <footer className={styles.footer}>
+        <div className={`${styles.shell} ${styles.footerGrid}`}>
+          <div className={styles.footerBrand}>
+            <Link href="/" className={styles.brand}>
+              <span className={styles.brandMark}>KS</span>
+              {c.productName}
+            </Link>
+            <p>{c.footer.tagline}</p>
+          </div>
+          {c.footer.columns.map((column) => (
+            <div key={column.title}>
+              <h2 className={styles.footerTitle}>{column.title}</h2>
+              <div className={styles.footerLinks}>
+                {column.links.map((link) => (
+                  <Link key={link.href} href={link.href}>
+                    {link.label}
+                  </Link>
+                ))}
+              </div>
+            </div>
+          ))}
+          <div>
+            <h2 className={styles.footerTitle}>{c.footer.contact.title}</h2>
+            <div className={styles.footerContact}>
+              {c.footer.contact.lines.map((line) => (
+                <span key={line}>{line}</span>
+              ))}
+            </div>
+          </div>
+        </div>
+        <div className={`${styles.shell} ${styles.footerBottom}`}>
+          <span>{c.footer.copyright}</span>
+          <span>Dibuat untuk operasional F&amp;B Indonesia.</span>
+        </div>
+      </footer>
+    </div>
   );
 }

@@ -20,6 +20,9 @@ export function middleware(request: NextRequest): NextResponse {
   }
 
   if (resolved.kind === 'tenant') {
+    if (request.nextUrl.pathname === '/') {
+      return NextResponse.redirect(new URL('/login', request.url));
+    }
     const headers = new Headers(request.headers);
     headers.set('x-tenant-slug', resolved.slug);
     return NextResponse.next({ request: { headers } });
