@@ -23,6 +23,8 @@ import {
 import { useState } from 'react';
 
 import { apiFetch, getApiErrorMessage } from '@/lib/api';
+import { FeatureNotice } from '@/components/staff/feature-notice';
+import { hasFeature, useEntitlements } from '@/lib/entitlements';
 import { productStatusTone } from '@/lib/format';
 import type { CategoryDto, IngredientDto, ProductDto } from '@/lib/types';
 
@@ -58,6 +60,9 @@ export default function ProductsPage() {
   const [recipeProduct, setRecipeProduct] = useState<ProductDto | null>(null);
   const [recipeTracked, setRecipeTracked] = useState(true);
   const [recipeRows, setRecipeRows] = useState<RecipeRow[]>([]);
+
+  const entitlementsQuery = useEntitlements();
+  const hppEnabled = hasFeature(entitlementsQuery.data, 'hpp');
 
   const productsQuery = useQuery({
     queryKey: ['products', 'manage'],
@@ -182,9 +187,10 @@ export default function ProductsPage() {
   });
 
   function openNew() {
+    const currentCategory = categories.find((category) => category.id === productForm.categoryId);
     setProductForm({
       ...emptyProductForm,
-      categoryId: categories[0]?.id ?? '',
+      categoryId: currentCategory?.id ?? categories[0]?.id ?? '',
     });
     setNewOpen(true);
   }
@@ -213,6 +219,9 @@ export default function ProductsPage() {
         description="Harga, HPP, margin, kapasitas, resep, dan publikasi kanal."
         actions={
           <>
+            <Button size="sm" onClick={() => setCategoryOpen(true)}>
+              + Kategori
+            </Button>
             <Button size="sm" variant="dark" onClick={openNew}>
               + Produk
             </Button>
@@ -222,6 +231,10 @@ export default function ProductsPage() {
           </>
         }
       />
+
+      {!hppEnabled && entitlementsQuery.isSuccess && (
+        <FeatureNotice feature="hpp" className="mb-3" />
+      )}
 
       {productsQuery.isLoading && <LoadingState label="Memuat produk..." />}
       {productsQuery.isError && (
@@ -245,10 +258,10 @@ export default function ProductsPage() {
             <tr>
               <Th>Produk</Th>
               <Th align="right">Harga</Th>
-              <Th align="right">HPP bahan</Th>
-              <Th align="right">Margin</Th>
-              <Th align="right">Kapasitas</Th>
-              <Th>Pembatas</Th>
+              {hppEnabled && <Th align="right">HPP bahan</Th>}
+              {hppEnabled && <Th align="right">Margin</Th>}
+              {hppEnabled && <Th align="right">Kapasitas</Th>}
+              {hppEnabled && <Th>Pembatas</Th>}
               <Th>POS</Th>
               <Th>QR</Th>
               <Th>Web</Th>
@@ -267,18 +280,24 @@ export default function ProductsPage() {
                   </div>
                 </Td>
                 <Td align="right">{formatIDR(product.price)}</Td>
-                <Td align="right">{product.hpp === null ? '-' : formatIDR(product.hpp)}</Td>
-                <Td align="right">
-                  {product.marginPercent === null ? '-' : `${product.marginPercent}%`}
-                </Td>
-                <Td align="right">
-                  {!product.isTracked
-                    ? '∞'
-                    : product.stockStatus === 'SETUP'
-                      ? '-'
-                      : product.capacity}
-                </Td>
-                <Td>{product.limitingIngredient?.ingredientName ?? '-'}</Td>
+                {hppEnabled && (
+                  <Td align="right">{product.hpp === null ? '-' : formatIDR(product.hpp)}</Td>
+                )}
+                {hppEnabled && (
+                  <Td align="right">
+                    {product.marginPercent === null ? '-' : `${product.marginPercent}%`}
+                  </Td>
+                )}
+                {hppEnabled && (
+                  <Td align="right">
+                    {!product.isTracked
+                      ? '∞'
+                      : product.stockStatus === 'SETUP'
+                        ? '-'
+                        : product.capacity}
+                  </Td>
+                )}
+                {hppEnabled && <Td>{product.limitingIngredient?.ingredientName ?? '-'}</Td>}
                 {PRODUCT_CHANNELS.map((channel) => (
                   <Td key={channel}>
                     <Switch
@@ -306,9 +325,11 @@ export default function ProductsPage() {
                   </Badge>
                 </Td>
                 <Td align="right">
-                  <Button size="sm" onClick={() => openRecipe(product)}>
-                    Resep
-                  </Button>
+                  {hppEnabled && (
+                    <Button size="sm" onClick={() => openRecipe(product)}>
+                      Resep
+                    </Button>
+                  )}
                 </Td>
               </Tr>
             ))}

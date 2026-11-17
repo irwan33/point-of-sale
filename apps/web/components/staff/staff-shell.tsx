@@ -23,14 +23,12 @@ import type { StoreDto } from '@/lib/types';
 const TAB_FEATURES: Partial<Record<StaffTab, FeatureCode>> = {
   kds: 'kds',
   tables: 'qr',
-  prod: 'hpp',
   web: 'web',
 };
 
 const PATH_FEATURES: Record<string, FeatureCode> = {
   '/app/kds': 'kds',
   '/app/tables': 'qr',
-  '/app/products': 'hpp',
   '/app/website': 'web',
 };
 
