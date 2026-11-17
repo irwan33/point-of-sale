@@ -54,6 +54,7 @@ interface LoanDraft {
   accrueInterest: 'false' | 'true';
 }
 interface ScheduleRow {
+  id: string;
   dueDate: string;
   principalAmount: string;
   interestAmount: string;
@@ -298,6 +299,7 @@ export default function LoansPage() {
                             setScheduleTarget(loan);
                             setScheduleRows(
                               loan.installments.map((installment) => ({
+                                id: installment.id,
                                 dueDate: installment.dueDate,
                                 principalAmount: String(installment.principalAmount),
                                 interestAmount: String(installment.interestAmount),
@@ -539,7 +541,7 @@ export default function LoansPage() {
       >
         <div className="space-y-2">
           {scheduleRows.map((row, index) => (
-            <div key={index} className="grid grid-cols-[1fr_1fr_1fr_auto] items-end gap-2">
+            <div key={row.id} className="grid grid-cols-[1fr_1fr_1fr_auto] items-end gap-2">
               <Field label="Jatuh tempo">
                 <Input
                   type="date"
@@ -597,6 +599,7 @@ export default function LoansPage() {
               setScheduleRows((current) => [
                 ...current,
                 {
+                  id: crypto.randomUUID(),
                   dueDate: dateString(new Date()),
                   principalAmount: '0',
                   interestAmount: '0',
