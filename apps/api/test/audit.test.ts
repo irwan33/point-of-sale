@@ -106,6 +106,8 @@ describe.runIf(dbAvailable)('ingredient cost audit and HPP dry-run', () => {
       }>;
       productsWithoutRecipe: unknown[];
       zeroHppOrders: unknown[];
+      purchaseSpikes: unknown[];
+      ingredientsWithoutCostBounds: unknown[];
     };
     const bijiAudit = bodyWithAudit.ingredients.find(
       (ingredient) => ingredient.name === 'Biji kopi',
@@ -114,6 +116,9 @@ describe.runIf(dbAvailable)('ingredient cost audit and HPP dry-run', () => {
     expect(typeof bijiAudit?.costDifference).toBe('number');
     expect(Array.isArray(bodyWithAudit.productsWithoutRecipe)).toBe(true);
     expect(Array.isArray(bodyWithAudit.zeroHppOrders)).toBe(true);
+    expect(Array.isArray(bodyWithAudit.purchaseSpikes)).toBe(true);
+    expect(Array.isArray(bodyWithAudit.ingredientsWithoutCostBounds)).toBe(true);
+    expect('medianCost' in (bijiAudit as object)).toBe(false);
   });
 
   it('dry-run backfill tidak mengubah hppAmount pesanan', async () => {
