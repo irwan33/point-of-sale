@@ -1,0 +1,4 @@
+# Pasang dengan: crontab -e
+# Backup harian 02:15, drill restore mingguan Minggu 03:30.
+15 2 * * * cd /path/ke/POS && set -a; . ./.env; set +a; ./scripts/backup-db.sh >> backups/backup.log 2>&1
+30 3 * * 0 cd /path/ke/POS && set -a; . ./.env; set +a; ./scripts/restore-drill.sh >> backups/restore-drill.log 2>&1

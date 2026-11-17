@@ -571,6 +571,10 @@ export interface IngredientCostAuditResponse {
     orderCount: number;
     affectedRevenue: number;
   }>;
+  productsWithUntrackedRecipe: Array<{
+    id: string;
+    name: string;
+  }>;
   zeroHppOrders: Array<{
     id: string;
     orderNo: string;

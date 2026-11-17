@@ -29,6 +29,7 @@
     "prisma:migrate:deploy": "prisma migrate deploy",
     "prisma:studio": "prisma studio",
     "seed": "tsx prisma/seed.ts",
+    "seed:minimal": "tsx prisma/seed-minimal.ts",
     "seed:reset": "prisma migrate reset --force",
     "rls:setup": "tsx prisma/setup-rls.ts",
     "reconcile:cost": "tsx prisma/reconcile-cost.ts"

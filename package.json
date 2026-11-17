@@ -19,6 +19,7 @@
     "db:migrate": "dotenv -e .env -- pnpm --filter @pos/db run prisma:migrate:deploy && dotenv -e .env -- pnpm --filter @pos/db run rls:setup",
     "db:migrate:dev": "dotenv -e .env -- pnpm --filter @pos/db run prisma:migrate:dev",
     "db:seed": "dotenv -e .env -- pnpm --filter @pos/db run seed",
+    "db:seed:minimal": "dotenv -e .env -- pnpm --filter @pos/db run seed:minimal",
     "db:studio": "dotenv -e .env -- pnpm --filter @pos/db run prisma:studio",
     "db:rls:setup": "dotenv -e .env -- pnpm --filter @pos/db run rls:setup",
     "dev:proxy": "pnpm --filter @pos/shared build && dotenv -e .env -- node scripts/dev-proxy.mjs",

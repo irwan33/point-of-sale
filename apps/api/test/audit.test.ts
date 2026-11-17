@@ -108,6 +108,7 @@ describe.runIf(dbAvailable)('ingredient cost audit and HPP dry-run', () => {
       zeroHppOrders: unknown[];
       purchaseSpikes: unknown[];
       ingredientsWithoutCostBounds: unknown[];
+      productsWithUntrackedRecipe: unknown[];
     };
     const bijiAudit = bodyWithAudit.ingredients.find(
       (ingredient) => ingredient.name === 'Biji kopi',
@@ -118,6 +119,7 @@ describe.runIf(dbAvailable)('ingredient cost audit and HPP dry-run', () => {
     expect(Array.isArray(bodyWithAudit.zeroHppOrders)).toBe(true);
     expect(Array.isArray(bodyWithAudit.purchaseSpikes)).toBe(true);
     expect(Array.isArray(bodyWithAudit.ingredientsWithoutCostBounds)).toBe(true);
+    expect(Array.isArray(bodyWithAudit.productsWithUntrackedRecipe)).toBe(true);
     expect('medianCost' in (bijiAudit as object)).toBe(false);
   });
 

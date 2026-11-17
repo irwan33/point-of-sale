@@ -199,6 +199,15 @@ export async function auditReportRoutes(app: AppInstance): Promise<void> {
           orderItems: { select: { quantity: true, lineTotal: true } },
         },
       });
+      const productsWithUntrackedRecipe = await prisma.product.findMany({
+        where: {
+          storeId: store.id,
+          isActive: true,
+          isTracked: false,
+          recipeItems: { some: {} },
+        },
+        select: { id: true, name: true },
+      });
       const zeroHppOrders = await prisma.order.findMany({
         where: { storeId: store.id, status: { not: 'CANCELLED' }, hppAmount: 0 },
         select: { id: true, orderNo: true, total: true, createdAt: true },
@@ -239,6 +248,10 @@ export async function auditReportRoutes(app: AppInstance): Promise<void> {
             (total, item) => total + numberValue(item.lineTotal),
             0,
           ),
+        })),
+        productsWithUntrackedRecipe: productsWithUntrackedRecipe.map((product) => ({
+          id: product.id,
+          name: product.name,
         })),
         zeroHppOrders: zeroHppOrders.map((order) => ({
           id: order.id,

@@ -170,8 +170,10 @@ export default function AuditPage() {
             </Card>
           )}
 
-          {(audit.productsWithoutRecipe.length > 0 || audit.zeroHppOrders.length > 0) && (
-            <div className="mb-3 grid gap-3 md:grid-cols-2">
+          {(audit.productsWithoutRecipe.length > 0 ||
+            audit.productsWithUntrackedRecipe.length > 0 ||
+            audit.zeroHppOrders.length > 0) && (
+            <div className="mb-3 grid gap-3 md:grid-cols-3">
               <Card className="p-3">
                 <b className="text-[11px] text-ink">Produk tanpa resep</b>
                 {audit.productsWithoutRecipe.length === 0 ? (
@@ -183,6 +185,18 @@ export default function AuditPage() {
                         <span>{product.name}</span>
                         <span className="text-muted">{product.orderCount} item · {money(product.affectedRevenue)}</span>
                       </div>
+                    ))}
+                  </div>
+                )}
+              </Card>
+              <Card className="p-3">
+                <b className="text-[11px] text-ink">Produk dengan resep belum tracked</b>
+                {audit.productsWithUntrackedRecipe.length === 0 ? (
+                  <p className="mt-1 text-[10px] text-muted">Tidak ada.</p>
+                ) : (
+                  <div className="mt-1.5 space-y-1 text-[10px]">
+                    {audit.productsWithUntrackedRecipe.map((product) => (
+                      <div key={product.id} className="truncate">{product.name}</div>
                     ))}
                   </div>
                 )}

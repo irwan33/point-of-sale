@@ -38,7 +38,7 @@ import { storeRoutes } from './modules/store/routes';
 import { tableRoutes } from './modules/tables/routes';
 import type { AppInstance } from './types';
 
-const FINANCE_DATE_PATHS = [
+export const FINANCE_DATE_PATHS = [
   '/expenses',
   '/purchases',
   '/equity',
