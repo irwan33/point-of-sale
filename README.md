@@ -79,7 +79,7 @@ Buka:
 - Swagger UI: <http://localhost:4000/docs>
 - Health check: <http://localhost:4000/health>
 
-Login staf demo memakai PIN dari `SEED_OWNER_PIN` (default contoh `2468`, bukan `1234`).
+Login staf memakai PIN unik dari `SEED_OWNER_PIN` yang wajib diisi saat setup pertama; tidak ada PIN default.
 PIN staf lain diatur oleh Pemilik lewat Pengaturan → Staf.
 
 Login admin internal (dashboard tenant) memakai `ADMIN_BOOTSTRAP_EMAIL` dan
@@ -123,8 +123,7 @@ Alternatif jika `*.localhost` tidak tersedia:
    127.0.0.1 kopisore.localhost admin.localhost
    ```
 
-Tenant seed dev bernama **Kopi Sore** dengan slug `kopisore` (lihat `SEED_OWNER_PIN`
-untuk PIN staf Pemilik). Slug lain tersedia di `DEMO_TENANTS` pada seed.
+Tenant seed dev bernama **Kopi Sore** dengan slug `kopisore`. PIN Pemilik wajib diisi lewat `SEED_OWNER_PIN` saat setup.
 
 Sesi memakai cookie host-only: `tenant_session`/`tenant_refresh` untuk POS dan
 `admin_session`/`admin_refresh` untuk admin. Cookie tidak memakai atribut `Domain`,

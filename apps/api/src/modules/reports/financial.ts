@@ -432,7 +432,9 @@ export async function financialReportRoutes(app: AppInstance): Promise<void> {
         prisma.order.findMany({
           where: {
             storeId: store.id,
+            paymentStatus: 'PAID',
             status: { not: 'CANCELLED' },
+            confirmedAt: { not: null },
             hppAmount: 0,
             createdAt: { gte: fromStart, lt: toEnd },
           },

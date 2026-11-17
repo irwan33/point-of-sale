@@ -70,6 +70,77 @@ describe.runIf(dbAvailable)('financial report access and consistency', () => {
     }
   });
 
+  it('peringatan HPP 0 hanya menghitung pesanan PAID, terkonfirmasi, dalam periode', async () => {
+    const app = await buildApp();
+    await app.ready();
+    const stamp = Date.now();
+    const createdIds: string[] = [];
+
+    try {
+      const owner = await prismaAdmin.staff.findFirstOrThrow({
+        where: { tenantId: KOPISORE, role: 'OWNER', isActive: true },
+        select: { id: true, tenantId: true, storeId: true, name: true, role: true },
+      });
+      const store = await prismaAdmin.store.findFirstOrThrow({
+        where: { tenantId: KOPISORE },
+        select: { id: true },
+      });
+      const token = app.jwt.sign({
+        sub: owner.id,
+        tenantId: owner.tenantId,
+        storeId: owner.storeId,
+        name: owner.name,
+        role: owner.role,
+      });
+
+      const fixtures = [
+        { paymentStatus: 'PAID' as const, status: 'CONFIRMED' as const, confirmed: true, total: 15_000 },
+        { paymentStatus: 'PAID' as const, status: 'CONFIRMED' as const, confirmed: true, total: 20_000 },
+        { paymentStatus: 'UNPAID' as const, status: 'PENDING_CONFIRMATION' as const, confirmed: false, total: 25_000 },
+        { paymentStatus: 'REFUNDED' as const, status: 'CONFIRMED' as const, confirmed: true, total: 30_000 },
+      ];
+
+      for (const [index, fixture] of fixtures.entries()) {
+        const order = await prismaAdmin.order.create({
+          data: {
+            tenantId: KOPISORE,
+            storeId: store.id,
+            orderNo: `E2E-HPP-${stamp}-${index}`,
+            idempotencyKey: `E2E-HPP-${stamp}-${index}`,
+            channel: 'POS',
+            type: 'TAKEAWAY',
+            subtotal: fixture.total,
+            total: fixture.total,
+            hppAmount: 0,
+            status: fixture.status,
+            paymentStatus: fixture.paymentStatus,
+            confirmedAt: fixture.confirmed ? new Date() : null,
+          },
+          select: { id: true },
+        });
+        createdIds.push(order.id);
+      }
+
+      const response = await app.inject({
+        method: 'GET',
+        url: `/api/v1/reports/financial?from=${today().slice(0, 7)}-01&to=${today()}&asOf=${today()}`,
+        headers: { host: 'kopisore.localhost', authorization: `Bearer ${token}` },
+      });
+      expect(response.statusCode).toBe(200);
+      const income = response.json().data.income as {
+        zeroHppOrderCount: number;
+        zeroHppRevenue: number;
+      };
+      expect(income.zeroHppOrderCount).toBe(2);
+      expect(income.zeroHppRevenue).toBe(35_000);
+    } finally {
+      if (createdIds.length > 0) {
+        await prismaAdmin.order.deleteMany({ where: { id: { in: createdIds } } });
+      }
+      await app.close();
+    }
+  });
+
   it('owner mendapatkan laporan konsisten tanpa plug modal', async () => {
     const app = await buildApp();
     await app.ready();

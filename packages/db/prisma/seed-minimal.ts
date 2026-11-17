@@ -38,7 +38,13 @@ function addDays(date: Date, days: number): Date {
 async function main(): Promise<void> {
   const seedPin = process.env.SEED_OWNER_PIN;
   if (!seedPin || !/^\d{4}$/.test(seedPin)) {
-    throw new Error('SEED_OWNER_PIN wajib diisi dengan PIN 4 digit.');
+    throw new Error('SEED_OWNER_PIN wajib diisi dengan PIN 4 digit unik saat setup pertama.');
+  }
+  if (
+    process.env.NODE_ENV === 'production' &&
+    ['0000', '1111', '1234', '2468', '9999'].includes(seedPin)
+  ) {
+    throw new Error('PIN default/lemah ditolak di produksi. Set SEED_OWNER_PIN unik saat setup.');
   }
 
   const adminEmail = process.env.ADMIN_BOOTSTRAP_EMAIL?.trim().toLowerCase();

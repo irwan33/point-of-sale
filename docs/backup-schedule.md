@@ -38,3 +38,18 @@ WantedBy=timers.target
 Buat unit serupa untuk `scripts/restore-drill.sh` dengan `OnCalendar=Sun *-*-* 03:30:00`.
 Aktifkan dengan `systemctl enable --now pos-backup.timer pos-restore-drill.timer`.
 Simpan log ke `backups/`; untuk produksi unggah dump terenkripsi ke object storage dengan lifecycle policy.
+
+## Salinan luar server
+
+Tambahkan setelah backup harian:
+
+```bash
+age -r "$AGE_RECIPIENT" -o "backups/$(basename "$DUMP").age" "$DUMP"
+rclone copy "backups/$(basename "$DUMP").age" remote:pos-backups/
+```
+
+Opsi:
+- `age` + `rclone` ke S3/R2/GCS: butuh remote/service account dan kunci penerima `age`.
+- `aws s3 cp --sse aes256` / `gcloud storage cp` / `rclone` dengan bucket versioning + lifecycle.
+- Simpan kunci enkripsi di secret manager, bukan di server yang sama.
+- Tanpa akun layanan, salin manual dump terenkripsi ke media offsite dan catat checksum di log.

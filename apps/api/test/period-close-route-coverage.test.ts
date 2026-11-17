@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
-import { FINANCE_DATE_PATHS } from '../src/routes';
+import { FINANCE_DATE_PATHS, ORDER_MUTATION_PATHS, STOCK_MUTATION_PATH } from '../src/routes';
 
 const root = fileURLToPath(new URL('../src/modules/', import.meta.url));
 
@@ -62,6 +62,24 @@ describe('guard periode tertutup untuk route mutasi', () => {
           route.url === candidate || route.url.startsWith(`${candidate}/`),
       );
       expect(prefix, `${route.method} ${route.url} (${route.file})`).toBeTruthy();
+    }
+  });
+
+  it('route pesanan dan mutasi stok memakai guard tanggal yang sama', () => {
+    const routes = mutationRoutes();
+    const orderRoutes = routes.filter((route) =>
+      ORDER_MUTATION_PATHS.some((prefix) => route.url.startsWith(prefix)),
+    );
+    expect(orderRoutes.length).toBeGreaterThan(5);
+
+    const stockRoutes = routes.filter(
+      (route) =>
+        route.url.startsWith('/ingredients') &&
+        /\/(restock|adjustment|waste)$/.test(route.url),
+    );
+    expect(stockRoutes.length).toBe(3);
+    for (const route of stockRoutes) {
+      expect(STOCK_MUTATION_PATH.test(`/ingredients/00000000-0000-0000-0000-000000000000/${route.url.split('/').pop()}`)).toBe(true);
     }
   });
 

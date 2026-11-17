@@ -1,6 +1,9 @@
+import { TIMEZONE_IANA } from '@pos/shared';
+
 import { getEnv } from './env';
 import { AppError } from './lib/errors';
 import { getTenantContext } from './lib/tenant-context';
+import { getStoreContext, getStoreTimezone } from './lib/store';
 import { prismaAdmin } from './lib/prisma';
 import { auditRoutes } from './modules/audit/routes';
 import { adminAuthRoutes } from './modules/admin/auth/routes';
@@ -46,6 +49,9 @@ export const FINANCE_DATE_PATHS = [
   '/loans',
   '/cash-counts',
 ];
+
+export const ORDER_MUTATION_PATHS = ['/orders', '/public/orders'];
+export const STOCK_MUTATION_PATH = /\/ingredients\/[0-9a-f-]{36}\/(restock|adjustment|waste)/i;
 
 async function recordDateForMutation(
   url: string,
@@ -116,13 +122,30 @@ async function recordDateForMutation(
   return null;
 }
 
+async function recordDateForOrder(url: string, tenantId: string): Promise<string | null> {
+  const match = /\/(?:public\/)?orders\/([^/?#]+)/.exec(url);
+  const orderNo = match?.[1];
+  if (!orderNo || orderNo === 'payments' || orderNo === 'refund') {
+    return null;
+  }
+
+  const order = await prismaAdmin.order.findFirst({
+    where: { orderNo, tenantId },
+    select: { createdAt: true, confirmedAt: true },
+  });
+  return (order?.confirmedAt ?? order?.createdAt)?.toISOString().slice(0, 10) ?? null;
+}
+
 export async function registerRoutes(app: AppInstance): Promise<void> {
   app.addHook('preHandler', async (request) => {
     if (request.method === 'GET' || request.method === 'DELETE') {
       return;
     }
 
-    if (!FINANCE_DATE_PATHS.some((path) => request.url.includes(path))) {
+    const isFinancePath = FINANCE_DATE_PATHS.some((path) => request.url.includes(path));
+    const isOrderPath = ORDER_MUTATION_PATHS.some((path) => request.url.includes(path));
+    const isStockMutation = STOCK_MUTATION_PATH.test(request.url);
+    if (!isFinancePath && !isOrderPath && !isStockMutation) {
       return;
     }
 
@@ -138,7 +161,21 @@ export async function registerRoutes(app: AppInstance): Promise<void> {
       typeof body?.disbursementDate === 'string' ? body.disbursementDate : null,
     ].filter((value): value is string => Boolean(value));
 
-    const recordDate = await recordDateForMutation(request.url, tenantId);
+    let recordDate =
+      (await recordDateForMutation(request.url, tenantId)) ??
+      (isOrderPath ? await recordDateForOrder(request.url, tenantId) : null);
+
+    if (!recordDate && (isOrderPath || isStockMutation)) {
+      const store = await getStoreContext();
+      const timezone = getStoreTimezone(store);
+      recordDate = new Intl.DateTimeFormat('en-CA', {
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        timeZone: TIMEZONE_IANA[timezone],
+      }).format(new Date());
+    }
+
     const dates = [...new Set([...bodyDates, ...(recordDate ? [recordDate] : [])])];
 
     for (const date of dates) {

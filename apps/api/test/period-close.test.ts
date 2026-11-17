@@ -45,6 +45,7 @@ describe.runIf(dbAvailable).sequential('period close', () => {
   const todayDate = today();
   const oldDate = previousMonthDate();
   const ids: Record<string, string> = {};
+  const orderNo = `E2E-PERIOD-ORDER-${Date.now()}`;
   let closeId = '';
 
   beforeAll(async () => {
@@ -170,6 +171,28 @@ describe.runIf(dbAvailable).sequential('period close', () => {
     expect(cashCount.statusCode).toBe(200);
     ids.cashCount = cashCount.json().data.id as string;
 
+    const store = await prismaAdmin.store.findFirstOrThrow({
+      where: { tenantId: KOPISORE },
+      select: { id: true },
+    });
+    const order = await prismaAdmin.order.create({
+      data: {
+        tenantId: KOPISORE,
+        storeId: store.id,
+        orderNo,
+        idempotencyKey: `E2E-PERIOD-${Date.now()}`,
+        channel: 'POS',
+        type: 'TAKEAWAY',
+        subtotal: 15_000,
+        total: 15_000,
+        status: 'CONFIRMED',
+        paymentStatus: 'UNPAID',
+        confirmedAt: new Date(),
+      },
+      select: { id: true },
+    });
+    ids.order = order.id;
+
     const purchase = await request('OWNER', {
       method: 'POST',
       url: '/api/v1/purchases',
@@ -257,6 +280,9 @@ describe.runIf(dbAvailable).sequential('period close', () => {
     await prismaAdmin.cashCount.deleteMany({
       where: { tenantId: KOPISORE, note: 'E2E-PERIOD cash count' },
     });
+    if (ids.order) {
+      await prismaAdmin.order.deleteMany({ where: { id: ids.order } });
+    }
     if (ids.ingredient) {
       await prismaAdmin.stockMovement.deleteMany({ where: { ingredientId: ids.ingredient } });
       await prismaAdmin.ingredient.deleteMany({ where: { id: ids.ingredient } });
@@ -385,6 +411,52 @@ describe.runIf(dbAvailable).sequential('period close', () => {
       payload: { note: 'E2E-PERIOD count adjustment' },
     });
     expect(response.statusCode).toBe(409);
+  });
+
+  it('pembayaran, refund, dan perubahan status pesanan ditolak saat periode tertutup', async () => {
+    const payment = await request('OWNER', {
+      method: 'POST',
+      url: `/api/v1/orders/${orderNo}/payments`,
+      payload: { method: 'CASH' },
+    });
+    expect(payment.statusCode).toBe(409);
+
+    const refund = await request('OWNER', {
+      method: 'POST',
+      url: `/api/v1/orders/${orderNo}/refund`,
+      payload: { reason: 'E2E-PERIOD refund order' },
+    });
+    expect(refund.statusCode).toBe(409);
+
+    const status = await request('OWNER', {
+      method: 'PATCH',
+      url: `/api/v1/orders/${orderNo}/status`,
+      payload: { status: 'PREPARING', note: '' },
+    });
+    expect(status.statusCode).toBe(409);
+  });
+
+  it('mutasi stok bertanggal ditolak saat periode tertutup', async () => {
+    const adjustment = await request('OWNER', {
+      method: 'POST',
+      url: `/api/v1/ingredients/${ids.ingredient}/adjustment`,
+      payload: { newPhysicalStock: 1, reason: 'E2E-PERIOD stock adjustment' },
+    });
+    expect(adjustment.statusCode).toBe(409);
+
+    const waste = await request('OWNER', {
+      method: 'POST',
+      url: `/api/v1/ingredients/${ids.ingredient}/waste`,
+      payload: { quantity: 1, reason: 'Kedaluwarsa', note: 'E2E-PERIOD waste' },
+    });
+    expect(waste.statusCode).toBe(409);
+
+    const restock = await request('OWNER', {
+      method: 'POST',
+      url: `/api/v1/ingredients/${ids.ingredient}/restock`,
+      payload: { quantity: 1, purchasePrice: 180, note: 'E2E-PERIOD restock' },
+    });
+    expect(restock.statusCode).toBe(409);
   });
 
   it('PUT jadwal angsuran ditolak saat periode tertutup', async () => {
