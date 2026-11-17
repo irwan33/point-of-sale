@@ -51,6 +51,9 @@ export default function ProductsPage() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const [newOpen, setNewOpen] = useState(false);
+  const [categoryOpen, setCategoryOpen] = useState(false);
+  const [categoryName, setCategoryName] = useState('');
+  const [categorySortOrder, setCategorySortOrder] = useState('0');
   const [productForm, setProductForm] = useState<ProductForm>(emptyProductForm);
   const [recipeProduct, setRecipeProduct] = useState<ProductDto | null>(null);
   const [recipeTracked, setRecipeTracked] = useState(true);
@@ -99,6 +102,26 @@ export default function ProductsPage() {
     onSuccess: () => {
       toast('Publikasi produk diperbarui.', 'success');
       invalidateProducts();
+    },
+    onError: (error) => toast(getApiErrorMessage(error), 'error'),
+  });
+
+  const createCategoryMutation = useMutation({
+    mutationFn: () =>
+      apiFetch<CategoryDto>('/categories', {
+        method: 'POST',
+        body: {
+          name: categoryName,
+          sortOrder: Number(categorySortOrder) || 0,
+        },
+      }),
+    onSuccess: (category) => {
+      toast(`Kategori ${category.name} ditambahkan.`, 'success');
+      setProductForm((current) => ({ ...current, categoryId: category.id }));
+      setCategoryOpen(false);
+      setCategoryName('');
+      setCategorySortOrder('0');
+      void queryClient.invalidateQueries({ queryKey: ['categories'] });
     },
     onError: (error) => toast(getApiErrorMessage(error), 'error'),
   });
@@ -292,6 +315,47 @@ export default function ProductsPage() {
           </tbody>
         </Table>
       )}
+
+      <Modal
+        open={categoryOpen}
+        onClose={() => setCategoryOpen(false)}
+        title="Kategori baru"
+        description="Kategori dipakai untuk mengelompokkan produk di katalog POS."
+        size="sm"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setCategoryOpen(false)} className="flex-1">
+              Batal
+            </Button>
+            <Button
+              variant="dark"
+              className="flex-1"
+              onClick={() => createCategoryMutation.mutate()}
+              disabled={createCategoryMutation.isPending || categoryName.trim().length === 0}
+            >
+              {createCategoryMutation.isPending ? 'Menyimpan...' : 'Simpan kategori'}
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-2">
+          <Field label="Nama kategori">
+            <Input
+              value={categoryName}
+              onChange={(event) => setCategoryName(event.target.value)}
+              placeholder="Contoh: Coffee"
+            />
+          </Field>
+          <Field label="Urutan tampil" hint="Angka kecil tampil lebih dulu">
+            <Input
+              type="number"
+              min={0}
+              value={categorySortOrder}
+              onChange={(event) => setCategorySortOrder(event.target.value)}
+            />
+          </Field>
+        </div>
+      </Modal>
 
       <Modal
         open={newOpen}

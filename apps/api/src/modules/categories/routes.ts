@@ -7,7 +7,7 @@ import {
 
 import { actorFromUser } from '../../lib/actor';
 import { writeAudit } from '../../lib/audit';
-import { notFound } from '../../lib/errors';
+import { conflict, notFound } from '../../lib/errors';
 import { success } from '../../lib/http';
 import { prisma } from '../../lib/prisma';
 import { getStoreContext } from '../../lib/store';
@@ -95,6 +95,12 @@ export async function categoryRoutes(app: AppInstance): Promise<void> {
     },
     async (request) => {
       const store = await getStoreContext();
+      const existing = await prisma.category.findFirst({
+        where: { storeId: store.id, name: request.body.name },
+        select: { id: true },
+      });
+      if (existing) throw conflict('Kategori dengan nama ini sudah ada.');
+
       const category = await prisma.category.create({
         data: {
           tenantId: store.tenantId,
