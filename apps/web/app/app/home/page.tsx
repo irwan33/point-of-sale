@@ -16,11 +16,14 @@ import {
   useToast,
 } from '@pos/ui';
 import Link from 'next/link';
+
+import { FeatureNotice } from '@/components/staff/feature-notice';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import { useAuth } from '@/components/providers/auth-provider';
 import { OrderDetailModal } from '@/components/staff/order-detail-modal';
 import { apiFetch, getApiErrorMessage } from '@/lib/api';
+import { hasFeature, useEntitlements } from '@/lib/entitlements';
 import { formatDateTime, greeting, orderStatusTone, tableStatusTone } from '@/lib/format';
 import type { DashboardData, OrderDto, RevenueSeries, TableDto } from '@/lib/types';
 
@@ -46,6 +49,9 @@ export default function HomePage() {
     window.localStorage.setItem('pos.homeView', next);
   }
 
+  const entitlementsQuery = useEntitlements();
+  const qrEnabled = hasFeature(entitlementsQuery.data, 'qr');
+
   const dashboardQuery = useQuery({
     queryKey: ['dashboard'],
     queryFn: () => apiFetch<DashboardData>('/dashboard'),
@@ -55,7 +61,7 @@ export default function HomePage() {
   const tablesQuery = useQuery({
     queryKey: ['tables', 'home'],
     queryFn: () => apiFetch<TableDto[]>('/tables?limit=100'),
-    enabled: variant === 'TAB',
+    enabled: variant === 'TAB' && qrEnabled,
   });
 
   const topProductsQuery = useQuery({
@@ -461,7 +467,7 @@ export default function HomePage() {
             onChange={setTab}
             items={[
               { value: 'pesanan', label: 'Pesanan', count: tabCounts.pesanan },
-              { value: 'meja', label: 'Meja', count: tabCounts.meja },
+              ...(qrEnabled ? [{ value: 'meja' as const, label: 'Meja', count: tabCounts.meja }] : []),
               { value: 'stok', label: 'Stok', count: tabCounts.stok },
               { value: 'produk', label: 'Produk', count: tabCounts.produk },
             ]}
@@ -509,7 +515,8 @@ export default function HomePage() {
             </div>
           )}
 
-          {tab === 'meja' &&
+          {tab === 'meja' && !qrEnabled && <FeatureNotice feature="qr" />}
+          {tab === 'meja' && qrEnabled &&
             (tablesQuery.isLoading ? (
               <LoadingState label="Memuat meja..." />
             ) : (

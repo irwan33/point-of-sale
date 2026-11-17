@@ -6,7 +6,6 @@ import {
   STAFF_ROLE_TABS,
   STAFF_TAB_LABELS,
   STAFF_TABS,
-  type Entitlements,
   type FeatureCode,
   type StaffTab,
 } from '@pos/shared';
@@ -17,6 +16,7 @@ import type { ReactNode } from 'react';
 
 import { useAuth } from '@/components/providers/auth-provider';
 import { apiFetch } from '@/lib/api';
+import { useEntitlements } from '@/lib/entitlements';
 import { initials } from '@/lib/format';
 import type { StoreDto } from '@/lib/types';
 
@@ -61,12 +61,7 @@ export function StaffShell({ children }: { children: ReactNode }) {
     staleTime: 30_000,
   });
 
-  const entitlementsQuery = useQuery({
-    queryKey: ['entitlements'],
-    queryFn: () => apiFetch<Entitlements>('/entitlements'),
-    enabled: Boolean(staff),
-    staleTime: 30_000,
-  });
+  const entitlementsQuery = useEntitlements(Boolean(staff));
 
   const store = storeQuery.data;
   const entitlements = entitlementsQuery.data;

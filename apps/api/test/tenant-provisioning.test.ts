@@ -153,6 +153,57 @@ describe.runIf(dbAvailable)('provisioning tenant baru', () => {
       payload: { staffId: owner.id, pin: '5739' },
     });
     expect(loginOwner.statusCode).toBe(200);
+    const ownerToken = loginOwner.json().data.token as string;
+
+    const qrDenied = await app.inject({
+      method: 'GET',
+      url: '/api/v1/tables?limit=10',
+      headers: { host: `${tenant.slug}.localhost`, authorization: `Bearer ${ownerToken}` },
+    });
+    expect(qrDenied.statusCode).toBe(403);
+    expect(qrDenied.json().error.code).toBe('FEATURE_NOT_IN_PLAN');
+
+    const coreStore = await app.inject({
+      method: 'GET',
+      url: '/api/v1/store',
+      headers: { host: `${tenant.slug}.localhost`, authorization: `Bearer ${ownerToken}` },
+    });
+    expect(coreStore.statusCode).toBe(200);
+    const coreProducts = await app.inject({
+      method: 'GET',
+      url: '/api/v1/products?limit=10',
+      headers: { host: `${tenant.slug}.localhost`, authorization: `Bearer ${ownerToken}` },
+    });
+    expect(coreProducts.statusCode).toBe(200);
+
+    const storeId = (
+      await prismaAdmin.store.findFirstOrThrow({
+        where: { tenantId: tenant.id },
+        select: { id: true },
+      })
+    ).id;
+    const category = await prismaAdmin.category.create({
+      data: { tenantId: tenant.id, storeId, name: `E2E-HPP-${Date.now()}` },
+      select: { id: true },
+    });
+    const product = await prismaAdmin.product.create({
+      data: {
+        tenantId: tenant.id,
+        storeId,
+        categoryId: category.id,
+        name: `E2E-HPP-PRODUCT-${Date.now()}`,
+        price: 10_000,
+        isTracked: false,
+      },
+      select: { id: true },
+    });
+    const hppDenied = await app.inject({
+      method: 'GET',
+      url: `/api/v1/products/${product.id}/hpp`,
+      headers: { host: `${tenant.slug}.localhost`, authorization: `Bearer ${ownerToken}` },
+    });
+    expect(hppDenied.statusCode).toBe(403);
+    expect(hppDenied.json().error.code).toBe('FEATURE_NOT_IN_PLAN');
 
     const audit = await prismaAdmin.adminAuditLog.findFirst({
       where: { tenantId: tenant.id, action: { contains: 'Membuat tenant' } },

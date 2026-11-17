@@ -25,9 +25,12 @@ import {
   useToast,
 } from '@pos/ui';
 import Link from 'next/link';
+
+import { FeatureNotice } from '@/components/staff/feature-notice';
 import { useEffect, useMemo, useState } from 'react';
 
 import { apiFetch, getApiErrorMessage } from '@/lib/api';
+import { hasFeature, isFeatureNotInPlanError, useEntitlements } from '@/lib/entitlements';
 import type { OrderDto, ProductDto, StoreDto, TableDto } from '@/lib/types';
 
 interface CartLine {
@@ -72,6 +75,9 @@ export default function PosPage() {
     staleTime: 30_000,
   });
 
+  const entitlementsQuery = useEntitlements();
+  const qrEnabled = hasFeature(entitlementsQuery.data, 'qr');
+
   const productsQuery = useQuery({
     queryKey: ['products', 'pos'],
     queryFn: () => apiFetch<ProductDto[]>('/products?limit=100&includeInactive=false'),
@@ -81,6 +87,7 @@ export default function PosPage() {
   const tablesQuery = useQuery({
     queryKey: ['tables', 'pos'],
     queryFn: () => apiFetch<TableDto[]>('/tables?limit=100&active=true'),
+    enabled: qrEnabled,
   });
 
   const store = storeQuery.data;
@@ -98,6 +105,13 @@ export default function PosPage() {
       setPaymentMethod(availablePaymentMethods[0] ?? 'CASH');
     }
   }, [availablePaymentMethods, paymentMethod]);
+
+  useEffect(() => {
+    if (entitlementsQuery.isSuccess && !qrEnabled && orderType === 'DINE_IN') {
+      setOrderType('TAKEAWAY');
+      setTableId('');
+    }
+  }, [entitlementsQuery.isSuccess, qrEnabled, orderType]);
 
   const posProducts = useMemo(
     () =>
@@ -266,8 +280,8 @@ export default function PosPage() {
     setPaymentOpen(true);
   }
 
-  const loading = storeQuery.isLoading || productsQuery.isLoading || tablesQuery.isLoading;
-  const error = storeQuery.error ?? productsQuery.error ?? tablesQuery.error;
+  const loading = storeQuery.isLoading || productsQuery.isLoading;
+  const error = storeQuery.error ?? productsQuery.error;
 
   if (loading) {
     return <LoadingState label="Memuat kasir..." />;
@@ -283,7 +297,6 @@ export default function PosPage() {
             onClick={() => {
               void storeQuery.refetch();
               void productsQuery.refetch();
-              void tablesQuery.refetch();
             }}
           >
             Coba lagi
@@ -412,7 +425,7 @@ export default function PosPage() {
               onChange={(event) => setOrderType(event.target.value as OrderType)}
               aria-label="Tipe pesanan"
             >
-              <option value="DINE_IN">Dine-in</option>
+              {qrEnabled && <option value="DINE_IN">Dine-in</option>}
               <option value="TAKEAWAY">Takeaway</option>
               <option value="LANGSUNG">Langsung</option>
             </Select>
@@ -435,6 +448,21 @@ export default function PosPage() {
               </div>
             )}
           </div>
+
+          {!qrEnabled && entitlementsQuery.isSuccess && (
+            <FeatureNotice feature="qr" className="mb-2" />
+          )}
+          {qrEnabled && tablesQuery.isError && !isFeatureNotInPlanError(tablesQuery.error) && (
+            <div className="mb-2 flex items-center justify-between gap-2 rounded-lg border border-[#f0d6d6] bg-[#fbf3f3] px-3 py-2 text-[10px] text-out">
+              <span>Gagal memuat data meja.</span>
+              <Button size="sm" variant="ghost" onClick={() => void tablesQuery.refetch()}>
+                Coba lagi
+              </Button>
+            </div>
+          )}
+          {qrEnabled && isFeatureNotInPlanError(tablesQuery.error) && (
+            <FeatureNotice feature="qr" className="mb-2" />
+          )}
 
           <div className="min-h-[100px] flex-1 overflow-y-auto">
             {cart.length === 0 ? (
