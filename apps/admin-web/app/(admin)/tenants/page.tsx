@@ -53,7 +53,7 @@ function slugFromName(value: string): string {
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
     .replace(/-+/g, '-')
-    .slice(0, 30)
+    .slice(0, 63)
     .replace(/^-+|-+$/g, '');
 }
 

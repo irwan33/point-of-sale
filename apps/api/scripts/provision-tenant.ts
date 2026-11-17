@@ -1,6 +1,6 @@
 import { getEnv } from '../src/env';
 import { prismaAdmin } from '../src/lib/prisma';
-import { provisionTenant } from '../src/lib/tenant-provisioning';
+import { createOwnerWithSetupToken, provisionTenant } from '../src/lib/tenant-provisioning';
 
 async function main(): Promise<void> {
   const slug = process.argv[2];
@@ -21,14 +21,23 @@ async function main(): Promise<void> {
     return;
   }
 
-  const result = await prismaAdmin.$transaction((tx) =>
-    provisionTenant(tx, {
+  const result = await prismaAdmin.$transaction(async (tx) => {
+    if (tenant.stores.length > 0) {
+      const store = tenant.stores[0]!;
+      const owner = await createOwnerWithSetupToken(tx, {
+        tenantId: tenant.id,
+        storeId: store.id,
+        ownerName: tenant.ownerName || 'Pemilik',
+      });
+      return { storeId: store.id, ...owner };
+    }
+    return provisionTenant(tx, {
       tenantId: tenant.id,
       tenantName: tenant.name,
       slug: tenant.slug,
       ownerName: tenant.ownerName || 'Pemilik',
-    }),
-  );
+    });
+  });
   const setupUrl = new URL('/setup-owner', getEnv().PUBLIC_APP_URL);
   setupUrl.searchParams.set('token', result.setupToken);
   process.stdout.write(

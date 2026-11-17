@@ -79,8 +79,8 @@ export const slugSchema = z
   .trim()
   .toLowerCase()
   .min(3, 'Slug minimal 3 karakter')
-  .max(30, 'Slug maksimal 30 karakter')
-  .regex(/^[a-z0-9](?:[a-z0-9-]{1,28})[a-z0-9]$/, 'Slug hanya boleh huruf kecil, angka, dan strip');
+  .max(63, 'Slug maksimal 63 karakter')
+  .regex(/^[a-z0-9](?:[a-z0-9-]{1,61})[a-z0-9]$/, 'Slug hanya boleh huruf kecil, angka, dan strip');
 
 export const moneySchema = z.number().finite().min(0).max(MAX_MONEY_VALUE);
 

@@ -4,6 +4,7 @@ import { buildApp } from '../src/app';
 import { prismaAdmin } from '../src/lib/prisma';
 
 type TestApp = Awaited<ReturnType<typeof buildApp>>;
+const KOPISORE = '00000000-0000-0000-0000-000000000001';
 
 async function databaseReachable(): Promise<boolean> {
   try {
@@ -96,30 +97,69 @@ describe.runIf(dbAvailable)('provisioning tenant baru', () => {
     });
     expect(hostResponse.statusCode).toBe(200);
 
-    const token = new URL(tenant.ownerSetupUrl).searchParams.get('token')!;
+    const owner = await prismaAdmin.staff.findFirstOrThrow({
+      where: { tenantId: tenant.id, role: 'OWNER' },
+      select: { id: true, setupTokenHash: true, setupTokenExpiresAt: true },
+    });
+    const firstToken = new URL(tenant.ownerSetupUrl).searchParams.get('token')!;
+    expect(owner.setupTokenHash).not.toBe(firstToken);
+    expect(owner.setupTokenHash).toHaveLength(64);
+    expect(owner.setupTokenExpiresAt!.getTime()).toBeGreaterThan(Date.now());
+
+    const weak = await app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/owner/setup',
+      headers: { host: 'localhost' },
+      payload: { token: firstToken, pin: '1234' },
+    });
+    expect(weak.statusCode).toBe(400);
+
+    const reissue = await app.inject({
+      method: 'POST',
+      url: `/api/v1/admin/tenants/${tenant.id}/owner-setup-link`,
+      headers: { host: 'admin.localhost', authorization: `Bearer ${adminToken}` },
+    });
+    expect(reissue.statusCode).toBe(200);
+    const secondToken = new URL(reissue.json().data.ownerSetupUrl).searchParams.get('token')!;
+
+    const oldToken = await app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/owner/setup',
+      headers: { host: 'localhost' },
+      payload: { token: firstToken, pin: '5739' },
+    });
+    expect(oldToken.statusCode).toBe(400);
+
     const setup = await app.inject({
       method: 'POST',
       url: '/api/v1/auth/owner/setup',
       headers: { host: 'localhost' },
-      payload: { token, pin: '2468' },
+      payload: { token: secondToken, pin: '5739' },
     });
     expect(setup.statusCode).toBe(200);
+
+    const reused = await app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/owner/setup',
+      headers: { host: 'localhost' },
+      payload: { token: secondToken, pin: '5739' },
+    });
+    expect(reused.statusCode).toBe(400);
 
     const loginOwner = await app.inject({
       method: 'POST',
       url: '/api/v1/auth/staff/login',
       headers: { host: `${tenant.slug}.localhost` },
-      payload: {
-        staffId: (
-          await prismaAdmin.staff.findFirstOrThrow({
-            where: { tenantId: tenant.id, role: 'OWNER' },
-            select: { id: true },
-          })
-        ).id,
-        pin: '2468',
-      },
+      payload: { staffId: owner.id, pin: '5739' },
     });
     expect(loginOwner.statusCode).toBe(200);
+
+    const audit = await prismaAdmin.adminAuditLog.findFirst({
+      where: { tenantId: tenant.id, action: { contains: 'Membuat tenant' } },
+      orderBy: { createdAt: 'desc' },
+    });
+    expect(JSON.stringify(audit?.after)).not.toContain(secondToken);
+    expect(JSON.stringify(audit?.after)).toContain('ownerSetupTokenIssued');
 
     await prismaAdmin.tenant.update({
       where: { id: tenant.id },
@@ -132,6 +172,58 @@ describe.runIf(dbAvailable)('provisioning tenant baru', () => {
     });
     expect(suspended.statusCode).toBe(403);
     expect(suspended.json().error.message).toContain('tidak aktif');
+  });
+
+  it('rollback penuh jika pembuatan store gagal di tengah provisioning', async () => {
+    const slug = `rollback-${Date.now()}`;
+    const blockingStore = await prismaAdmin.store.create({
+      data: { tenantId: KOPISORE, name: 'Blocking Store', slug },
+      select: { id: true },
+    });
+    try {
+      const response = await app.inject({
+        method: 'POST',
+        url: '/api/v1/admin/tenants',
+        headers: { host: 'admin.localhost', authorization: `Bearer ${adminToken}` },
+        payload: { name: 'Rollback Tenant', slug, ownerName: 'Rollback', planId },
+      });
+      expect(response.statusCode).toBeGreaterThanOrEqual(400);
+      expect(await prismaAdmin.tenant.count({ where: { slug } })).toBe(0);
+
+      const created = await prismaAdmin.tenant.findFirst({ where: { slug }, select: { id: true } });
+      expect(created).toBeNull();
+    } finally {
+      await prismaAdmin.store.deleteMany({ where: { id: blockingStore.id } });
+    }
+  });
+
+  it('slug maksimal 63 karakter, tidak berubah setelah dibuat', async () => {
+    const longName = 'A'.repeat(80);
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/v1/admin/tenants',
+      headers: { host: 'admin.localhost', authorization: `Bearer ${adminToken}` },
+      payload: { name: longName, slug: longName, ownerName: 'Long', planId },
+    });
+    expect(response.statusCode).toBe(200);
+    const tenant = response.json().data as { id: string; slug: string };
+    createdTenantIds.push(tenant.id);
+    expect(tenant.slug).toHaveLength(63);
+    expect(tenant.slug.startsWith('-')).toBe(false);
+    expect(tenant.slug.endsWith('-')).toBe(false);
+
+    const patch = await app.inject({
+      method: 'PATCH',
+      url: `/api/v1/admin/tenants/${tenant.id}`,
+      headers: { host: 'admin.localhost', authorization: `Bearer ${adminToken}` },
+      payload: { slug: 'changed-slug' },
+    });
+    expect(patch.statusCode).toBe(400);
+    const unchanged = await prismaAdmin.tenant.findUniqueOrThrow({
+      where: { id: tenant.id },
+      select: { slug: true },
+    });
+    expect(unchanged.slug).toBe(tenant.slug);
   });
 
   it('menolak slug terlarang', async () => {

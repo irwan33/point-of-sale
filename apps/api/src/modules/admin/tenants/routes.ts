@@ -261,6 +261,8 @@ export async function adminTenantRoutes(app: AppInstance): Promise<void> {
           plan: plan.code,
           status: 'TRIAL',
           trialEndsAt: trialEndsAt.toISOString(),
+          ownerSetupTokenIssued: true,
+          ownerSetupExpiresAt: result.provisioning.setupExpiresAt.toISOString(),
         },
       });
 

@@ -21,12 +21,12 @@ export function normalizeTenantSlug(input: string): string {
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
     .replace(/-+/g, '-')
-    .slice(0, 30)
+    .slice(0, 63)
     .replace(/^-+|-+$/g, '');
 }
 
 export function assertTenantSlug(slug: string): void {
-  if (!/^[a-z0-9](?:[a-z0-9-]{1,28})[a-z0-9]$/.test(slug)) {
+  if (!/^[a-z0-9](?:[a-z0-9-]{1,61})[a-z0-9]$/.test(slug)) {
     throw new Error('Slug tenant tidak valid.');
   }
   if ((RESERVED_TENANT_SLUGS as readonly string[]).includes(slug)) {
@@ -50,6 +50,28 @@ export interface ProvisionTenantResult {
   ownerId: string;
   setupToken: string;
   setupExpiresAt: Date;
+}
+
+export async function createOwnerWithSetupToken(
+  tx: Prisma.TransactionClient,
+  input: { tenantId: string; storeId: string; ownerName: string },
+): Promise<{ ownerId: string; setupToken: string; setupExpiresAt: Date }> {
+  const setupToken = createRandomToken(24);
+  const setupExpiresAt = new Date(Date.now() + SETUP_TOKEN_DAYS * 86_400_000);
+  const owner = await tx.staff.create({
+    data: {
+      tenantId: input.tenantId,
+      storeId: input.storeId,
+      name: input.ownerName || 'Pemilik',
+      role: 'OWNER',
+      pinHash: await hashPin(createRandomToken(24)),
+      isActive: true,
+      mustChangePin: true,
+      setupTokenHash: hashSetupToken(setupToken),
+      setupTokenExpiresAt: setupExpiresAt,
+    },
+  });
+  return { ownerId: owner.id, setupToken, setupExpiresAt };
 }
 
 export async function provisionTenant(
@@ -99,22 +121,11 @@ export async function provisionTenant(
     });
   }
 
-  const setupToken = createRandomToken(24);
-  const setupExpiresAt = new Date(Date.now() + SETUP_TOKEN_DAYS * 86_400_000);
-  const ownerPinHash = await hashPin(createRandomToken(24));
-  const owner = await tx.staff.create({
-    data: {
-      tenantId: input.tenantId,
-      storeId: store.id,
-      name: input.ownerName || 'Pemilik',
-      role: 'OWNER',
-      pinHash: ownerPinHash,
-      isActive: true,
-      mustChangePin: true,
-      setupTokenHash: hashSetupToken(setupToken),
-      setupTokenExpiresAt: setupExpiresAt,
-    },
+  const owner = await createOwnerWithSetupToken(tx, {
+    tenantId: input.tenantId,
+    storeId: store.id,
+    ownerName: input.ownerName,
   });
 
-  return { storeId: store.id, ownerId: owner.id, setupToken, setupExpiresAt };
+  return { storeId: store.id, ...owner };
 }

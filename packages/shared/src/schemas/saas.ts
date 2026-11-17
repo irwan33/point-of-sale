@@ -44,7 +44,7 @@ export const staffRefreshSchema = z.object({
 
 export const createTenantSchema = z.object({
   name: z.string().trim().min(2, 'Nama tenant minimal 2 karakter').max(120),
-  slug: z.string().trim().max(30).optional(),
+  slug: z.string().trim().max(200).optional(),
   ownerName: z.string().trim().max(80).default(''),
   planId: uuidSchema,
   trialDays: z.number().int().min(1).max(90).default(14),
