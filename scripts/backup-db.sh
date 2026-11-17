@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+clean_pg_url() {
+  printf '%s' "$1" | sed -E 's/([?&])schema=[^&]*&?/\1/g; s/[?&]$//'
+}
+
 : "${DATABASE_URL:?DATABASE_URL wajib diisi}"
 BACKUP_DIR="${BACKUP_DIR:-backups}"
 RETENTION_DAYS="${RETENTION_DAYS:-14}"
@@ -9,7 +13,7 @@ FILE="${BACKUP_DIR}/pos-${STAMP}.dump"
 
 mkdir -p "$BACKUP_DIR"
 
-pg_dump "$DATABASE_URL" \
+pg_dump "$(clean_pg_url "$DATABASE_URL")" \
   --format=custom \
   --no-owner \
   --no-privileges \
