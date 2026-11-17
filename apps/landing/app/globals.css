@@ -1,0 +1,31 @@
+:root {
+  color-scheme: light;
+  --paper: #f6efe3;
+  --ink: #211a15;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: 'Landing Sans', 'Helvetica Neue', Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+a {
+  color: inherit;
+}
+
+::selection {
+  background: #ae3d25;
+  color: #fff7ed;
+}
