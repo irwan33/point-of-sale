@@ -1,5 +1,6 @@
 export const masalahContent = {
   label: 'Masalah',
+  badge: 'MASALAH',
   title: 'Masalah yang sering terlewat.',
   texture: {
     src: '/masalah/texture.svg',
@@ -12,9 +13,11 @@ export const masalahContent = {
       index: '01',
       tone: 'dark',
       title: 'Stok menipis tanpa ketahuan',
+      lines: ['Stok menipis', 'tanpa ketahuan'],
       body: 'Bahan terpakai tapi tidak tercatat. Baru sadar saat habis di jam ramai.',
       answerLabel: 'Jawabannya:',
       answer: 'stok berkurang otomatis dari resep.',
+      icon: null,
     },
     {
       index: '02',
@@ -23,6 +26,7 @@ export const masalahContent = {
       body: 'Harga jual ditentukan dari perkiraan, bukan dari HPP per menu.',
       answerLabel: 'Jawabannya:',
       answer: 'HPP per menu dari resep dan harga bahan.',
+      icon: 'calculator',
     },
     {
       index: '03',
@@ -30,7 +34,8 @@ export const masalahContent = {
       title: 'Laporan serba manual',
       body: 'Laba rugi dan arus kas disusun dari catatan yang terpisah-pisah.',
       answerLabel: 'Jawabannya:',
-      answer: 'laporan keuangan dari data transaksi.',
+      answer: 'laporan dari data transaksi.',
+      icon: 'document',
     },
   ],
 } as const;

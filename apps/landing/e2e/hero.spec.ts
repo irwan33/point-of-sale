@@ -250,14 +250,21 @@ test('masalah: 3 artikel dan grid bento', async ({ page }) => {
     articles.nth(2).boundingBox(),
   ]);
   if (!large || !small1 || !small2) throw new Error('Kartu masalah tidak lengkap.');
-  expect(large.width).toBeGreaterThan(small1.width * 1.7);
-  expect(large.height).toBeGreaterThan(small1.height * 1.6);
+  expect(large.height).toBeLessThanOrEqual(640);
+  expect(Math.abs(large.height - (small1.height + small2.height + 24))).toBeLessThanOrEqual(2);
+  expect(large.width / small1.width).toBeGreaterThanOrEqual(1.9);
+  expect(large.width / small1.width).toBeLessThanOrEqual(2.2);
+  expect(small1.height).toBeGreaterThanOrEqual(260);
+  expect(small1.height).toBeLessThanOrEqual(340);
+  expect(small2.height).toBeGreaterThanOrEqual(260);
+  expect(small2.height).toBeLessThanOrEqual(340);
   expect(small1.x).toBeGreaterThan(large.x);
   expect(small2.x).toBeGreaterThan(large.x);
   expect(Math.abs(small1.x - small2.x)).toBeLessThan(2);
   expect(small1.y).toBeLessThan(small2.y);
+  console.log('Ukuran kartu masalah 1280px:', { large, small1, small2 });
 
-  for (const width of [360, 1280]) {
+  for (const width of [360, 768, 1280]) {
     await page.setViewportSize({ width, height: 1000 });
     await page.goto('/');
     const boxes = await Promise.all(
@@ -268,12 +275,38 @@ test('masalah: 3 artikel dan grid bento', async ({ page }) => {
       expect(boxes[1]!.y).toBeGreaterThan(boxes[0]!.y);
       expect(boxes[2]!.y).toBeGreaterThan(boxes[1]!.y);
       expect(Math.abs(boxes[0]!.x - boxes[1]!.x)).toBeLessThan(2);
+      expect(boxes[0]!.height).toBeGreaterThanOrEqual(380);
+      expect(boxes[1]!.height).toBeGreaterThanOrEqual(240);
+    }
+    if (width === 768) {
+      expect(Math.abs(boxes[1]!.y - boxes[2]!.y)).toBeLessThan(2);
+      expect(boxes[1]!.x).toBeLessThan(boxes[2]!.x);
+      expect(boxes[0]!.width).toBeGreaterThan(boxes[1]!.width * 1.5);
     }
     const metrics = await page.evaluate(() => ({
       scrollWidth: document.documentElement.scrollWidth,
       innerWidth: window.innerWidth,
     }));
     expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.innerWidth + 1);
+  }
+});
+
+test('masalah: judul kapital dan tidak meluber di semua lebar', async ({ page }) => {
+  for (const width of [360, 768, 1280]) {
+    await page.setViewportSize({ width, height: 1000 });
+    await page.goto('/');
+    const headings = page.locator('#masalah h2, #masalah h3');
+    const count = await headings.count();
+    expect(count).toBe(4);
+    for (let index = 0; index < count; index += 1) {
+      const heading = headings.nth(index);
+      await expect(heading).toHaveCSS('text-transform', 'uppercase');
+      const overflow = await heading.evaluate((element) => ({
+        scrollWidth: element.scrollWidth,
+        clientWidth: element.clientWidth,
+      }));
+      expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.clientWidth);
+    }
   }
 });
 
@@ -406,11 +439,10 @@ test('masalah: kontras latar teks kartu besar minimal 4,5:1', async ({ page }) =
 });
 
 test('masalah: zoom 200% dan font +2px tidak meluber', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 1000 });
+  await page.setViewportSize({ width: 640, height: 1000 });
   await page.goto('/');
   await page.evaluate(() => {
     document.documentElement.style.fontSize = '18px';
-    document.body.style.zoom = '2';
   });
   const cards = page.locator('#masalah article');
   for (let index = 0; index < 3; index += 1) {
@@ -444,4 +476,55 @@ test('masalah: zoom 200% dan font +2px tidak meluber', async ({ page }) => {
     expect(result.scrollWidth).toBeLessThanOrEqual(result.clientWidth + 1);
     expect(result.scrollHeight).toBeLessThanOrEqual(result.clientHeight + 1);
   }
+});
+
+test('masalah: tekstur kartu besar terlihat di kuadran kanan atas', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 1000 });
+  await page.goto('/');
+  const card = page.locator('#masalah article').first();
+  await card.scrollIntoViewIfNeeded();
+  await card.locator('img').evaluate(async (image) => {
+    if (image instanceof HTMLImageElement) await image.decode();
+  });
+  const shot = await card.screenshot({ animations: 'disabled' });
+  const stats = await page.evaluate(async (source) => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${source}`;
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = image.naturalWidth;
+    canvas.height = image.naturalHeight;
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('Canvas tidak tersedia.');
+    context.drawImage(image, 0, 0);
+    const startX = Math.floor(image.naturalWidth / 2);
+    const endY = Math.floor(image.naturalHeight / 2);
+    const luminances: number[] = [];
+    let maxChannel = 0;
+    for (let y = 0; y < endY; y += 1) {
+      for (let x = startX; x < image.naturalWidth; x += 1) {
+        const pixel = context.getImageData(x, y, 1, 1).data;
+        const channels = [pixel[0]!, pixel[1]!, pixel[2]!];
+        const linear = channels.map((channel) => {
+          const value = channel / 255;
+          return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+        });
+        luminances.push(
+          (0.2126 * linear[0]! + 0.7152 * linear[1]! + 0.0722 * linear[2]!) * 255,
+        );
+        maxChannel = Math.max(maxChannel, ...channels);
+      }
+    }
+    const mean = luminances.reduce((sum, value) => sum + value, 0) / luminances.length;
+    const variance =
+      luminances.reduce((sum, value) => sum + (value - mean) ** 2, 0) / luminances.length;
+    return {
+      standardDeviation: Math.sqrt(variance),
+      maxChannel,
+      sampleCount: luminances.length,
+    };
+  }, shot.toString('base64'));
+  console.log('Tekstur kartu besar:', stats);
+  expect(stats.standardDeviation).toBeGreaterThanOrEqual(3);
+  expect(stats.maxChannel).toBeGreaterThan(0x1a);
 });

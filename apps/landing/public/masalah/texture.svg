@@ -1,17 +1,17 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1200" viewBox="0 0 1200 1200" role="img" aria-label="">
   <rect width="1200" height="1200" fill="#09090b"/>
-  <g fill="none" stroke="#f8f4e8" opacity="0.16">
-    <path d="M-120 260C180 80 360 430 620 280S980 60 1320 220"/>
-    <path d="M-80 540C220 360 430 720 760 540s330-250 560-110"/>
-    <path d="M-80 830C260 650 430 980 740 830s420-280 620-150"/>
-    <path d="M-120 1100C220 930 480 1220 780 1040s320-180 560-80"/>
+  <g stroke="#f8f4e8" stroke-width="2" stroke-opacity="0.16">
+    <path d="M-200 1200L1000 0M-200 900L1300 -400M-200 1500L1600 200M200 1400L1500 100M500 1400L1600 300"/>
   </g>
-  <g fill="#f8f4e8" opacity="0.1">
-    <circle cx="170" cy="170" r="46"/><circle cx="980" cy="160" r="18"/>
-    <circle cx="1100" cy="560" r="64"/><circle cx="240" cy="760" r="20"/>
-    <circle cx="860" cy="960" r="38"/><circle cx="520" cy="1060" r="12"/>
+  <g fill="#f8f4e8" fill-opacity="0.2">
+    <circle cx="1040" cy="120" r="3"/><circle cx="1090" cy="170" r="3"/><circle cx="1140" cy="220" r="3"/>
+    <circle cx="960" cy="200" r="3"/><circle cx="1010" cy="250" r="3"/><circle cx="1060" cy="300" r="3"/>
+    <circle cx="880" cy="280" r="3"/><circle cx="930" cy="330" r="3"/><circle cx="980" cy="380" r="3"/>
+    <circle cx="800" cy="360" r="3"/><circle cx="850" cy="410" r="3"/><circle cx="900" cy="460" r="3"/>
+    <circle cx="720" cy="440" r="3"/><circle cx="770" cy="490" r="3"/><circle cx="820" cy="540" r="3"/>
+    <circle cx="1120" cy="520" r="3"/><circle cx="1070" cy="570" r="3"/><circle cx="1020" cy="620" r="3"/>
   </g>
-  <g stroke="#d2e823" stroke-width="2" opacity="0.18">
-    <path d="M80 0v1200M1120 0v1200M0 120h1200M0 1080h1200"/>
+  <g fill="none" stroke="#d2e823" stroke-width="2" stroke-opacity="0.2">
+    <path d="M840 80h300M840 120h240M840 160h180"/>
   </g>
 </svg>
