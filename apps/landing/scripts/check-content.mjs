@@ -1,7 +1,13 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-const forbidden = ['info@lokadigital.com', '085703826667', 'ISI SENDIRI'];
+const forbidden = [
+  'info@lokadigital.com',
+  '085703826667',
+  'ISI SENDIRI',
+  'EMAIL_ANDA',
+  'NOMOR_TELEPON',
+];
 const files =
   process.argv.length > 2
     ? process.argv.slice(2)

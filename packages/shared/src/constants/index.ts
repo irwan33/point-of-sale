@@ -12,3 +12,4 @@ export * from './roles';
 export * from './settings';
 export * from './stock';
 export * from './saas';
+export * from './plans';

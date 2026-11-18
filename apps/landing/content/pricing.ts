@@ -1,0 +1,42 @@
+export const pricingContent = {
+  label: 'Rate card',
+  index: '03',
+  title: 'Pilih paket sesuai tahap operasional kafe.',
+  lede: 'Harga dan ketersediaan fitur mengikuti konfigurasi paket aplikasi. Detail final dikonfirmasi saat demo.',
+  popularPlanCode: 'GROWTH',
+  popularLabel: 'Paling populer',
+  plans: {
+    STARTER: {
+      priceAmount: null,
+      pricePlaceholder: 'ISI SENDIRI',
+      period: '/bulan',
+      target: 'Untuk satu outlet yang mulai merapikan kasir dan stok.',
+      cta: 'Minta demo',
+      coreFeatures: ['Kasir / POS', 'Inventori', 'Laporan dasar'],
+    },
+    GROWTH: {
+      priceAmount: null,
+      pricePlaceholder: 'ISI SENDIRI',
+      period: '/bulan',
+      target: 'Untuk kafe yang sudah mengelola resep, stok, dan margin.',
+      cta: 'Minta demo',
+      coreFeatures: ['Kasir / POS', 'Inventori', 'Laporan dasar'],
+    },
+    PRO: {
+      priceAmount: null,
+      pricePlaceholder: 'ISI SENDIRI',
+      period: '/bulan',
+      target: 'Untuk operasi yang membutuhkan fitur dan kapasitas lebih luas.',
+      cta: 'Minta demo',
+      coreFeatures: ['Kasir / POS', 'Inventori', 'Laporan dasar'],
+    },
+  },
+  comparisonTitle: 'Perbandingan fitur',
+  comparisonNote: 'Centang berarti fitur aktif pada paket. Tanda strip berarti tidak termasuk.',
+  billingNote: 'Status PPN: ISI SENDIRI. Periode penagihan: bulanan.',
+  limitationLabels: {
+    outlets: 'Outlet',
+    staff: 'Staf',
+    products: 'Produk',
+  },
+} as const;
