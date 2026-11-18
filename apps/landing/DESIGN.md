@@ -1,174 +1,215 @@
-# LOKA Landing Design Specification
+# LOKA Landing Design Specification — Neo-Brutalist Acid
 
-Dokumen ini adalah acuan semua tugas landing berikutnya di `apps/landing`.
-Spesifikasi ini menggantikan arah visual lama (krem dan terakota).
+Dokumen ini menjadi acuan semua tugas landing berikutnya di `apps/landing`.
+Spesifikasi ini menggantikan arah visual sebelumnya: krem-terakota dan dark-oranye.
 
-## Gaya Umum
+## PENYESUAIAN (Menang Jika Bertabrakan)
 
-- Bersih, modern, dan banyak ruang putih.
-- Sudut sangat membulat: kartu 24–32px, tombol berbentuk pill.
-- Kartu memakai warna pastel; satu aksen oranye.
-- Dua seksi gelap besar: hero dan CTA akhir.
-- Font sans geometris: Plus Jakarta Sans atau Manrope, self-host dan subset.
-- Judul besar berbobot medium dengan letter-spacing sedikit rapat.
+### Konten
 
-## Token Warna
+Produk adalah SaaS kasir, stok, resep dan HPP, serta laporan keuangan untuk kafe dan F&B Indonesia. Bukan toko merchandise.
 
-Simpan sebagai CSS variables.
+Pemetaan bagian:
 
-- Dark: `#17171A`
+- Navbar: logo, tautan Fitur, Harga, FAQ, Kontak, tombol “Masuk”, dan tombol “Minta demo”.
+- Hero: judul pendek dari `apps/landing/content/hero.ts`; sticker “Untuk kafe dan F&B”; kartu gambar berisi screenshot tenant demo dengan data fiktif; kartu melayang berisi satu manfaat nyata dan diberi label “Contoh data” jika memuat angka.
+- Marquee: hanya manfaat yang terbukti — stok berkurang otomatis, HPP per menu, laporan keuangan, hak akses per peran, backup. Bukan statistik karangan.
+- Bento “kategori” diganti bento FITUR: kartu besar 2×2 gelap untuk Laporan keuangan, dua kartu 1×1 untuk Inventori dan resep serta Kasir dan pesanan. Hanya fitur yang ada.
+- “NEW DROPS” diganti “PAKET”: kartu lebar 320px berisi paket dari konfigurasi paket asli; scroll horizontal di ponsel dengan scroll-snap, wilayah dapat difokuskan dengan keyboard, tombol panah memakai `aria-controls`; tiga kolom di desktop. Hapus keadaan “Sold Out”. Harga memakai “Rp ISI SENDIRI”. Tambahkan tabel perbandingan fitur semantik dengan `th scope`.
+- Tambahkan FAQ dengan gaya yang sama: akordeon memakai button dengan `aria-expanded` dan `aria-controls`, border 2px, bayangan keras.
+- Footer: tiga kolom Produk, Info, dan Kontak. Hapus formulir newsletter sampai ada tempat penyimpanan data dan persetujuan privasi; ganti dengan tombol WhatsApp menggunakan `NOMOR_TELEPON`.
+- Tanpa testimoni, statistik, logo klien, penghargaan, atau klaim fitur yang belum ada. Teks yang tidak diketahui diberi tanda “ISI SENDIRI”.
+
+### Tipografi
+
+- Dela Gothic One hanya untuk judul pendek, maksimal sekitar lima kata per baris.
+- Teks isi: Space Grotesk.
+- Label kecil: satu font monospace, Space Mono.
+- Semua font self-host dan di-subset.
+- Judul hero memakai `clamp()`, contoh `clamp(2.75rem, 9vw, 8rem)`, dan `overflow-wrap` aktif.
+
+Font yang dipilih dan ukuran Latin subset aktual:
+
+- Dela Gothic One 400: 13 KB.
+- Space Grotesk variable 400–700: 22 KB.
+- Space Mono 400: 9,2 KB.
+- Space Mono 700: 9,3 KB.
+
+### Warna dan Kontras
+
+- Ink: `#09090B`
+- Krem: `#F3EFE3`
+- Acid: `#D2E823`
 - Putih: `#FFFFFF`
-- Abu kartu: `#F4F4F2`
-- Oranye aksen: `#FF5A1F` untuk latar tombol; teks di atasnya memakai dark.
-- Oranye gelap: `#C93A0A` untuk teks oranye di latar putih atau latar tombol dengan teks putih.
-- Hijau pastel: `#E6F2D8`
-- Biru pastel: `#DDE9FB`
-- Lavender pastel: `#E6E0F8`
-- Peach pastel: `#FDEBDD`
+- Abu kartu: `#E8E4D8`
+- Teks redup: `#5C584E`
+- Garis/border: `#09090B`
 
-Aturan kontras:
+Aturan:
 
-- Teks biasa minimal 4,5:1.
-- Oranye terang `#FF5A1F` tidak boleh menjadi teks di atas putih.
-- Gunakan oranye gelap `#C93A0A` untuk teks oranye pada latar putih.
+- Acid tidak boleh dipakai sebagai warna teks di atas krem.
+- Acid hanya sebagai latar dengan teks `#09090B`.
+- Teks redup yang lulus minimal 4,5:1 di atas krem adalah `#5C584E`.
 
-### Token Lama yang Diganti
+Hasil hitung kontras:
 
-Token lama tetap ada di implementasi sampai tugas migrasi dilakukan; dokumen ini tidak menghapus file atau kode apa pun.
+- Ink di krem: 17,31:1 — LULUS.
+- Krem di ink: 17,31:1 — LULUS.
+- Ink di acid: 14,50:1 — LULUS.
+- Acid di ink: 14,50:1 — LULUS.
+- Acid di krem: 1,19:1 — GAGAL, jangan dipakai sebagai teks.
+- Acid di putih: 1,37:1 — GAGAL, jangan dipakai sebagai teks.
+- Putih di acid: 1,37:1 — GAGAL.
+- Krem di acid: 1,19:1 — GAGAL.
+- Ink di putih: 19,90:1 — LULUS.
+- Muted di krem: 6,17:1 — LULUS.
+- Muted di putih: 7,09:1 — LULUS.
+- Ink di abu kartu: 15,65:1 — LULUS.
+- Muted di abu kartu: 5,58:1 — LULUS.
+- Putih di ink: 19,90:1 — LULUS.
 
-- `--paper #F6EFE3` diganti putih `#FFFFFF`.
-- `--paper-deep #ECE1D1` diganti abu kartu `#F4F4F2`.
-- `--ink #211A15` diganti dark `#17171A`.
-- `--muted #65594E` diganti turunan abu dari dark; nilai final harus diuji kontras.
-- `--accent #AE3D25` diganti oranye aksen `#FF5A1F` untuk latar tombol.
-- `--accent-dark #7C2918` diganti oranye gelap `#C93A0A` untuk teks oranye di latar terang.
-- `--lime #C9D79B` diganti pastel hijau `#E6F2D8`.
-- `--line rgba(33, 26, 21, 0.18)` diganti garis netral tipis di atas putih/abu.
-- Display serif Fraunces diganti Plus Jakarta Sans atau Manrope.
-- Arah editorial krem/terakota, tekstur kertas, benang merah, marquee, dan chip melayang diganti komposisi bersih, bento, dan kartu pastel.
-- Radius kartu lama 16px dan tombol lama diganti kartu 24–32px dan tombol pill.
+### Gerak dan Interaksi
 
-### Hasil Hitung Kontras
+- Semua animasi glitch, marquee, melayang, reveal, dan kursor mati pada `prefers-reduced-motion: reduce`.
+- Glitch hanya pada judul tampilan, bukan paragraf.
+- Marquee memiliki tombol jeda yang dapat dioperasikan keyboard, berhenti saat hover dan fokus, serta menampilkan teks statis pada reduced-motion.
+- Kursor kustom hanya jika `(hover: hover)`, `(pointer: fine)`, dan tanpa reduced-motion; elemen `aria-hidden`, `pointer-events: none`, kursor asli tetap terlihat.
+- Overlay noise SVG 3%: `aria-hidden`, `pointer-events: none`.
 
-Dihitung dengan rumus kontras WCAG pada pasangan teks/latar berikut.
+### Aksesibilitas
 
-- Putih di dark: 17,89:1 — LULUS.
-- Dark di putih: 17,89:1 — LULUS.
-- Dark di abu kartu: 16,24:1 — LULUS.
-- Dark di oranye terang: 5,74:1 — LULUS.
-- Putih di oranye terang: 3,12:1 — GAGAL, jangan dipakai untuk teks biasa.
-- Oranye gelap di putih: 5,13:1 — LULUS.
-- Oranye terang di putih: 3,12:1 — GAGAL, gunakan oranye gelap.
-- Putih di oranye gelap: 5,13:1 — LULUS.
-- Dark di hijau pastel: 15,38:1 — LULUS.
-- Dark di biru pastel: 14,59:1 — LULUS.
-- Dark di lavender pastel: 13,96:1 — LULUS.
-- Dark di peach pastel: 15,42:1 — LULUS.
-- Oranye gelap di abu kartu: 4,66:1 — LULUS.
-- Oranye terang di dark: 5,74:1 — LULUS.
+- Focus ring jelas: outline 3px `#09090B` dengan offset yang terlihat di atas acid dan krem.
+- Navigasi keyboard penuh.
+- Heading berurutan.
+- Tabel semantik.
+- Centang dan strip tidak dibedakan hanya dengan warna.
 
-## Bagian Halaman (Urut)
+### Aturan Teknis
 
-### 1. Navbar
+- Tidak ada scroll horizontal halaman pada 360px dan 1280px, kecuali di dalam kontainer scroll berlabel.
+- Border 2px pada semua elemen interaktif.
+- Bayangan tanpa blur.
+- Radius maksimal 32px.
+
+## SPESIFIKASI ASLI
+
+### Konsep
+
+Landing LOKA adalah “acid zine untuk operasional kafe”: komposisi neo-brutalis yang tegas, blok warna acid, border hitam, bayangan keras, dan tipografi besar. Kesan utama: cepat, jujur, dan mudah dipindai, bukan dashboard korporat yang lembut.
+
+Satu signature moment: marquee manfaat yang dapat dijeda, dipadukan glitch singkat pada judul tampilan. Semua efek lain mendukung hierarki dan tidak boleh mengalahkan keterbacaan.
+
+### Prinsip Visual
+
+- Latar utama krem `#F3EFE3`.
+- Blok gelap memakai ink `#09090B` dengan teks krem atau putih.
+- Acid `#D2E823` menjadi penanda aksi dan bidang energi, bukan warna teks di atas krem.
+- Border 2px ink pada kartu, tombol, input, tabel, dan elemen interaktif.
+- Bayangan keras offset tanpa blur.
+- Radius maksimal 32px; tombol berbentuk pill.
+- Grid 12 kolom di desktop, 4 kolom di mobile, gutter fluid.
+- Ruang putih cukup; neo-brutalis tetap harus rapi, bukan padat tanpa hierarki.
+
+### Tipografi
+
+- Display: Dela Gothic One untuk judul pendek dan angka besar.
+- Body/UI: Space Grotesk untuk paragraf, label, tombol, dan navigasi.
+- Label kecil: Space Mono untuk metadata, kategori, nomor, dan status.
+- Hierarki maksimal tiga tingkat dalam satu viewport.
+- Judul memakai tracking sedikit rapat; body memiliki measure 60–75 karakter.
+- Tidak memakai font display untuk paragraf panjang.
+
+### Navbar
 
 - Logo di kiri.
-- Menu tengah berbentuk pill: Beranda, Fitur, Harga, FAQ, Kontak.
-- Item aktif berlatar gelap dengan tulisan putih.
-- Kanan: tombol outline oranye “Masuk” menuju login aplikasi.
-- Mobile: hamburger.
+- Tautan Fitur, Harga, FAQ, Kontak.
+- Tombol “Masuk” dan “Minta demo” di kanan.
+- Mobile memakai hamburger; panel menu dapat ditutup dengan Escape dan fokus kembali ke tombol.
+- Item aktif ditandai warna/permukaan, bukan hanya warna teks.
 
-### 2. Hero
+### Hero
 
 - Dua kolom di desktop, bertumpuk di mobile.
-- Kiri: kartu gelap besar membulat berisi label kecil, judul besar putih maksimal tiga baris, tombol pill oranye “Minta demo” dengan ikon panah dalam lingkaran, mockup tablet berisi screenshot aplikasi yang terpotong di tepi bawah kartu, dan garis lengkung tipis dekoratif di latar.
-- Kanan: grid bento empat kartu.
-  - Kartu biru muda berisi grafik batang penjualan berbentuk SVG dengan label “Contoh data”.
-  - Dua kartu kecil bersisian: satu lavender dan satu gelap, masing-masing satu manfaat nyata tanpa angka karangan, misalnya “HPP per menu” dan “Stok berkurang otomatis”.
-  - Kartu peach berisi satu manfaat inti.
-- Bukan testimoni.
+- Kolom kiri berisi sticker “Untuk kafe dan F&B”, judul pendek, satu paragraf penjelas, dua CTA.
+- Kolom kanan berisi kartu gambar screenshot tenant demo dengan data fiktif dan satu kartu melayang berisi manfaat nyata.
+- Jika kartu melayang memuat angka, beri label “Contoh data”.
+- Tidak ada testimoni atau angka performa yang tidak terverifikasi.
 
-### 3. Strip Kepercayaan
+### Marquee
 
-- Dilewati karena belum ada klien.
-- Boleh satu baris teks “Dibuat untuk kafe, warung kopi, dan restoran kecil” tanpa logo atau angka.
+- Satu baris manfaat berulang: stok berkurang otomatis, HPP per menu, laporan keuangan, hak akses per peran, backup.
+- Tombol jeda keyboard-accessible.
+- Berhenti saat hover/fokus.
+- Reduced-motion menampilkan daftar statis, bukan animasi.
 
-### 4. Fitur
+### Bento Fitur
 
-- Judul besar di kiri-atas.
-- Tiga baris kartu abu muda membulat, gambar bergantian kiri dan kanan.
-- Setiap kartu berisi screenshot dalam bingkai perangkat CSS, judul, dua kalimat deskripsi, tombol oranye “Minta demo”, dan tombol outline “Selengkapnya”.
-- Isi:
-  1. Laporan keuangan dan dashboard.
-  2. Inventori, resep, dan HPP.
-  3. Kasir dan pesanan.
+- Kartu besar 2×2 gelap: Laporan keuangan.
+- Dua kartu 1×1: Inventori dan resep, Kasir dan pesanan.
+- Isi hanya fitur yang benar-benar ada di aplikasi.
+- Ikon dan label kecil memakai Space Mono; judul memakai Dela atau Space Grotesk sesuai hierarki.
 
-### 5. Harga
+### PAKET
 
-- Judul “Paket untuk usaha Anda”.
-- Tabel perbandingan: kolom label di kiri, tiga kolom paket.
-- Header kolom berpastel hijau, biru, dan lavender, membulat.
-- Lencana “Pilihan terbaik” di satu kolom; paket mana: ISI SENDIRI.
-- Harga besar “Rp ISI SENDIRI /bulan”.
-- Baris fitur memakai ikon centang bulat atau tanda strip, disertai teks alternatif “termasuk” atau “tidak termasuk”.
-- Fitur diambil dari konfigurasi paket asli, bukan daftar manual.
-- Toggle bulanan/tahunan ditahan sampai penagihan tahunan tersedia.
-- Mobile: tabel dapat digulir di dalam kontainernya sendiri; halaman tidak melebar.
+- Data paket dan fitur berasal dari konfigurasi paket asli, bukan daftar manual.
+- Tiga kolom di desktop; di ponsel menjadi carousel kartu 320px dengan scroll-snap.
+- Wilayah carousel dapat difokuskan dengan keyboard dan tombol panah memakai `aria-controls`.
+- Tidak ada keadaan “Sold Out”.
+- Harga tampil “Rp ISI SENDIRI /bulan”.
+- Lencana pilihan terbaik hanya jika paketnya sudah ditentukan.
+- Tabel perbandingan fitur semantik dengan `th scope`, centang/strip disertai teks alternatif.
+- Tidak ada diskon, label hemat, atau skema harga tahunan sampai penagihan tahunan tersedia.
 
-### 6. Mudah di Genggaman
+### FAQ
 
-- Judul dan deskripsi.
-- Grid ikon 2×3 berisi hanya manfaat yang terbukti:
-  1. Stok berkurang otomatis dari resep.
-  2. Hak akses per peran.
-  3. HPP per menu.
-  4. Laporan keuangan.
-  5. Penutupan periode.
-  6. Backup.
-- Kolom kanan berisi kartu testimoni pastel hijau, biru, dan peach.
-- Kartu testimoni hanya dirender jika array testimoni di file konten terisi. Selama kosong, kolom disembunyikan.
+- Akordeon dengan button, `aria-expanded`, dan `aria-controls`.
+- Kategori vertikal di desktop dan dapat diakses dengan keyboard.
+- Border 2px dan bayangan keras.
+- Ikon plus/minus disertai status yang dapat dibaca screen reader.
+- Tidak ada kolom pencarian pada fase ini.
 
-### 7. FAQ
+### Footer
 
-- Judul di kiri.
-- Tab kategori vertikal: Umum, Harga, Data dan keamanan, Lainnya.
-- Akordeon di kanan.
-- Pertanyaan terbuka berwarna oranye gelap dengan ikon minus; pertanyaan lain ikon plus.
-- Akordeon memakai elemen button dengan `aria-expanded` dan `aria-controls`.
-- Kolom pencarian dilewati dulu.
+- Tiga kolom: Produk, Info, Kontak.
+- Tombol WhatsApp memakai `NOMOR_TELEPON`.
+- Tanpa formulir newsletter sampai penyimpanan data dan persetujuan privasi tersedia.
+- Ikon sosial hanya jika akunnya benar-benar ada.
+- Hak cipta dan tautan legal.
 
-### 8. CTA Akhir
-
-- Kartu gelap besar.
-- Judul di tengah.
-- Tombol oranye.
-- Mockup laptop.
-- Di bawahnya blok “Jangan lewatkan…” dengan tombol WhatsApp.
-- Formulir email hanya ditambahkan jika ada tempat menyimpannya.
-- Footer berisi logo, tautan, ikon sosial yang benar-benar ada, dan hak cipta.
-
-## Gerak
-
-- Reveal halus saat scroll.
-- Hover pada tombol.
-- Semua animasi dimatikan pada `prefers-reduced-motion`.
-- Tidak boleh ada gerak dekoratif yang menghalangi konten atau menyebabkan layout shift.
-
-## Aturan Konten
+### Konten
 
 - Semua teks berada di file konten.
-- Tanpa testimoni, statistik, logo klien, atau penghargaan karangan.
-- Konten yang belum diketahui diberi tanda “ISI SENDIRI”.
-- Hanya fitur yang benar-benar ada di aplikasi dan sesuai konfigurasi paket.
-- Gambar produk memakai screenshot dari tenant demo dengan data fiktif yang masuk akal: resep lengkap dan HPP wajar.
-- Jangan memakai data uji dengan margin kotor 85,5%.
-- Jika screenshot belum tersedia, gunakan kotak placeholder berlabel “ISI SENDIRI: screenshot”.
+- Tidak ada testimoni, statistik, logo klien, penghargaan, atau klaim fitur yang belum ada.
+- Konten tidak diketahui diberi tanda “ISI SENDIRI”.
+- Screenshot memakai tenant demo dengan data fiktif yang masuk akal; jangan memakai data uji dengan margin kotor 85,5%.
+- Jika screenshot belum tersedia, gunakan placeholder “ISI SENDIRI: screenshot”.
 
-## Aksesibilitas
+### Aksesibilitas dan Performa
 
-- Navigasi keyboard penuh.
-- Focus ring terlihat.
-- Struktur heading benar, tanpa level yang melompat.
-- Tabel semantik dengan `th scope`.
-- Centang dan strip tidak dibedakan hanya dengan warna; sertakan teks alternatif.
+- Navigasi keyboard penuh dan focus ring jelas.
+- Heading berurutan dan landmark benar.
 - Kontras teks minimal 4,5:1.
-- Animasi menghormati `prefers-reduced-motion`.
+- Tabel semantik dan status tidak hanya lewat warna.
+- Animasi menghormati reduced-motion.
+- Gambar WebP/AVIF dengan dimensi tetap, lazy-load di bawah fold.
+- Tidak ada library animasi berat.
+
+## Token Lama yang Akan Diganti
+
+Token lama tetap dipakai kode saat ini dan tidak dihapus pada tugas dokumen ini.
+
+Dari arah dark-oranye:
+
+- `--dark #17171A` akan diganti ink `#09090B`.
+- `--card #F4F4F2` akan diganti abu kartu `#E8E4D8` atau krem permukaan.
+- `--accent #FF5A1F` akan diganti acid `#D2E823`.
+- `--accent-dark #C93A0A` dan `--accent-text #C93A0A` akan dihapus setelah tidak dipakai.
+- `--pastel-green #E6F2D8`, `--pastel-blue #DDE9FB`, `--pastel-lavender #E6E0F8`, `--pastel-peach #FDEBDD` akan dihapus setelah tidak dipakai.
+- `--paper`/`--paper-deep`/`--ink`/`--muted`/`--line` akan dipetakan ulang ke krem, ink, muted `#5C584E`, dan border ink.
+- Manrope akan diganti Dela Gothic One + Space Grotesk + Space Mono.
+
+Dari arah krem-terakota yang lebih lama:
+
+- `--paper #F6EFE3`, `--paper-deep #ECE1D1`, `--ink #211A15`, `--muted #65594E`, `--accent #AE3D25`, `--accent-dark #7C2918`, `--lime #C9D79B`.
+- Font Fraunces, gaya serif editorial, tekstur kertas, dan komposisi krem-terakota.
+- Token dan font ini hanya dihapus pada tugas implementasi jika sudah tidak dipakai komponen mana pun.
