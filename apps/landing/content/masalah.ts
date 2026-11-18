@@ -25,7 +25,7 @@ export const masalahContent = {
       title: 'Margin tak jelas',
       body: 'Harga jual ditentukan dari perkiraan, bukan dari HPP per menu.',
       answerLabel: 'Jawabannya:',
-      answer: 'HPP per menu dari resep dan harga bahan.',
+      answer: 'HPP per menu dari resep',
       icon: 'calculator',
     },
     {
@@ -34,8 +34,13 @@ export const masalahContent = {
       title: 'Laporan serba manual',
       body: 'Laba rugi dan arus kas disusun dari catatan yang terpisah-pisah.',
       answerLabel: 'Jawabannya:',
-      answer: 'laporan dari data transaksi.',
+      answer: 'laporan dari transaksi',
       icon: 'document',
     },
   ],
+  cta: {
+    badge: 'LANJUT',
+    title: 'Lihat cara LOKA menjawabnya',
+    href: '#fitur',
+  },
 } as const;

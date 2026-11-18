@@ -230,41 +230,77 @@ test('flag newsletter aktif: validasi, persetujuan, honeypot, dan rate limit', a
   expect(rateLimited).toBe(true);
 });
 
-test('masalah: 3 artikel dan grid bento', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 1000 });
-  await page.goto('/');
-  const section = page.locator('#masalah');
-  await expect(section).toBeVisible();
-  await expect(section.getByRole('heading', { level: 2 })).toHaveText('Masalah yang sering terlewat.');
-  const articles = section.locator('article');
-  await expect(articles).toHaveCount(3);
-  await expect(articles.locator('h3')).toHaveText([
-    'Stok menipis tanpa ketahuan',
-    'Margin tak jelas',
-    'Laporan serba manual',
-  ]);
+test('masalah: 3 artikel dan ukuran grid sesuai target', async ({ page }) => {
+  for (const width of [1280, 1440]) {
+    await page.setViewportSize({ width, height: 1100 });
+    await page.goto('/');
+    const section = page.locator('#masalah');
+    await expect(section).toBeVisible();
+    await expect(section.getByRole('heading', { level: 2 })).toHaveText('Masalah yang sering terlewat.');
+    const articles = section.locator('article');
+    await expect(articles).toHaveCount(3);
+    await expect(articles.locator('h3')).toHaveText([
+      'Stok menipis tanpa ketahuan',
+      'Margin tak jelas',
+      'Laporan serba manual',
+    ]);
 
-  const [large, small1, small2] = await Promise.all([
-    articles.nth(0).boundingBox(),
-    articles.nth(1).boundingBox(),
-    articles.nth(2).boundingBox(),
-  ]);
-  if (!large || !small1 || !small2) throw new Error('Kartu masalah tidak lengkap.');
-  expect(large.height).toBeLessThanOrEqual(640);
-  expect(Math.abs(large.height - (small1.height + small2.height + 24))).toBeLessThanOrEqual(2);
-  expect(large.width / small1.width).toBeGreaterThanOrEqual(1.9);
-  expect(large.width / small1.width).toBeLessThanOrEqual(2.2);
-  expect(small1.height).toBeGreaterThanOrEqual(260);
-  expect(small1.height).toBeLessThanOrEqual(340);
-  expect(small2.height).toBeGreaterThanOrEqual(260);
-  expect(small2.height).toBeLessThanOrEqual(340);
-  expect(small1.x).toBeGreaterThan(large.x);
-  expect(small2.x).toBeGreaterThan(large.x);
-  expect(Math.abs(small1.x - small2.x)).toBeLessThan(2);
-  expect(small1.y).toBeLessThan(small2.y);
-  console.log('Ukuran kartu masalah 1280px:', { large, small1, small2 });
+    const [large, small1, small2] = await Promise.all([
+      articles.nth(0).boundingBox(),
+      articles.nth(1).boundingBox(),
+      articles.nth(2).boundingBox(),
+    ]);
+    if (!large || !small1 || !small2) throw new Error('Kartu masalah tidak lengkap.');
+    const c = small1.x + small1.width - large.x;
+    const stackHeight = small2.y + small2.height - small1.y;
+    const gap = small1.x - (large.x + large.width);
 
-  for (const width of [360, 768, 1280]) {
+    expect(large.width / c).toBeGreaterThanOrEqual(0.63);
+    expect(large.width / c).toBeLessThanOrEqual(0.69);
+    expect(large.height / large.width).toBeGreaterThanOrEqual(0.4);
+    expect(large.height / large.width).toBeLessThanOrEqual(0.48);
+    expect(small1.width / c).toBeGreaterThanOrEqual(0.3);
+    expect(small1.width / c).toBeLessThanOrEqual(0.35);
+    expect(small1.height / small1.width).toBeGreaterThanOrEqual(0.72);
+    expect(small1.height / small1.width).toBeLessThanOrEqual(0.8);
+    expect(Math.abs(large.y - small1.y)).toBeLessThanOrEqual(1);
+    expect(large.height / stackHeight).toBeGreaterThanOrEqual(0.5);
+    expect(large.height / stackHeight).toBeLessThanOrEqual(0.64);
+    expect(gap / c).toBeGreaterThanOrEqual(0.012);
+    expect(gap / c).toBeLessThanOrEqual(0.025);
+    expect(small2.x).toBeGreaterThan(large.x);
+    expect(Math.abs(small1.x - small2.x)).toBeLessThan(2);
+    expect(small1.y).toBeLessThan(small2.y);
+
+    await expect(section.locator('a[href="#fitur"]')).toHaveCount(0);
+    await expect(page.locator('#fitur')).toHaveCount(0);
+
+    for (const article of [articles.nth(0), articles.nth(1), articles.nth(2)]) {
+      const overflow = await article.evaluate((element) => {
+        const cardRect = element.getBoundingClientRect();
+        const texts = [...element.querySelectorAll('h3, p')].map((node) => {
+          const rect = node.getBoundingClientRect();
+          return { bottom: rect.bottom, right: rect.right };
+        });
+        return {
+          scrollWidth: element.scrollWidth,
+          clientWidth: element.clientWidth,
+          cardBottom: cardRect.bottom,
+          cardRight: cardRect.right,
+          texts,
+        };
+      });
+      expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.clientWidth);
+      for (const text of overflow.texts) {
+        expect(text.bottom).toBeLessThanOrEqual(overflow.cardBottom + 1);
+        expect(text.right).toBeLessThanOrEqual(overflow.cardRight + 1);
+      }
+    }
+
+    console.log(`Ukuran kartu masalah ${width}px:`, { c, gap, stackHeight, large, small1, small2 });
+  }
+
+  for (const width of [360, 768]) {
     await page.setViewportSize({ width, height: 1000 });
     await page.goto('/');
     const boxes = await Promise.all(
@@ -282,6 +318,8 @@ test('masalah: 3 artikel dan grid bento', async ({ page }) => {
       expect(Math.abs(boxes[1]!.y - boxes[2]!.y)).toBeLessThan(2);
       expect(boxes[1]!.x).toBeLessThan(boxes[2]!.x);
       expect(boxes[0]!.width).toBeGreaterThan(boxes[1]!.width * 1.5);
+      expect(boxes[0]!.height).toBeGreaterThanOrEqual(360);
+      expect(boxes[1]!.height).toBeGreaterThanOrEqual(280);
     }
     const metrics = await page.evaluate(() => ({
       scrollWidth: document.documentElement.scrollWidth,

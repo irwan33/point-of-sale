@@ -4,6 +4,10 @@ import { masalahContent as c } from '@/content/masalah';
 
 import styles from '../app/masalah.module.css';
 
+type MasalahProps = {
+  showCta?: boolean;
+};
+
 function CardIcon({ name }: { name: 'calculator' | 'document' }) {
   if (name === 'calculator') {
     return (
@@ -21,7 +25,7 @@ function CardIcon({ name }: { name: 'calculator' | 'document' }) {
   );
 }
 
-export function Masalah() {
+export function Masalah({ showCta = false }: MasalahProps) {
   return (
     <section id="masalah" className={styles.section} aria-labelledby="masalah-title">
       <div className={styles.shell}>
@@ -32,15 +36,10 @@ export function Masalah() {
         <div className={styles.grid}>
           {c.cards.map((card) => {
             const isLarge = card.tone === 'dark';
-            return (
-              <article
-                key={card.index}
-                className={`${styles.card} ${isLarge ? styles.cardDark : styles.cardSmall} ${
-                  card.tone === 'card' ? styles.cardNeutral : ''
-                } ${card.tone === 'acid' ? styles.cardAcid : ''}`}
-              >
-                {isLarge ? (
-                  <>
+            if (isLarge) {
+              return (
+                <article key={card.index} className={`${styles.card} ${styles.cardDark}`}>
+                  <span className={styles.media} aria-hidden="true">
                     <Image
                       className={styles.texture}
                       src={c.texture.src}
@@ -50,47 +49,70 @@ export function Masalah() {
                       aria-hidden="true"
                       loading="lazy"
                     />
-                    <span className={styles.shade} aria-hidden="true" />
-                  </>
-                ) : (
-                  <span className={styles.dots} aria-hidden="true" />
-                )}
-                <div className={`${styles.content} ${isLarge ? styles.contentLarge : styles.contentSmall}`}>
-                  {isLarge ? (
-                    <>
-                      <span className={styles.badge}>
-                        {c.badge} {card.index}
-                      </span>
-                      <div className={styles.largeBottom}>
-                        <h3 className={styles.largeTitle}>
-                          {card.lines.map((line) => (
-                            <span className={styles.titleLine} key={line}>
-                              {line}{' '}
-                            </span>
-                          ))}
-                        </h3>
-                        <p className={styles.largeBody}>{card.body}</p>
-                        <p className={styles.largeAnswer}>
-                          <span>{card.answerLabel}</span> {card.answer}
-                        </p>
-                      </div>
-                    </>
-                  ) : (
-                    <>
-                      <span className={styles.iconBox} aria-hidden="true">
-                        <CardIcon name={card.icon} />
-                      </span>
-                      <h3 className={styles.smallTitle}>{card.title}</h3>
-                      <p className={styles.smallBody}>{card.body}</p>
-                      <p className={styles.smallAnswer}>
-                        <span>{card.answerLabel}</span> {card.answer}
-                      </p>
-                    </>
-                  )}
-                </div>
-              </article>
-            );
+                    <span className={styles.shade} />
+                  </span>
+                  <div className={`${styles.content} ${styles.contentLarge}`}>
+                    <span className={styles.badge}>
+                      {c.badge} {card.index}
+                    </span>
+                    <h3 className={styles.largeTitle}>
+                      {card.lines.map((line) => (
+                        <span className={styles.titleLine} key={line}>
+                          {line}{' '}
+                        </span>
+                      ))}
+                    </h3>
+                    <p className={styles.largeBody}>{card.body}</p>
+                    <p className={styles.largeAnswer}>
+                      <span>{card.answerLabel}</span> {card.answer}
+                    </p>
+                  </div>
+                </article>
+              );
+            }
+            return null;
           })}
+
+          <div className={styles.stack}>
+            {c.cards.map((card) => {
+              if (card.tone === 'dark') return null;
+              return (
+                <article
+                  key={card.index}
+                  className={`${styles.card} ${styles.cardSmall} ${
+                    card.tone === 'card' ? styles.cardNeutral : styles.cardAcid
+                  }`}
+                >
+                  <span className={styles.dots} aria-hidden="true" />
+                  <div className={`${styles.content} ${styles.contentSmall}`}>
+                    <span className={styles.iconBox} aria-hidden="true">
+                      <CardIcon name={card.icon} />
+                    </span>
+                    <h3 className={styles.smallTitle}>{card.title}</h3>
+                    <p className={styles.smallAnswer}>
+                      <span className={styles.srOnly}>{card.answerLabel} </span>
+                      <span aria-hidden="true">→ </span>
+                      {card.answer}
+                    </p>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+
+          {showCta && (
+            <a href={c.cta.href} className={styles.cta}>
+              <span className={styles.ctaCopy}>
+                <span className={styles.ctaBadge}>{c.cta.badge}</span>
+                <span className={styles.ctaTitle}>{c.cta.title}</span>
+              </span>
+              <span className={styles.ctaArrow} aria-hidden="true">
+                <svg viewBox="0 0 24 24">
+                  <path d="M5 12h14M13 6l6 6-6 6" />
+                </svg>
+              </span>
+            </a>
+          )}
         </div>
       </div>
     </section>
