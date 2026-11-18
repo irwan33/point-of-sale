@@ -6,6 +6,7 @@ import { pricingContent as p } from '@/content/pricing';
 import { formatCurrency } from '@/lib/format';
 import { Navbar } from '@/components/navbar';
 import { Footer } from '@/components/footer';
+import { Masalah } from '@/components/masalah';
 
 import styles from './hero.module.css';
 
@@ -78,28 +79,7 @@ export default function HeroPage() {
         </aside>
         </section>
 
-        <section id="masalah" className={styles.problems} aria-labelledby="masalah-title">
-          <div className={styles.shell}>
-            <div className={styles.problemsHead}>
-              <div>
-                <span className={styles.problemLabel}>{c.masalah.label}</span>
-                <h2 id="masalah-title" className={styles.problemTitle}>
-                  {c.masalah.title}
-                </h2>
-              </div>
-              <p className={styles.problemLede}>{c.masalah.lede}</p>
-            </div>
-            <div className={styles.problemGrid}>
-              {c.masalah.items.map((item) => (
-                <article className={styles.problemCard} key={item.index}>
-                  <span className={styles.problemIndex}>{item.index}</span>
-                  <h3>{item.title}</h3>
-                  <p>{item.body}</p>
-                </article>
-              ))}
-            </div>
-          </div>
-        </section>
+        <Masalah />
 
         <section id="harga" className={styles.pricingSection} aria-labelledby="harga-title">
           <div className={styles.shell}>

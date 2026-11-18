@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1200" viewBox="0 0 1200 1200" role="img" aria-label="">
+  <rect width="1200" height="1200" fill="#09090b"/>
+  <g fill="none" stroke="#f8f4e8" opacity="0.16">
+    <path d="M-120 260C180 80 360 430 620 280S980 60 1320 220"/>
+    <path d="M-80 540C220 360 430 720 760 540s330-250 560-110"/>
+    <path d="M-80 830C260 650 430 980 740 830s420-280 620-150"/>
+    <path d="M-120 1100C220 930 480 1220 780 1040s320-180 560-80"/>
+  </g>
+  <g fill="#f8f4e8" opacity="0.1">
+    <circle cx="170" cy="170" r="46"/><circle cx="980" cy="160" r="18"/>
+    <circle cx="1100" cy="560" r="64"/><circle cx="240" cy="760" r="20"/>
+    <circle cx="860" cy="960" r="38"/><circle cx="520" cy="1060" r="12"/>
+  </g>
+  <g stroke="#d2e823" stroke-width="2" opacity="0.18">
+    <path d="M80 0v1200M1120 0v1200M0 120h1200M0 1080h1200"/>
+  </g>
+</svg>

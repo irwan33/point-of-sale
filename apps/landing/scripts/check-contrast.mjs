@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-const files = process.argv.length > 2 ? process.argv.slice(2) : ['app/globals.css', 'app/hero.module.css', 'app/footer.module.css'];
+const files = process.argv.length > 2 ? process.argv.slice(2) : ['app/globals.css', 'app/hero.module.css', 'app/footer.module.css', 'app/masalah.module.css'];
 const source = files.map((file) => readFileSync(resolve(file), 'utf8')).join('\n');
 
 const tokens = new Map();
@@ -51,6 +51,7 @@ for (const match of source.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
 const requiredPairs = [
   ['footer-text', 'ink'],
   ['ink', 'acid'],
+  ['ink', 'card'],
   ['placeholder', 'ink'],
 ];
 for (const [fgName, bgName] of requiredPairs) {
