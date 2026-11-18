@@ -15,10 +15,14 @@ for (const width of [360, 1280]) {
       }),
     ).toBeVisible();
     await expect(page.getByRole('link', { name: /Coba trial/ })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Masuk' })).toHaveAttribute(
-      'href',
-      /\/login$/,
-    );
+    if (width === 1280) {
+      await expect(
+        page.getByRole('banner').getByRole('link', { name: 'Masuk' }),
+      ).toHaveAttribute('href', /\/login$/);
+      await expect(
+        page.getByRole('banner').getByRole('link', { name: 'Minta demo' }),
+      ).toHaveAttribute('href', /wa\.me\/NOMOR_TELEPON$/);
+    }
     await expect(page.getByRole('link', { name: /Minta demo/ }).first()).toBeVisible();
     await expect(
       page.getByRole('heading', {
@@ -62,9 +66,41 @@ test('hamburger membuka dan menutup menu dengan Escape di 360px', async ({ page 
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
   await expect(page.locator('#mobile-navigation')).toBeVisible();
+  await expect(page.locator('#mobile-navigation a').first()).toBeFocused();
+  await expect(
+    page.locator('#mobile-navigation').getByRole('link', { name: 'Masuk' }),
+  ).toHaveAttribute('href', /\/login$/);
+  await expect(
+    page.locator('#mobile-navigation').getByRole('link', { name: 'Minta demo' }),
+  ).toHaveAttribute('href', /wa\.me\/NOMOR_TELEPON$/);
 
+  await toggle.click();
+  await expect(page.locator('#mobile-navigation')).toBeHidden();
+  await expect(toggle).toHaveAttribute('aria-label', 'Buka menu');
+  await expect(toggle).toBeFocused();
+
+  await toggle.click();
+  await expect(page.locator('#mobile-navigation')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.locator('#mobile-navigation')).toBeHidden();
   await expect(toggle).toHaveAttribute('aria-label', 'Buka menu');
   await expect(toggle).toBeFocused();
+});
+
+test('reduced-motion mematikan animasi berjalan', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+
+  const runningAnimations = await page.evaluate(() =>
+    Array.from(document.querySelectorAll('*')).filter((element) => {
+      const style = getComputedStyle(element);
+      return (
+        style.animationName !== 'none' &&
+        style.animationPlayState === 'running' &&
+        Number.parseFloat(style.animationDuration) > 0
+      );
+    }).length,
+  );
+
+  expect(runningAnimations).toBe(0);
 });

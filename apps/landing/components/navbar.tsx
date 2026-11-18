@@ -7,16 +7,22 @@ import { heroContent } from '@/content/hero';
 import styles from '../app/hero.module.css';
 
 export function Navbar() {
-  const [active, setActive] = useState<string>(heroContent.nav[0].label);
+  const [active, setActive] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const toggleRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+
+  function closeMenu() {
+    setOpen(false);
+    toggleRef.current?.focus();
+  }
 
   useEffect(() => {
     if (!open) return;
+    panelRef.current?.querySelector<HTMLAnchorElement>('a')?.focus();
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        setOpen(false);
-        toggleRef.current?.focus();
+        closeMenu();
       }
     };
     document.addEventListener('keydown', onKeyDown);
@@ -25,12 +31,12 @@ export function Navbar() {
 
   function choose(label: string) {
     setActive(label);
-    setOpen(false);
+    closeMenu();
   }
 
   return (
     <header className={styles.header}>
-      <div className={`${styles.shell} ${styles.headerInner}`}>
+      <div className={styles.headerInner}>
         <a href="#hero" className={styles.brand} aria-label={`${heroContent.brand} beranda`}>
           <span className={styles.brandMark}>LOKA</span>
           <span>
@@ -57,6 +63,9 @@ export function Navbar() {
           <a href={heroContent.login.href} className={styles.loginButton}>
             {heroContent.login.label}
           </a>
+          <a href={heroContent.demo.href} className={styles.demoButton}>
+            {heroContent.demo.label}
+          </a>
           <button
             ref={toggleRef}
             type="button"
@@ -64,14 +73,17 @@ export function Navbar() {
             aria-expanded={open}
             aria-controls="mobile-navigation"
             aria-label={open ? heroContent.menuClose : heroContent.menuOpen}
-            onClick={() => setOpen((current) => !current)}
+            onClick={() => {
+              if (open) closeMenu();
+              else setOpen(true);
+            }}
           >
             <span aria-hidden="true">{open ? '×' : '☰'}</span>
           </button>
         </div>
 
         {open && (
-          <div className={styles.mobilePanel} id="mobile-navigation">
+          <div className={styles.mobilePanel} id="mobile-navigation" ref={panelRef}>
             <nav aria-label={heroContent.navLabel}>
               {heroContent.nav.map((item) => (
                 <a
@@ -84,6 +96,12 @@ export function Navbar() {
                   {item.label}
                 </a>
               ))}
+              <a href={heroContent.login.href} className={styles.mobileCta} onClick={closeMenu}>
+                {heroContent.login.label}
+              </a>
+              <a href={heroContent.demo.href} className={styles.mobileDemo} onClick={closeMenu}>
+                {heroContent.demo.label}
+              </a>
             </nav>
           </div>
         )}

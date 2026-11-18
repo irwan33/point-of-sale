@@ -1,17 +1,51 @@
+@font-face {
+  font-family: 'Dela Gothic One';
+  src: url('/fonts/dela-gothic-one-latin.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Space Grotesk';
+  src: url('/fonts/space-grotesk-latin.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Space Mono';
+  src: url('/fonts/space-mono-regular-latin.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Space Mono';
+  src: url('/fonts/space-mono-bold-latin.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+
 :root {
   color-scheme: light;
-  --dark: #17171a;
+  --ink: #09090b;
+  --paper: #f3efe3;
   --white: #ffffff;
-  --card: #f4f4f2;
-  --accent: #ff5a1f;
-  --accent-dark: #c93a0a;
-  --accent-text: #c93a0a;
-  --pastel-green: #e6f2d8;
-  --pastel-blue: #dde9fb;
-  --pastel-lavender: #e6e0f8;
-  --pastel-peach: #FDEBDD;
-  --paper: var(--white);
-  --ink: var(--dark);
+  --acid: #d2e823;
+  --card: #e8e4d8;
+  --muted: #5c584e;
+  --line: rgba(9, 9, 11, 0.2);
+  --display: 'Dela Gothic One', Impact, sans-serif;
+  --sans: 'Space Grotesk', 'Helvetica Neue', Arial, sans-serif;
+  --mono: 'Space Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Akan dihapus setelah migrasi komponen lama. */
+  --dark: var(--ink);
+  --paper-deep: var(--card);
+  --accent: var(--acid);
+  --accent-dark: var(--ink);
+  --accent-text: var(--ink);
 }
 
 * {
@@ -27,7 +61,7 @@ body {
   margin: 0;
   background: var(--paper);
   color: var(--ink);
-  font-family: 'Landing Sans', 'Helvetica Neue', Arial, sans-serif;
+  font-family: var(--sans);
   -webkit-font-smoothing: antialiased;
 }
 
@@ -36,6 +70,6 @@ a {
 }
 
 ::selection {
-  background: var(--accent);
-  color: var(--dark);
+  background: var(--acid);
+  color: var(--ink);
 }
