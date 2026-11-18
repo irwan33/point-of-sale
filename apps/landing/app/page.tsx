@@ -4,6 +4,7 @@ import Image from 'next/image';
 import { heroContent as c } from '@/content/hero';
 import { pricingContent as p } from '@/content/pricing';
 import { formatCurrency } from '@/lib/format';
+import { Navbar } from '@/components/navbar';
 
 import styles from './hero.module.css';
 
@@ -16,23 +17,7 @@ export default function HeroPage() {
         Lewati ke konten utama
       </a>
 
-      <header className={styles.header}>
-        <div className={`${styles.shell} ${styles.headerInner}`}>
-          <a href="/" className={styles.brand} aria-label={`${c.brand} beranda`}>
-            <span className={styles.brandMark}>LOKA</span>
-            <span>
-              <span className={styles.brandName}>{c.brand}</span>
-              <span className={styles.brandNote}>{c.brandNote}</span>
-            </span>
-          </a>
-          <div className={styles.headerActions}>
-            <span className={styles.headerNote}>{c.eyebrow}</span>
-            <a href={c.secondaryCta.href} className={styles.buttonGhost}>
-              {c.headerCta}
-            </a>
-          </div>
-        </div>
-      </header>
+      <Navbar />
 
       <main id="main">
         <section className={`${styles.shell} ${styles.hero}`}>

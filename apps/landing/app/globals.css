@@ -1,7 +1,17 @@
 :root {
   color-scheme: light;
-  --paper: #f6efe3;
-  --ink: #211a15;
+  --dark: #17171a;
+  --white: #ffffff;
+  --card: #f4f4f2;
+  --accent: #ff5a1f;
+  --accent-dark: #c93a0a;
+  --accent-text: #c93a0a;
+  --pastel-green: #e6f2d8;
+  --pastel-blue: #dde9fb;
+  --pastel-lavender: #e6e0f8;
+  --pastel-peach: #FDEBDD;
+  --paper: var(--white);
+  --ink: var(--dark);
 }
 
 * {
@@ -26,6 +36,6 @@ a {
 }
 
 ::selection {
-  background: #ae3d25;
-  color: #fff7ed;
+  background: var(--accent);
+  color: var(--dark);
 }

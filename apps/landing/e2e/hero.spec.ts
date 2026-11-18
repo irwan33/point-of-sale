@@ -15,6 +15,10 @@ for (const width of [360, 1280]) {
       }),
     ).toBeVisible();
     await expect(page.getByRole('link', { name: /Coba trial/ })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Masuk' })).toHaveAttribute(
+      'href',
+      /\/login$/,
+    );
     await expect(page.getByRole('link', { name: /Minta demo/ }).first()).toBeVisible();
     await expect(
       page.getByRole('heading', {
@@ -46,3 +50,21 @@ for (const width of [360, 1280]) {
     expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.innerWidth + 1);
   });
 }
+
+test('hamburger membuka dan menutup menu dengan Escape di 360px', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto('/');
+
+  const toggle = page.locator('button[aria-controls="mobile-navigation"]');
+  await expect(toggle).toBeVisible();
+  await expect(toggle).toHaveAttribute('aria-label', 'Buka menu');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.locator('#mobile-navigation')).toBeVisible();
+
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#mobile-navigation')).toBeHidden();
+  await expect(toggle).toHaveAttribute('aria-label', 'Buka menu');
+  await expect(toggle).toBeFocused();
+});

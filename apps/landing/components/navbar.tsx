@@ -1,0 +1,93 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+
+import { heroContent } from '@/content/hero';
+
+import styles from '../app/hero.module.css';
+
+export function Navbar() {
+  const [active, setActive] = useState<string>(heroContent.nav[0].label);
+  const [open, setOpen] = useState(false);
+  const toggleRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setOpen(false);
+        toggleRef.current?.focus();
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [open]);
+
+  function choose(label: string) {
+    setActive(label);
+    setOpen(false);
+  }
+
+  return (
+    <header className={styles.header}>
+      <div className={`${styles.shell} ${styles.headerInner}`}>
+        <a href="#hero" className={styles.brand} aria-label={`${heroContent.brand} beranda`}>
+          <span className={styles.brandMark}>LOKA</span>
+          <span>
+            <span className={styles.brandName}>{heroContent.brand}</span>
+            <span className={styles.brandNote}>{heroContent.brandNote}</span>
+          </span>
+        </a>
+
+        <nav className={styles.desktopNav} aria-label={heroContent.navLabel}>
+          {heroContent.nav.map((item) => (
+            <a
+              key={item.href}
+              href={item.href}
+              className={`${styles.navPill} ${active === item.label ? styles.navPillActive : ''}`}
+              aria-current={active === item.label ? 'page' : undefined}
+              onClick={() => choose(item.label)}
+            >
+              {item.label}
+            </a>
+          ))}
+        </nav>
+
+        <div className={styles.headerActions}>
+          <a href={heroContent.login.href} className={styles.loginButton}>
+            {heroContent.login.label}
+          </a>
+          <button
+            ref={toggleRef}
+            type="button"
+            className={styles.menuButton}
+            aria-expanded={open}
+            aria-controls="mobile-navigation"
+            aria-label={open ? heroContent.menuClose : heroContent.menuOpen}
+            onClick={() => setOpen((current) => !current)}
+          >
+            <span aria-hidden="true">{open ? '×' : '☰'}</span>
+          </button>
+        </div>
+
+        {open && (
+          <div className={styles.mobilePanel} id="mobile-navigation">
+            <nav aria-label={heroContent.navLabel}>
+              {heroContent.nav.map((item) => (
+                <a
+                  key={item.href}
+                  href={item.href}
+                  className={active === item.label ? styles.mobileLinkActive : undefined}
+                  aria-current={active === item.label ? 'page' : undefined}
+                  onClick={() => choose(item.label)}
+                >
+                  {item.label}
+                </a>
+              ))}
+            </nav>
+          </div>
+        )}
+      </div>
+    </header>
+  );
+}
