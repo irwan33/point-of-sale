@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-const files = process.argv.length > 2 ? process.argv.slice(2) : ['app/globals.css', 'app/hero.module.css'];
+const files = process.argv.length > 2 ? process.argv.slice(2) : ['app/globals.css', 'app/hero.module.css', 'app/footer.module.css'];
 const source = files.map((file) => readFileSync(resolve(file), 'utf8')).join('\n');
 
 const tokens = new Map();
@@ -46,6 +46,33 @@ for (const match of source.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
   if (color && background && forbidden.has(`${color}|${background}`)) {
     violations.push(`${selector} memakai teks ${color} di atas ${background}`);
   }
+}
+
+const requiredPairs = [
+  ['footer-text', 'ink'],
+  ['ink', 'acid'],
+  ['placeholder', 'ink'],
+];
+for (const [fgName, bgName] of requiredPairs) {
+  const fg = colorValue(tokens.get(fgName) ?? '');
+  const bg = colorValue(tokens.get(bgName) ?? '');
+  if (!fg || !bg) {
+    violations.push(`token ${fgName}/${bgName} tidak ditemukan`);
+    continue;
+  }
+  const ratio = (() => {
+    const lum = (hex) => {
+      const value = hex.replace('#', '');
+      const channels = [0, 2, 4].map((index) => {
+        const channel = Number.parseInt(value.slice(index, index + 2), 16) / 255;
+        return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
+    };
+    const [light, dark] = [lum(fg), lum(bg)].sort((a, b) => b - a);
+    return (light + 0.05) / (dark + 0.05);
+  })();
+  if (ratio < 4.5) violations.push(`pasangan ${fgName} di ${bgName} hanya ${ratio.toFixed(2)}:1`);
 }
 
 if (violations.length > 0) {

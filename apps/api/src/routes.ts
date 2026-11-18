@@ -29,6 +29,7 @@ import { productRoutes } from './modules/products/routes';
 import { periodCloseRoutes } from './modules/period-close/routes';
 import { purchaseRoutes } from './modules/purchases/routes';
 import { publicRoutes } from './modules/public/routes';
+import { newsletterRoutes } from './modules/public/newsletter';
 import { fixedAssetRoutes } from './modules/fixed-assets/routes';
 import { loanRoutes } from './modules/loans/routes';
 import { auditReportRoutes } from './modules/reports/audit';
@@ -228,6 +229,7 @@ export async function registerRoutes(app: AppInstance): Promise<void> {
   });
   await orderRoutes(app);
   await publicRoutes(app);
+  await newsletterRoutes(app);
   await dashboardRoutes(app);
   await reportRoutes(app);
   await financialReportRoutes(app);

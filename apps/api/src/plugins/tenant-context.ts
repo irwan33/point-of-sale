@@ -24,6 +24,7 @@ export async function registerTenantContext(app: FastifyInstance): Promise<void>
   app.addHook('onRequest', (request, _reply, done) => {
     if (
       request.url === '/health' ||
+      request.url.startsWith('/api/v1/public/newsletter') ||
       request.url.startsWith('/docs') ||
       request.url.startsWith('/documentation')
     ) {

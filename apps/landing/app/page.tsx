@@ -5,6 +5,7 @@ import { heroContent as c } from '@/content/hero';
 import { pricingContent as p } from '@/content/pricing';
 import { formatCurrency } from '@/lib/format';
 import { Navbar } from '@/components/navbar';
+import { Footer } from '@/components/footer';
 
 import styles from './hero.module.css';
 
@@ -210,6 +211,7 @@ export default function HeroPage() {
           </div>
         </section>
       </main>
+      <Footer />
     </div>
   );
 }

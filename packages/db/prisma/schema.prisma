@@ -1504,3 +1504,13 @@ model PeriodClose {
   @@index([tenantId, yearMonth])
   @@map("period_closes")
 }
+
+model NewsletterSubscriber {
+  id        String   @id @default(uuid()) @db.Uuid
+  email     String   @unique @db.VarChar(200)
+  consentAt DateTime @map("consent_at") @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  source    String   @default("landing_footer") @db.VarChar(60)
+
+  @@map("newsletter_subscribers")
+}
