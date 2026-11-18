@@ -7,13 +7,13 @@ export const heroContent = {
   lede: 'LOKA menyatukan kasir, inventori, resep, HPP, dan laporan keuangan. Satu alur kerja untuk melihat apa yang terjual, bahan yang terpakai, dan angka yang tersisa.',
   primaryCta: {
     label: 'Coba trial',
-    href: 'mailto:EMAIL_ANDA?subject=Trial%20LOKA',
+    href: 'mailto:?subject=Trial%20LOKA',
   },
   secondaryCta: {
     label: 'Minta demo',
-    href: 'mailto:EMAIL_ANDA?subject=Demo%20LOKA',
+    href: 'mailto:?subject=Demo%20LOKA',
   },
-  meta: ['Kontak trial dan demo:', 'EMAIL_ANDA', '(ISI SENDIRI)'],
+  meta: ['LOKA untuk kafe di Indonesia.'],
   visual: {
     image: '/landing/pos.webp',
     alt: 'Tampilan kasir LOKA dengan katalog produk, keranjang, dan ringkasan pesanan.',
@@ -23,9 +23,31 @@ export const heroContent = {
     stamp: 'LOKA / POS',
     caption: 'Dirancang untuk meja kasir dan pemilik yang ingin melihat angka tanpa menunggu tutup buku.',
   },
+  masalah: {
+    label: 'Masalah',
+    index: '02',
+    title: 'Kalau catatan tercecer, keputusan ikut tertunda.',
+    lede: 'Tiga hal ini sering muncul bersamaan di balik meja kasir. Bukan karena timnya kurang teliti, tetapi karena datanya tersimpan di tempat berbeda.',
+    items: [
+      {
+        index: '01',
+        title: 'Stok tidak sinkron',
+        body: 'Bahan masuk dan bahan terpakai dicatat di meja yang berbeda. Selisihnya baru terlihat saat stok menipis atau habis.',
+      },
+      {
+        index: '02',
+        title: 'HPP dan harga tidak terhubung',
+        body: 'Resep, biaya bahan, dan harga jual disimpan terpisah. Akibatnya margin per menu sulit dibaca saat harga bahan berubah.',
+      },
+      {
+        index: '03',
+        title: 'Laporan menunggu tutup buku',
+        body: 'Pesanan, pembelian, beban, dan kas direkap manual. Pemilik baru tahu angka akhir setelah pekerjaan harian selesai.',
+      },
+    ],
+  },
   placeholders: [
-    'Ganti EMAIL_ANDA pada CTA dan baris kontak.',
     'Ganti screenshot kasir bila memakai data tenant sendiri.',
-    'Konfirmasi alamat email dan tautan trial sebelum publikasi.',
+    'Konfirmasi tujuan CTA trial/demo sebelum publikasi.',
   ],
 } as const;

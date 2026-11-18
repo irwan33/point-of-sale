@@ -29,7 +29,8 @@ export default function HeroPage() {
         </div>
       </header>
 
-      <main id="main" className={`${styles.shell} ${styles.hero}`}>
+      <main id="main">
+        <section className={`${styles.shell} ${styles.hero}`}>
         <section className={styles.heroCopy} aria-labelledby="hero-title">
           <p className={styles.eyebrow}>{c.eyebrow}</p>
           <h1 id="hero-title" className={styles.title}>
@@ -48,9 +49,7 @@ export default function HeroPage() {
               {c.secondaryCta.label}
             </a>
           </div>
-          <p className={styles.meta}>
-            {c.meta[0]} <strong>{c.meta[1]}</strong> <span>{c.meta[2]}</span>
-          </p>
+          <p className={styles.meta}>{c.meta.join(' ')}</p>
         </section>
 
         <aside className={styles.visual} aria-label={c.visual.label}>
@@ -86,6 +85,30 @@ export default function HeroPage() {
           <span className={styles.stamp}>{c.visual.stamp}</span>
           <p className={styles.caption}>{c.visual.caption}</p>
         </aside>
+        </section>
+
+        <section id="masalah" className={styles.problems} aria-labelledby="masalah-title">
+          <div className={styles.shell}>
+            <div className={styles.problemsHead}>
+              <div>
+                <span className={styles.problemLabel}>{c.masalah.label}</span>
+                <h2 id="masalah-title" className={styles.problemTitle}>
+                  {c.masalah.title}
+                </h2>
+              </div>
+              <p className={styles.problemLede}>{c.masalah.lede}</p>
+            </div>
+            <div className={styles.problemGrid}>
+              {c.masalah.items.map((item) => (
+                <article className={styles.problemCard} key={item.index}>
+                  <span className={styles.problemIndex}>{item.index}</span>
+                  <h3>{item.title}</h3>
+                  <p>{item.body}</p>
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
       </main>
     </div>
   );

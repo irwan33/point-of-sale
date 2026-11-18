@@ -230,8 +230,11 @@ describe.runIf(dbAvailable).sequential('zona waktu dan refund terlambat', () => 
     );
     expect(refundPayment.reference).toContain(paidOrder.orderNo);
 
+    const now = new Date();
+    const monthStart = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
     const report = await request({
-      url: '/api/v1/reports/financial?from=2026-11-01&to=2026-11-17&asOf=2026-11-17',
+      url: `/api/v1/reports/financial?from=${monthStart}&to=${today}&asOf=${today}`,
     });
     expect(report.statusCode).toBe(200);
     expect(report.json().data.income.revenue.refundPriorPeriod).toBe(15_000);

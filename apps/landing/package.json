@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev -p 3300",
-    "build": "next build",
+    "build": "next build && node scripts/check-content.mjs",
     "start": "next start -p 3300",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
