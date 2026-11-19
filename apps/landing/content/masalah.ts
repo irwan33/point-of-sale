@@ -15,8 +15,6 @@ export const masalahContent = {
       title: 'Stok menipis tanpa ketahuan',
       lines: ['Stok menipis', 'tanpa ketahuan'],
       body: 'Bahan terpakai tapi tidak tercatat. Baru sadar saat habis di jam ramai.',
-      answerLabel: 'Jawabannya:',
-      answer: 'stok berkurang otomatis dari resep.',
       icon: null,
     },
     {

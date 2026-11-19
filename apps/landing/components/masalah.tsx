@@ -8,6 +8,19 @@ type MasalahProps = {
   showCta?: boolean;
 };
 
+type MasalahCard = {
+  index: string;
+  tone: 'dark' | 'card' | 'acid';
+  title: string;
+  lines?: readonly string[];
+  body: string;
+  answerLabel?: string;
+  answer?: string;
+  icon: 'calculator' | 'document' | null;
+};
+
+const cards = c.cards as readonly MasalahCard[];
+
 function CardIcon({ name }: { name: 'calculator' | 'document' }) {
   if (name === 'calculator') {
     return (
@@ -34,7 +47,7 @@ export function Masalah({ showCta = false }: MasalahProps) {
           {c.title}
         </h2>
         <div className={styles.grid}>
-          {c.cards.map((card) => {
+          {cards.map((card) => {
             const isLarge = card.tone === 'dark';
             if (isLarge) {
               return (
@@ -56,16 +69,18 @@ export function Masalah({ showCta = false }: MasalahProps) {
                       {c.badge} {card.index}
                     </span>
                     <h3 className={styles.largeTitle}>
-                      {card.lines.map((line) => (
+                      {(card.lines ?? [card.title]).map((line) => (
                         <span className={styles.titleLine} key={line}>
                           {line}{' '}
                         </span>
                       ))}
                     </h3>
                     <p className={styles.largeBody}>{card.body}</p>
-                    <p className={styles.largeAnswer}>
-                      <span>{card.answerLabel}</span> {card.answer}
-                    </p>
+                    {card.answer && (
+                      <p className={styles.largeAnswer}>
+                        <span>{card.answerLabel}</span> {card.answer}
+                      </p>
+                    )}
                   </div>
                 </article>
               );
@@ -74,7 +89,7 @@ export function Masalah({ showCta = false }: MasalahProps) {
           })}
 
           <div className={styles.stack}>
-            {c.cards.map((card) => {
+            {cards.map((card) => {
               if (card.tone === 'dark') return null;
               return (
                 <article
@@ -86,7 +101,7 @@ export function Masalah({ showCta = false }: MasalahProps) {
                   <span className={styles.dots} aria-hidden="true" />
                   <div className={`${styles.content} ${styles.contentSmall}`}>
                     <span className={styles.iconBox} aria-hidden="true">
-                      <CardIcon name={card.icon} />
+                      <CardIcon name={card.icon ?? 'calculator'} />
                     </span>
                     <h3 className={styles.smallTitle}>{card.title}</h3>
                     <p className={styles.smallAnswer}>
