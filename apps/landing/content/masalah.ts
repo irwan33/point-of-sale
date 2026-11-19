@@ -1,6 +1,5 @@
 export const masalahContent = {
   label: 'Masalah',
-  badge: 'MASALAH',
   title: 'Masalah yang sering terlewat.',
   texture: {
     src: '/masalah/texture.svg',

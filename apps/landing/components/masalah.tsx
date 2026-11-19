@@ -65,9 +65,6 @@ export function Masalah({ showCta = false }: MasalahProps) {
                     <span className={styles.shade} />
                   </span>
                   <div className={`${styles.content} ${styles.contentLarge}`}>
-                    <span className={styles.badge}>
-                      {c.badge} {card.index}
-                    </span>
                     <h3 className={styles.largeTitle}>
                       {(card.lines ?? [card.title]).map((line) => (
                         <span className={styles.titleLine} key={line}>
