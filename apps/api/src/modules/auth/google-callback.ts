@@ -10,6 +10,7 @@ import {
 import { getEnv } from '../../env';
 import { badRequest, notFound, unauthorized } from '../../lib/errors';
 import { success } from '../../lib/http';
+import { prismaAdmin } from '../../lib/prisma';
 import { consumeOAuthTransaction } from '../../lib/oauth-transactions';
 import type { AppInstance } from '../../types';
 
@@ -102,7 +103,52 @@ export async function googleCallbackRoutes(app: AppInstance): Promise<void> {
       if (typeof claims.iat !== 'number' || claims.iat > Math.floor(Date.now() / 1000) + 60) {
         throw unauthorized('Waktu token Google tidak valid.');
       }
-      return success({ validated: true, sub: claims.sub });
+      const identity = await prismaAdmin.googleIdentity.upsert({
+        where: { googleSub: claims.sub },
+        update: {
+          email: claims.email.toLowerCase(),
+          emailVerified: true,
+          name: typeof claims.name === 'string' ? claims.name : claims.email,
+          lastLoginAt: new Date(),
+        },
+        create: {
+          googleSub: claims.sub,
+          email: claims.email.toLowerCase(),
+          emailVerified: true,
+          name: typeof claims.name === 'string' ? claims.name : claims.email,
+        },
+      });
+      await prismaAdmin.authEvent.create({
+        data: { eventType: 'GOOGLE_CALLBACK', outcome: 'SUCCESS', identityId: identity.id },
+      });
+      if (transaction.mode === 'REGISTER') {
+        return success({ status: 'REGISTRATION', identityId: identity.id });
+      }
+      const links = await prismaAdmin.staffGoogleIdentity.findMany({
+        where: { identityId: identity.id },
+        select: { staffId: true, tenantId: true },
+      });
+      if (links.length === 0) {
+        return success({ status: 'UNLINKED', identityId: identity.id });
+      }
+      const staff = await prismaAdmin.staff.findMany({
+        where: { id: { in: links.map((link) => link.staffId) }, isActive: true },
+        include: { tenant: { select: { slug: true, name: true, status: true } } },
+      });
+      const eligible = staff.filter(
+        (member) =>
+          (member.role === 'OWNER' || member.role === 'MANAGER') &&
+          member.tenant.status !== 'SUSPENDED' &&
+          member.tenant.status !== 'TERMINATED',
+      );
+      if (eligible.length === 0) throw unauthorized('Akun Google tidak memiliki akses dashboard.');
+      const tenants = new Map<string, string>();
+      for (const member of eligible) tenants.set(member.tenant.slug, member.tenant.name);
+      return success({
+        status: 'TENANTS',
+        identityId: identity.id,
+        tenants: [...tenants].map(([slug, name]) => ({ slug, name })),
+      });
     },
   );
 }

@@ -124,3 +124,10 @@
 - Guard produksi: callback sementara menolak `NODE_ENV=production`; tidak ada log kode/token/sub di modul OAuth.
 - Batas body publik 16 KB untuk start/callback/newsletter; tes newsletter >16 KB menghasilkan 413.
 - Penyedia palsu OIDC/email ditolak oleh `assertNoFakeProviders` saat produksi; tes 3 lulus.
+
+## B4 — Callback pusat, identitas, pemilih tenant
+- Migrasi baru: `google_identities`, `staff_google_identities` dengan RLS tenant pada tabel tautan.
+- Callback kini membuat/memperbarui identitas, mencatat auth event, dan mengembalikan `REGISTRATION`, `UNLINKED`, atau `TENANTS`; tidak membuat sesi sebelum pemilihan tenant.
+- Tes: `apps/api/test/google-identity.test.ts` 4 lulus (belum tertaut, multi-tenant, CASHIER ditolak, tenant SUSPENDED ditolak).
+- Guard: lint/typecheck/build root lulus; suite API 212, Shared 80, Web 14, Admin 5, UI 5; total 316.
+- Penyimpangan: pemilih tenant masih berupa data JSON; halaman/browser picker masuk Tugas 11.
