@@ -21,6 +21,15 @@ export async function validateReferenceToken(
   if (typeof payload.sub !== 'string' || payload.sub.length === 0) {
     throw new Error('sub wajib ada.');
   }
+  if (typeof payload.email !== 'string' || payload.email.length === 0) {
+    throw new Error('email wajib ada.');
+  }
+  if (Array.isArray(payload.aud) && payload.azp !== options.audience) {
+    throw new Error('azp harus cocok dengan audience.');
+  }
+  if (typeof payload.iat !== 'number' || payload.iat > Math.floor(Date.now() / 1000) + 60) {
+    throw new Error('iat di masa depan atau selisih jam terlalu besar.');
+  }
   if (payload.nonce !== options.nonce) {
     throw new Error('nonce tidak cocok.');
   }

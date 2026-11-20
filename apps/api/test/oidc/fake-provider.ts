@@ -12,11 +12,13 @@ type SigningMode =
   | 'hs256-public-key';
 
 export type IdTokenOverrides = {
-  sub?: string;
-  email?: string;
+  sub?: string | null;
+  email?: string | null;
   emailVerified?: boolean;
   aud?: string | string[];
+  azp?: string | null;
   iss?: string;
+  iat?: number;
   exp?: number;
   nonce?: string | null;
   kid?: string;
@@ -142,12 +144,13 @@ export class FakeOidcProvider {
     const payload = {
       iss: claims.iss ?? this.issuerUrl,
       aud: claims.aud ?? this.clientId,
-      sub: claims.sub ?? 'fake-sub',
-      email: claims.email ?? 'owner@example.com',
+      ...(claims.sub === null ? {} : { sub: claims.sub ?? 'fake-sub' }),
+      ...(claims.email === null ? {} : { email: claims.email ?? 'owner@example.com' }),
       email_verified: claims.emailVerified ?? true,
-      iat: now,
+      iat: claims.iat ?? now,
       exp: claims.exp ?? now + 300,
       ...(claims.nonce === null ? {} : { nonce: claims.nonce ?? 'fake-nonce' }),
+      ...(claims.azp === undefined || claims.azp === null ? {} : { azp: claims.azp }),
     };
     const header = { alg: 'RS256', typ: 'JWT', kid };
     const signing = claims.signing ?? 'valid';

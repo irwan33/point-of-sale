@@ -43,10 +43,12 @@
 - Buat `state` acak kriptografis, simpan hash-nya di server, ikat ke cookie HttpOnly/Secure/SameSite=Lax milik browser yang memulai login, dan tolak state dari browser lain, state kedaluwarsa, atau state yang sudah dipakai.
 - Gunakan pustaka `openid-client` 6.8.9 (rilis 2 November 2026) sebagai pustaka OIDC utama dan `jose` 6.2.15 (rilis 1 November 2026) hanya untuk validasi JWT tingkat rendah; tanggal diverifikasi dengan `npm view openid-client time --json` dan `npm view jose time --json` pada 20 November 2026, keduanya berumur lebih dari 14 hari, dan `npm audit` sementara menunjukkan 0 kerentanan.
 - Jangan menulis verifikasi tanda tangan sendiri; gunakan verifikasi JWKS dari pustaka OIDC/JWT yang sudah terpelihara.
+- Setiap paket baru wajib dilaporkan dengan tanggal rilis dari `npm view <paket> time --json`, dipasang dengan versi persis tanpa `^` atau `~`, dan hanya dipilih jika rilisnya lebih dari 14 hari.
 - Buat `nonce` acak, sertakan pada permintaan autentikasi, dan wajibkan nilainya sama pada ID token.
 - Tukar authorization code hanya dari server ke token endpoint Google menggunakan client secret yang disimpan di secret manager.
 - Validasi tanda tangan ID token memakai JWKS Google, algoritma yang diizinkan, serta `kid` yang dikenal.
 - Validasi `iss` hanya `https://accounts.google.com` atau `accounts.google.com`, `aud` sama dengan client ID, `azp` bila ada, `exp`, `iat`, dan toleransi clock skew maksimal 60 detik.
+- Validator aplikasi wajib menolak token tanpa `sub`, token tanpa `email`, `azp` yang tidak cocok ketika `aud` berupa array, `iat` di masa depan, dan selisih jam lebih dari 60 detik.
 - Wajibkan `email_verified` bernilai benar; tolak login jika email tidak tersedia atau belum terverifikasi.
 - Wajibkan `sub` ada, nonce cocok, dan ID token belum digunakan untuk transaksi lain.
 - Jangan memercayai email dari query, cookie, atau body sebelum ID token tervalidasi.
@@ -149,22 +151,22 @@
 - Tugas 6 membuat `consent_records`.
 - Tugas 7 membuat `staff_invitations`.
 - Tugas 9a membuat `email_login_tokens`.
-- Tugas 9b membuat `owner_recovery_requests`.
-- Tugas 10 membuat `admin_mfa_credentials`.
+- Tugas 9b membuat `admin_mfa_credentials`.
+- Tugas 9c membuat `owner_recovery_requests`.
 - Tugas 1 tidak membuat tabel fitur sekaligus; Tugas 1 hanya menyiapkan baseline migrasi, RLS, dan test harness, lalu setiap tabel dibuat pada tugas yang memakainya.
 
 ### Urutan tugas dan bukti
 - Tugas 1: siapkan baseline migrasi bertahap, RLS, dan test harness tanpa membuat tabel fitur sekaligus; bukti berupa tes migrasi kosong, baseline RLS, dan rollback.
-- Tugas 0: buat penyedia OIDC palsu lokal dengan JWKS buatan sebelum Tugas 2, lalu pakai penyedia itu untuk semua tes berikutnya; bukti berupa JWKS dapat diverifikasi oleh pustaka OIDC dan endpoint discovery palsu berjalan.
+- Tugas 0: buat penyedia OIDC palsu lokal dengan JWKS buatan sebelum Tugas 2, tanpa ketergantungan pada Tugas 1, lalu pakai penyedia itu untuk semua tes berikutnya; bukti berupa JWKS dapat diverifikasi oleh pustaka OIDC dan endpoint discovery palsu berjalan.
 - Tugas 2: buat endpoint mulai OAuth pusat dengan state terikat browser, nonce, PKCE, `oauth_transactions`, dan `auth_events`; bukti berupa tes state salah, state dari browser lain, state kedaluwarsa, state dipakai ulang, dan rate limit.
-- Tugas 3: buat validator ID token memakai `openid-client` 6.8.9 dan `jose` 6.2.15; bukti berupa unit test signature, iss, aud, exp, nonce, email_verified, alg, dan JWKS palsu.
+- Tugas 3: buat validator ID token memakai `openid-client` 6.8.9 dan `jose` 6.2.15; bukti berupa unit test signature, iss, aud, exp, iat, nonce, email_verified, alg, JWKS palsu, sub/email hilang, dan azp array.
 - Tugas 4: buat callback pusat, `google_identities`, `staff_google_identities`, dan pemilih tenant tanpa auto-link; bukti berupa tes identitas belum tertaut, multi-tenant, peran ditolak, dan tidak ada sesi sebelum validasi selesai.
 - Tugas 5: buat serah-terima ke subdomain tenant dengan `handoff_codes`; bukti berupa tes kode 60 detik, hash, sekali pakai, terikat tenant, tenant nonaktif, open redirect ditolak, dan `tenant.localhost` di dev.
 - Tugas 6: buat formulir data usaha, CAPTCHA, rate limit, `consent_records`, dan registrasi setelah serah-terima; bukti berupa tes slug, persetujuan berversi, callback idempoten, rollback tenant, dan PIN dalam sesi yang sama.
 - Tugas 7: buat penautan dari sesi login dan undangan sekali pakai dengan `staff_invitations`; bukti berupa tes tanpa auto-link email, undangan kedaluwarsa, undangan lintas tenant, dan pencabutan sesi LOKA saat tautan diputus.
 - Tugas 8: terapkan aturan Google untuk OWNER/MANAGER dan PIN untuk CASHIER/KITCHEN; bukti berupa tes peran ditolak dari Google, Google tidak melewati PIN pada aksi sensitif, dan regresi lockout PIN.
 - Tugas 9a: buat tautan email dengan `email_login_tokens` dan antarmuka pengirim email yang versi palsunya dipakai di dev dan tes; bukti berupa tes token sekali pakai, anti-enumerasi, batas laju, dan email tidak terkirim ke penyedia nyata.
-- Tugas 9b: buat pemulihan admin dua orang dengan `owner_recovery_requests`; bukti berupa tes permintaan, bukti invoice/domain/kontak, persetujuan dua admin, penolakan self-approval, dan audit.
-- Tugas 10: terapkan 2FA admin terpisah dengan `admin_mfa_credentials`, enrollment, recovery code, dan step-up; bukti berupa tes login tanpa 2FA ditolak dan aksi sensitif memerlukan step-up.
-- Tugas 11: buat pesan galat jelas dan tombol Google sesuai brand guidelines; bukti berupa tes teks akun belum terdaftar, email belum terverifikasi, login dibatalkan, sesi kedaluwarsa, dan snapshot tombol.
-- Tugas 12: tinggal tes end-to-end di browser memakai penyedia OIDC palsu dari Tugas 0; bukti wajib mencakup state salah, nonce salah, aud salah, token kedaluwarsa, email_verified false, handoff dipakai dua kali, handoff kedaluwarsa, dan tujuan redirect tidak dikenal.
+- Tugas 9b: terapkan 2FA admin terpisah dengan `admin_mfa_credentials`, enrollment, recovery code, dan step-up; bukti berupa tes login tanpa 2FA ditolak dan aksi sensitif memerlukan step-up.
+- Tugas 9c: buat pemulihan admin dua orang dengan `owner_recovery_requests` setelah 2FA admin; bukti berupa tes permintaan, bukti invoice/domain/kontak, persetujuan dua admin, penolakan self-approval, dan audit.
+- Tugas 10: buat pesan galat jelas dan tombol Google sesuai brand guidelines; bukti berupa tes teks akun belum terdaftar, email belum terverifikasi, login dibatalkan, sesi kedaluwarsa, dan snapshot tombol.
+- Tugas 11: tinggal tes end-to-end di browser memakai penyedia OIDC palsu dari Tugas 0; bukti wajib mencakup state salah, nonce salah, aud salah, token kedaluwarsa, email_verified false, handoff dipakai dua kali, handoff kedaluwarsa, dan tujuan redirect tidak dikenal.

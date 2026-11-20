@@ -130,6 +130,13 @@ describe('penyedia OIDC palsu', () => {
     await rejects(await provider.createIdToken({ emailVerified: false }));
   });
 
+  it('menolak token tanpa sub atau email, azp salah, dan iat terlalu jauh di masa depan', async () => {
+    await rejects(await provider.createIdToken({ sub: null, nonce }));
+    await rejects(await provider.createIdToken({ email: null, nonce }));
+    await rejects(await provider.createIdToken({ aud: [provider.clientId, 'other-client'], azp: 'wrong-azp', nonce }));
+    await rejects(await provider.createIdToken({ iat: Math.floor(Date.now() / 1000) + 120, nonce }));
+  });
+
   it('menerima rotasi kunci lama dan baru lalu menolak kunci lama setelah dihapus', async () => {
     const oldToken = await provider.createIdToken({ nonce });
     const oldKid = provider.activeKid;
