@@ -11,3 +11,12 @@
 - Validasi token referensi memakai `validateReferenceToken` dengan JWKS hasil `fetch(provider.jwksUrl)`, issuer, audience, dan nonce yang diharapkan.
 - JWKS dan kunci dibuat ulang setiap tes di memori dan tidak pernah ditulis ke disk atau dibaca dari environment.
 - Modul palsu tidak masuk build produksi karena hanya berada di `test/oidc` dan tidak diimpor oleh `src`.
+
+## Database tes PostgreSQL 55432
+
+- Dengan Docker: jalankan `POSTGRES_PORT=55432 docker compose up -d db`, lalu tunggu `pg_isready -h 127.0.0.1 -p 55432`.
+- Tanpa Docker: buat cluster lokal dengan `LC_ALL=C initdb -D /tmp/loka-pg-55432 -U pos --auth=trust`.
+- Jalankan cluster dengan `LC_ALL=C pg_ctl -D /tmp/loka-pg-55432 -o "-p 55432" -l /tmp/loka-pg-55432.log start`.
+- Buat database awal dengan `createdb -h 127.0.0.1 -p 55432 -U pos pos`; database `pos_test` dibuat ulang otomatis oleh global setup tes API.
+- Hentikan cluster dengan `pg_ctl -D /tmp/loka-pg-55432 stop` setelah tes selesai.
+- Jalankan seluruh suite dengan `pnpm test`; suite OIDC juga dijalankan oleh `pnpm test` dan CI `.github/workflows/ci.yml`.
