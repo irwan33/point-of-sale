@@ -1,7 +1,7 @@
 import { resolveHost } from '@pos/shared';
 import { NextResponse, type NextRequest } from 'next/server';
 
-export function middleware(request: NextRequest): NextResponse {
+export async function middleware(request: NextRequest): Promise<NextResponse> {
   const baseDomain = (process.env.NEXT_PUBLIC_BASE_DOMAIN ?? '').trim();
   if (!baseDomain) {
     return NextResponse.next();
@@ -21,6 +21,19 @@ export function middleware(request: NextRequest): NextResponse {
 
   if (resolved.kind === 'tenant') {
     if (request.nextUrl.pathname === '/') {
+      const apiBase = process.env.API_INTERNAL_URL ?? 'http://127.0.0.1:4000';
+      const storeResponse = await fetch(`${apiBase}/api/v1/public/store`, {
+        headers: { 'x-forwarded-host': host },
+      });
+      if (storeResponse.status === 404) {
+        return new NextResponse('Tenant tidak ditemukan.', { status: 404 });
+      }
+      if (storeResponse.status === 403) {
+        return new NextResponse('Tenant tidak aktif.', { status: 403 });
+      }
+      if (!storeResponse.ok) {
+        return new NextResponse('Tenant tidak dapat diperiksa.', { status: 502 });
+      }
       return NextResponse.redirect(new URL('/login', request.url));
     }
     const headers = new Headers(request.headers);
