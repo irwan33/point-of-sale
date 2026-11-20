@@ -9,6 +9,7 @@ const nextConfig = {
   reactStrictMode: true,
   output: 'standalone',
   transpilePackages: ['@pos/shared', '@pos/ui'],
+  images: { unoptimized: true },
 };
 
 export default nextConfig;
