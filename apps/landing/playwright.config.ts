@@ -15,7 +15,7 @@ export default defineConfig({
   },
   webServer: {
     command: 'pnpm start',
-    url: 'http://127.0.0.1:3300',
+    url: 'http://127.0.0.1:3300/legal/privacy',
     reuseExistingServer: true,
     timeout: 60_000,
   },
