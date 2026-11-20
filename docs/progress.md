@@ -144,3 +144,7 @@
 - Tes: `apps/api/test/google-register.test.ts` 2 lulus (happy path; slug duplikat, consent kosong, draft ulang, body >16 KB).
 - Guard: lint/typecheck/build root lulus; suite API 217, Shared 80, Web 14, Admin 5, UI 5; total 321.
 - B5 dan B6 di-commit bersama karena perubahan callback/routes/schema saling bergantung; ini penyimpangan dari satu commit per tugas.
+
+## Status akhir sesi
+- Fase A penutup dan B1-B6 selesai; Tugas 7-11 serta Fase C belum dikerjakan.
+- Hentikan setelah tiga tugas B terakhir sesuai instruksi; branch aktif `feat/login-google`.
