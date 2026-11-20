@@ -27,7 +27,7 @@ export const publicPaymentModeSchema = z.enum(['CASHIER', 'NOW']);
 export const orderLineSchema = z.object({
   productId: uuidSchema,
   quantity: z.number().int().positive().max(999),
-  modifierIds: z.array(uuidSchema).default([]),
+  modifierIds: z.array(uuidSchema).max(20).default([]),
   note: z.string().trim().max(MAX_ITEM_NOTE_LENGTH).default(''),
 });
 
@@ -47,7 +47,7 @@ export const createOrderSchema = z
     note: z.string().trim().max(MAX_ORDER_NOTE_LENGTH).default(''),
     discountPercent: z.number().finite().min(0).max(MAX_DISCOUNT_PERCENT).default(0),
     paymentMethod: paymentMethodSchema.default('CASH'),
-    lines: z.array(orderLineSchema).min(1, 'Keranjang tidak boleh kosong'),
+    lines: z.array(orderLineSchema).min(1, 'Keranjang tidak boleh kosong').max(100),
   })
   .superRefine((value, context) => {
     if (value.type === 'DINE_IN' && !value.tableId) {
@@ -84,7 +84,7 @@ export const publicCreateOrderSchema = z
     customer: orderCustomerSchema.optional(),
     note: z.string().trim().max(MAX_ORDER_NOTE_LENGTH).default(''),
     paymentMode: publicPaymentModeSchema.default('CASHIER'),
-    lines: z.array(orderLineSchema).min(1, 'Keranjang tidak boleh kosong'),
+    lines: z.array(orderLineSchema).min(1, 'Keranjang tidak boleh kosong').max(100),
   })
   .superRefine((value, context) => {
     if (value.channel === 'TABLE_QR' && !value.tableToken) {

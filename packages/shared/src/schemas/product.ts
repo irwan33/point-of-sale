@@ -26,8 +26,8 @@ export const createProductSchema = z.object({
   price: positiveMoneySchema,
   imageUrl: z.string().trim().max(2048).default(''),
   isTracked: z.boolean().default(true),
-  publishedChannels: z.array(productChannelSchema).default([...PRODUCT_CHANNELS]),
-  recipe: z.array(recipeItemSchema).default([]),
+  publishedChannels: z.array(productChannelSchema).max(3).default([...PRODUCT_CHANNELS]),
+  recipe: z.array(recipeItemSchema).max(100).default([]),
 });
 
 export const updateProductSchema = z
@@ -45,7 +45,7 @@ export const updateProductSchema = z
 export const recipeSchema = z
   .object({
     isTracked: z.boolean(),
-    items: z.array(recipeItemSchema).default([]),
+    items: z.array(recipeItemSchema).max(100).default([]),
   })
   .superRefine((value, context) => {
     if (value.isTracked && value.items.length === 0) {
@@ -67,7 +67,7 @@ export const recipeSchema = z
   });
 
 export const productChannelsSchema = z.object({
-  channels: z.array(productChannelSchema),
+  channels: z.array(productChannelSchema).max(3),
 });
 
 export const modifierEffectSchema = z
@@ -100,7 +100,7 @@ export const modifierEffectSchema = z
 export const createModifierSchema = z.object({
   name: z.string().trim().min(1, 'Nama modifier wajib diisi').max(60),
   price: moneySchema.default(0),
-  effects: z.array(modifierEffectSchema).default([]),
+  effects: z.array(modifierEffectSchema).max(50).default([]),
   isActive: z.boolean().default(true),
 });
 
@@ -108,13 +108,13 @@ export const updateModifierSchema = z
   .object({
     name: z.string().trim().min(1).max(60).optional(),
     price: moneySchema.optional(),
-    effects: z.array(modifierEffectSchema).optional(),
+    effects: z.array(modifierEffectSchema).max(50).optional(),
     isActive: z.boolean().optional(),
   })
   .refine((value) => Object.keys(value).length > 0, 'Tidak ada perubahan');
 
 export const productModifierLinkSchema = z.object({
-  modifierIds: z.array(uuidSchema),
+  modifierIds: z.array(uuidSchema).max(100),
 });
 
 export const productListQuerySchema = paginationQuerySchema.extend({

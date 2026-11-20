@@ -29,7 +29,7 @@ export const createIngredientSchema = z.object({
   maxCostPerBaseUnit: moneySchema.nullable().optional(),
   minStock: nonNegativeQuantitySchema.default(0),
   initialStock: nonNegativeQuantitySchema.default(0),
-  purchaseUnits: z.array(purchaseUnitSchema).default([]),
+  purchaseUnits: z.array(purchaseUnitSchema).max(20).default([]),
 });
 
 export const updateIngredientSchema = z

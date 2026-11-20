@@ -20,6 +20,7 @@ export const envSchema = z.object({
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
   RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(300),
   RATE_LIMIT_WINDOW: z.string().min(1).default('1 minute'),
+  JSON_BODY_LIMIT_BYTES: z.coerce.number().int().min(1024).max(5_000_000).default(2_500_000),
   AUTH_RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(5),
   STORAGE_DIR: z.string().trim().min(1).default('storage'),
   BILLING_JOB_ENABLED: z

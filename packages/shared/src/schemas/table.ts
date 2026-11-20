@@ -31,7 +31,7 @@ export const tableListQuerySchema = paginationQuerySchema.extend({
 });
 
 export const serveTableRequestsSchema = z.object({
-  requestIds: z.array(uuidSchema).optional(),
+  requestIds: z.array(uuidSchema).max(100).optional(),
 });
 
 export const tableIdParamSchema = z.object({

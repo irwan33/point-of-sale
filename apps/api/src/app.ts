@@ -22,7 +22,7 @@ export async function buildApp() {
   const app = Fastify({
     logger: env.NODE_ENV === 'test' ? false : { level: env.LOG_LEVEL },
     trustProxy: env.domain.trustProxy,
-    bodyLimit: 2_500_000,
+    bodyLimit: env.JSON_BODY_LIMIT_BYTES,
   }).withTypeProvider<ZodTypeProvider>();
 
   app.setValidatorCompiler(validatorCompiler);

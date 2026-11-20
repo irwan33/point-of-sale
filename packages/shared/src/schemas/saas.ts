@@ -100,6 +100,7 @@ export const updatePlanSchema = z
 export const updatePlanFeaturesSchema = z.object({
   features: z
     .array(featureCodeSchema)
+    .max(100)
     .refine((features) => new Set(features).size === features.length, 'Fitur tidak boleh duplikat'),
 });
 
