@@ -48,3 +48,30 @@
 ## Penutup A-a — Audit setelah Next 15
 - Critical 5: `jspdf` `GHSA-f8cm-6447-x5h2` web runtime; `jspdf` `GHSA-wfv2-pwc8-crg5` web runtime; `vitest` `GHSA-5xrq-8626-4rwp` dev-only; `tinypool` `GHSA-5gmw-xhrv-c9v3` dev-only; `tinypool` `GHSA-85c8-ppgw-ccpr` dev-only.
 - High 18: `jspdf` `GHSA-w532-jxjh-hjhj`, `GHSA-8mvj-3j78-4qmw`, `GHSA-pqxr-3g65-p328`, `GHSA-95fx-jjr5-f39c`, `GHSA-9vjf-qc39-jprp`, `GHSA-67pg-wm7f-q7fj`, `GHSA-p5xg-68wr-hm3m`, `GHSA-7x6v-j9x4-qf24` (web runtime); `xlsx` `GHSA-4r6h-8v6p-xvw6`, `GHSA-5pgg-2g8v-p4x9` (web runtime); `playwright` `GHSA-7mvr-c777-76hp` (dev); `glob` `GHSA-5j98-mcp5-4vw2` (dev); `postcss` `GHSA-6g55-p6wh-862q`, `GHSA-r28c-9q8g-f849` (build); `zod` `GHSA-mrhx-c7xc-m3w5` (runtime); `deepmerge-ts` `GHSA-ggr8-5vv4-36mx`, `effect` `GHSA-7589-6fvf-x4pw` (Prisma tooling); `vite` `GHSA-587h-7wmj-h5pm` (dev).
+
+## Penutup A-b — Guard konten landing
+- Commit: `2a1a809`; `LANDING_STRICT=1` mengaktifkan pemeriksaan; tanpa flag exit 0; dengan flag exit 1 selama placeholder ada.
+- Tes: `node scripts/check-content.mjs` exit 0; `LANDING_STRICT=1 node scripts/check-content.mjs` exit 1.
+
+## Penutup A-c — Redirect apex
+- Commit: `c17d321`; 307 ke `127.0.0.1:3300` hanya saat `PUBLIC_APP_URL` localhost/127.0.0.1; produksi memakai reverse proxy apex ke upstream landing dan root web 404 jika tidak di-rewrite.
+- Dokumentasi: `docs/environment.md` bagian Landing apex.
+- Bukti: `curl -H 'Host: localhost:3000' http://127.0.0.1:3000/` = `307 http://127.0.0.1:3300/`.
+
+## Penutup A-d — Routing otomatis
+- Commit: `7192d24`; perintah `pnpm test:routing`.
+- Hasil: image web/admin/landing 404; main 307; location landing 200; tenant 307; login 200; unknown 404; suspended 403; setup-owner 200.
+
+## Penutup A-e — Batas input
+- Commit: `670d030`; semua `z.array` klien diberi `.max()`; `JSON_BODY_LIMIT_BYTES` default 2500000.
+- Tes: `apps/api/test/input-limits.test.ts` 2 lulus; suite penuh API 177, Shared 80, Web 14, Admin 5, UI 5, total 281.
+- `pnpm build` root lulus.
+
+## Penutup A-f — Toleransi jam OIDC
+- Commit: `2582bcb`; konstanta `CLOCK_SKEW_SECONDS=60`; tes `menolak token tanpa sub atau email, azp salah, dan iat terlalu jauh di masa depan`.
+- Tes OIDC: 10 lulus.
+
+## Penutup A-g — Peer dependency
+- Peringatan `pnpm install`: `unmet peer @playwright/test@^1.51.1: found 1.49.1` dari Next 15.5.29.
+- Tidak ada peringatan peer React 18 dari Next 15.5.29.
+- Fase A ditutup; commit laporan ini menjadi hash butir g.
