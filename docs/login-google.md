@@ -11,6 +11,10 @@
 - Pengguna diarahkan ke onboarding tenant melalui kode serah-terima sekali pakai, lalu status tenant dimulai sebagai TRIAL.
 - Jika salah satu langkah gagal, pembuatan tenant dan penautan identitas dibatalkan dalam satu transaksi atau dikompensasi secara eksplisit.
 
+## Keputusan pemilik produk
+- Pemilik produk menyetujui semua rekomendasi A1; login Google dan login email tautan sama-sama tersedia untuk OWNER/MANAGER.
+- Akun Google Workspace diperbolehkan selama `email_verified` bernilai true; akun Google biasa juga diperbolehkan setelah verifikasi yang sama.
+
 ## 1. Model data
 - Tabel `google_identities` menyimpan id internal, `sub` Google yang unik dan tidak berubah, email lowercase, status email terverifikasi, nama, waktu dibuat, dan waktu login terakhir.
 - Tabel `staff_google_identities` menghubungkan satu identitas Google ke satu staf pada tenant tertentu, dengan pasangan identitas-staf unik dan indeks pada kedua arah.
@@ -28,13 +32,17 @@
 - Email Google bukan kunci identitas; `sub` adalah kunci utama dan email hanya atribut yang dapat berubah.
 - Pemutusan tautan menandai relasi tidak aktif, mencabut sesi terkait, dan tidak menghapus staf atau tenant lain yang memakai identitas yang sama.
 - Penghapusan data mengikuti UU PDP: identitas tanpa tautan aktif dihapus atau dianonimkan, email di audit tidak disimpan mentah, dan permintaan penghapusan pengguna diproses dengan bukti serta catatan audit.
+- Masa simpan log pengiriman email adalah 30 hari untuk troubleshooting pengiriman dan pembatasan penyalahgunaan tanpa menyimpan isi pesan.
+- Masa simpan `auth_events` adalah 180 hari untuk investigasi insiden, deteksi penyalahgunaan, dan kebutuhan audit keamanan.
+- Pendaftaran yang belum terverifikasi disimpan paling lama 24 jam agar data pribadi calon pelanggan yang ditinggalkan tidak menumpuk, lalu dihapus atau dianonimkan.
 - Data identitas dihapus atau dianonimkan ketika staf dihapus, kecuali audit yang wajib disimpan sesuai kebijakan retensi.
 
 ## 2. Protokol OAuth/OIDC
 - Gunakan Authorization Code Flow dengan PKCE metode S256; jangan memakai implicit flow atau password grant.
 - Scope hanya `openid`, `email`, dan `profile`; jangan meminta `offline_access` atau scope Google lain.
 - Buat `state` acak kriptografis, simpan hash-nya di server, ikat ke cookie HttpOnly/Secure/SameSite=Lax milik browser yang memulai login, dan tolak state dari browser lain, state kedaluwarsa, atau state yang sudah dipakai.
-- Gunakan pustaka `openid-client` versi 6.8.9 (dirilis 2 November 2026) sebagai pustaka OIDC utama; gunakan `jose` versi 6.2.15 (dirilis 1 November 2026) hanya bila membutuhkan validasi JWT tingkat rendah, keduanya berumur lebih dari 14 hari per 20 November 2026, dan jangan menulis verifikasi tanda tangan sendiri.
+- Gunakan pustaka `openid-client` 6.8.9 (rilis 2 November 2026) sebagai pustaka OIDC utama dan `jose` 6.2.15 (rilis 1 November 2026) hanya untuk validasi JWT tingkat rendah; tanggal diverifikasi dengan `npm view openid-client time --json` dan `npm view jose time --json` pada 20 November 2026, keduanya berumur lebih dari 14 hari, dan `npm audit` sementara menunjukkan 0 kerentanan.
+- Jangan menulis verifikasi tanda tangan sendiri; gunakan verifikasi JWKS dari pustaka OIDC/JWT yang sudah terpelihara.
 - Buat `nonce` acak, sertakan pada permintaan autentikasi, dan wajibkan nilainya sama pada ID token.
 - Tukar authorization code hanya dari server ke token endpoint Google menggunakan client secret yang disimpan di secret manager.
 - Validasi tanda tangan ID token memakai JWKS Google, algoritma yang diizinkan, serta `kid` yang dikenal.
@@ -46,7 +54,8 @@
 - Terapkan rate limit terpisah untuk endpoint mulai login, callback, handoff, dan tautan email.
 
 ## 3. Subdomain dan serah-terima
-- Gunakan satu redirect URI tetap di domain pusat, misalnya `auth.<domain>/api/v1/auth/google/callback`, untuk semua tenant.
+- Gunakan satu redirect URI tetap di domain pusat untuk semua tenant; di produksi `https://auth.<BASE_DOMAIN>/api/v1/auth/google/callback` dan di dev `http://localhost:<port>/api/v1/auth/google/callback` tanpa wildcard subdomain.
+- Di dev, setelah callback pusat serah-terima diarahkan ke `http://<tenant>.localhost:<port>/auth/handoff`; di produksi diarahkan ke `https://<tenant>.<BASE_DOMAIN>/auth/handoff`.
 - Endpoint OAuth pusat berjalan tanpa konteks tenant dan hanya membaca tenant dari state/identitas yang sudah tervalidasi.
 - Callback pusat membuat kode serah-terima berumur 60 detik setelah identitas dan staf cocok; kode disimpan sebagai hash, terikat pada transaksi OAuth dan tenant, serta dikonsumsi dalam satu transaksi agar pemakaian kedua ditolak.
 - Redirect ke tenant hanya boleh memakai origin yang dibentuk server dari `BASE_DOMAIN` dan slug tenant yang tersimpan pada state atau relasi staf, dan tenant tujuan wajib ada serta aktif di database.
@@ -66,7 +75,7 @@
 - Token undangan hanya boleh ditukar setelah login Google berhasil, identitas sesuai undangan, dan token belum pernah dipakai atau kedaluwarsa.
 - Undangan tidak boleh menautkan identitas ke staf lain, tenant lain, atau peran yang lebih tinggi dari yang tercantum.
 - Identitas yang sudah tertaut ke satu staf tidak otomatis tertaut ke staf lain dengan email sama; gunakan pemilih tenant atau undangan baru.
-- Pelepasan tautan hanya boleh dilakukan setelah pengguna memiliki metode login lain yang aktif, OWNER terakhir tidak boleh melepaskan seluruh metode login, dan semua sesi serta refresh token terkait identitas itu langsung dicabut.
+- Pelepasan tautan hanya boleh dilakukan setelah pengguna memiliki metode login lain yang aktif, OWNER terakhir tidak boleh melepaskan seluruh metode login, dan semua sesi aplikasi LOKA serta refresh token sesi aplikasi LOKA terkait identitas itu langsung dicabut; refresh token Google tidak pernah disimpan atau dicabut oleh aplikasi.
 - Setiap penautan dan pelepasan identitas dicatat pada audit dengan aktor, identitas, staf, tenant, dan hasilnya.
 
 ## 5. Peran dan PIN
@@ -82,7 +91,7 @@
 ## 6. Pemulihan dan alternatif email
 - Jika akun Google OWNER hilang, OWNER dapat memakai tautan email satu kali ke email terverifikasi yang tersimpan pada staf OWNER.
 - Tautan email berlaku maksimal 15 menit, hanya sekali pakai, di-hash di database, dan hanya dikirim ke email yang sudah diverifikasi.
-- Klik tautan email tidak boleh menautkan identitas Google baru secara otomatis; tautan hanya membuat sesi login alternatif.
+- Tautan email adalah alternatif login tetap untuk OWNER/MANAGER, bukan hanya pemulihan; klik tautan tidak boleh menautkan identitas Google baru secara otomatis dan hanya membuat sesi login alternatif.
 - Jika email juga hilang, pemulihan dilakukan admin platform setelah verifikasi kepemilikan usaha dengan bukti minimal berupa invoice langganan yang cocok, kontrol domain atau DNS TXT, dan konfirmasi telepon/email tenant yang terdaftar; keputusan sensitif ini memerlukan dua admin dan 2FA.
 - Admin pemulihan dapat mereset tautan Google OWNER dan menerbitkan setup token OWNER baru; token lama harus dicabut.
 - Pemulihan tidak boleh mengubah email staf, peran, atau kepemilikan tenant tanpa persetujuan eksplisit dan audit.
@@ -94,11 +103,12 @@
 ## 7. Persiapan Google Cloud
 - [ ] Buat project Google Cloud khusus LOKA dan pisahkan kredensial dev dari produksi.
 - [ ] Konfigurasikan OAuth consent screen bertipe External dengan nama aplikasi, logo, email dukungan, homepage, kebijakan privasi, dan syarat layanan.
-- [ ] Daftarkan domain pusat dan domain tenant yang diperlukan sebagai authorized domain; verifikasi kepemilikan domain di Google Search Console.
-- [ ] Tambahkan redirect URI pengembangan yang tepat untuk callback pusat lokal, tanpa wildcard subdomain.
-- [ ] Tambahkan redirect URI produksi yang tepat untuk callback pusat, tanpa wildcard subdomain.
+- [ ] Daftarkan hanya domain pusat sebagai authorized domain dan verifikasi kepemilikan domain pusat di Google Search Console; domain tenant tidak perlu didaftarkan.
+- [ ] Tambahkan redirect URI pengembangan `http://localhost:<port>/api/v1/auth/google/callback`; Google hanya menerima HTTP untuk localhost, jadi jangan memakai HTTPS lokal.
+- [ ] Tambahkan redirect URI produksi `https://auth.<BASE_DOMAIN>/api/v1/auth/google/callback`, tanpa wildcard subdomain.
 - [ ] Pastikan hanya scope `openid`, `email`, dan `profile` yang diminta; jangan menambahkan scope Gmail, Drive, atau Calendar.
 - [ ] Tambahkan test user selama status Testing, lalu lakukan uji login penuh sebelum publikasi.
+- [ ] Siapkan halaman kebijakan privasi dan syarat layanan final yang dapat diakses publik sebelum mengubah status ke Production.
 - [ ] Publish aplikasi ke Production dan selesaikan verifikasi branding bila diminta Google.
 - [ ] Simpan client ID dan client secret di secret manager produksi dan variabel lingkungan dev yang terpisah melalui `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, dan `AUTH_CENTRAL_URL`, bukan di repo atau file `.env` yang dibagikan.
 - [ ] Tetapkan siapa pemilik akun Google Cloud dan siapa yang boleh mengubah consent screen serta kredensial.
@@ -112,7 +122,7 @@
 - Gunakan TOTP sebagai metode 2FA awal dengan kode pemulihan sekali pakai yang di-hash, lalu pertimbangkan WebAuthn sebagai peningkatan.
 - Wajibkan enrollment 2FA pada login admin pertama dan gunakan sesi sementara yang belum memiliki akses sebelum verifikasi 2FA selesai.
 - Wajibkan step-up 2FA untuk aksi sensitif seperti suspend tenant, pemulihan OWNER, perubahan plan, dan pengelolaan kredensial.
-- Logout admin dan pelanggan mencabut refresh token, menghapus cookie sesi, dan membatalkan kode handoff yang belum dipakai.
+- Logout admin dan pelanggan mencabut refresh token sesi aplikasi LOKA, bukan token Google, menghapus cookie sesi, dan membatalkan kode handoff yang belum dipakai.
 - Gunakan pesan galat yang jelas untuk pengguna: akun belum terdaftar, email belum terverifikasi, login dibatalkan, dan sesi kedaluwarsa, tanpa membocorkan apakah email tertentu terdaftar.
 - Rotasi sesi setelah login, tautkan sesi ke perangkat/user agent bila memungkinkan, dan cabut sesi pada logout atau perubahan kredensial.
 - Terapkan CSP, cookie HttpOnly/Secure/SameSite, proteksi CSRF, rate limit, dan pembersihan pesan error agar tidak membocorkan detail internal.
@@ -121,23 +131,40 @@
 - Sediakan prosedur pencabutan semua sesi OWNER dan semua tautan Google saat insiden keamanan.
 
 ## 9. Keputusan dan urutan pengerjaan
-- Keputusan domain pusat autentikasi: rekomendasi `auth.<BASE_DOMAIN>` yang terpisah dari API dan subdomain tenant agar cookie, callback, dan isolasi sesi lebih jelas.
-- Keputusan PIN OWNER/MANAGER: rekomendasi Google sebagai login utama dashboard, tetapi PIN tetap aktif untuk terminal POS dan persetujuan sensitif.
-- Keputusan penyedia email transaksional: rekomendasi Amazon SES atau Resend dengan pengirim `no-reply@<domain>`, retensi log pengiriman 30 hari, dan pemantauan bounce.
-- Keputusan jenis akun Google: rekomendasi izinkan semua akun Google untuk OWNER/MANAGER, dengan verifikasi kepemilikan usaha saat pemulihan.
-- Keputusan jumlah identitas per staf: rekomendasi satu identitas Google utama per staf pada MVP, dengan kemungkinan menambah identitas kedua di fase berikutnya.
-- Keputusan perilaku multi-tenant: rekomendasi selalu tampilkan pemilih tenant eksplisit jika identitas terhubung ke lebih dari satu tenant, tanpa auto-login ke tenant terakhir.
-- Keputusan cakupan 2FA admin: rekomendasi wajib TOTP untuk semua peran admin, recovery code sekali pakai, dan WebAuthn sebagai peningkatan berikutnya.
-- Keputusan wewenang pemulihan OWNER: rekomendasi dua admin platform dengan bukti invoice, kontrol domain/DNS, dan konfirmasi kontak tenant; tidak ada self-approval.
-- Tugas 1: tambah tabel identitas global, tautan staf per tenant dengan RLS, transaksi OAuth, handoff, consent record berversi, token email, auth event, dan 2FA admin melalui migrasi terpisah; bukti berupa tes constraint unik, isolasi RLS, dan rollback migrasi.
-- Tugas 2: buat endpoint mulai OAuth pusat dengan state yang terikat browser, nonce, PKCE, dan cookie sesi; bukti berupa tes state salah, state dari browser lain, state kedaluwarsa, dan state dipakai ulang.
-- Tugas 3: pasang `openid-client` 6.8.9 dan `jose` 6.2.15, lalu buat validator ID token; bukti berupa unit test iss, aud, exp, nonce, email_verified, signature, dan alg yang salah.
-- Tugas 4: buat callback pusat, pemilih tenant, dan penolakan email auto-link; bukti berupa tes identitas belum tertaut, multi-tenant, peran ditolak, dan tidak ada sesi sebelum validasi selesai.
-- Tugas 5: buat formulir data usaha dengan CAPTCHA, rate limit, persetujuan beserta versi dokumen, dan provisioning tenant dalam satu transaksi; bukti berupa tes slug tidak valid, slug terpakai, persetujuan kosong, rollback, dan setup PIN dalam sesi yang sama.
-- Tugas 6: buat callback idempoten dan handoff ke subdomain tenant; bukti berupa tes callback dipanggil dua kali hanya membuat satu tenant, kode 60 detik, kode hash, kode sekali pakai, kode kedaluwarsa, tenant nonaktif, dan open redirect ditolak.
-- Tugas 7: buat penautan dari sesi login dan undangan sekali pakai; bukti berupa tes tidak ada tautan otomatis berdasarkan email, undangan kedaluwarsa, undangan lintas tenant, dan pencabutan sesi saat tautan diputus.
-- Tugas 8: terapkan aturan peran Google versus PIN dan pastikan Google tidak melewati PIN pada aksi sensitif; bukti berupa tes CASHIER/KITCHEN ditolak dari Google dan regresi lockout PIN tetap sama.
-- Tugas 9: buat tautan email pemulihan dan alur pemulihan manual admin dengan dua-admin approval; bukti berupa tes token sekali pakai, email tidak terdaftar tidak bocor, verifikasi bukti, dan reset OWNER teraudit.
-- Tugas 10: terapkan 2FA admin terpisah, enrollment, recovery code, step-up, dan dashboard audit; bukti berupa tes login admin tanpa 2FA ditolak dan aksi sensitif memerlukan step-up.
-- Tugas 11: buat tampilan galat dan tombol Google sesuai brand guidelines; bukti berupa tes teks galat akun belum terdaftar, email belum terverifikasi, login dibatalkan, sesi kedaluwarsa, serta snapshot tombol Google.
-- Tugas 12: tambahkan Playwright dengan penyedia OIDC palsu lokal dan JWKS buatan; bukti wajib mencakup state salah, nonce salah, aud salah, token kedaluwarsa, email_verified false, kode handoff dipakai dua kali, kode handoff kedaluwarsa, dan tujuan redirect tidak dikenal.
+
+### Keputusan yang sudah disetujui
+- Domain pusat: `auth.<BASE_DOMAIN>` terpisah dari API dan subdomain tenant.
+- Login OWNER/MANAGER: Google sebagai login utama dashboard, ditambah email tautan; PIN tetap untuk POS dan persetujuan sensitif.
+- Email transaksional: antarmuka pengirim abstrak lebih dulu, penyedia nyata (Amazon SES atau Resend) dipasang setelah keputusan pemilik produk.
+- Akun Google: semua akun Google dan Google Workspace diperbolehkan selama `email_verified` true.
+- Identitas: satu identitas Google utama per staf pada MVP.
+- Multi-tenant: pemilih tenant eksplisit setiap login, tanpa auto-login ke tenant terakhir.
+- 2FA admin: TOTP untuk semua peran admin, recovery code sekali pakai, WebAuthn menyusul.
+- Pemulihan OWNER: dua admin platform, bukti invoice, kontrol domain/DNS, dan konfirmasi kontak tenant; tanpa self-approval.
+
+### Tabel per tugas
+- Tugas 2 membuat `oauth_transactions` dan `auth_events`.
+- Tugas 4 membuat `google_identities` dan `staff_google_identities`.
+- Tugas 5 membuat `handoff_codes`.
+- Tugas 6 membuat `consent_records`.
+- Tugas 7 membuat `staff_invitations`.
+- Tugas 9a membuat `email_login_tokens`.
+- Tugas 9b membuat `owner_recovery_requests`.
+- Tugas 10 membuat `admin_mfa_credentials`.
+- Tugas 1 tidak membuat tabel fitur sekaligus; Tugas 1 hanya menyiapkan baseline migrasi, RLS, dan test harness, lalu setiap tabel dibuat pada tugas yang memakainya.
+
+### Urutan tugas dan bukti
+- Tugas 1: siapkan baseline migrasi bertahap, RLS, dan test harness tanpa membuat tabel fitur sekaligus; bukti berupa tes migrasi kosong, baseline RLS, dan rollback.
+- Tugas 0: buat penyedia OIDC palsu lokal dengan JWKS buatan sebelum Tugas 2, lalu pakai penyedia itu untuk semua tes berikutnya; bukti berupa JWKS dapat diverifikasi oleh pustaka OIDC dan endpoint discovery palsu berjalan.
+- Tugas 2: buat endpoint mulai OAuth pusat dengan state terikat browser, nonce, PKCE, `oauth_transactions`, dan `auth_events`; bukti berupa tes state salah, state dari browser lain, state kedaluwarsa, state dipakai ulang, dan rate limit.
+- Tugas 3: buat validator ID token memakai `openid-client` 6.8.9 dan `jose` 6.2.15; bukti berupa unit test signature, iss, aud, exp, nonce, email_verified, alg, dan JWKS palsu.
+- Tugas 4: buat callback pusat, `google_identities`, `staff_google_identities`, dan pemilih tenant tanpa auto-link; bukti berupa tes identitas belum tertaut, multi-tenant, peran ditolak, dan tidak ada sesi sebelum validasi selesai.
+- Tugas 5: buat serah-terima ke subdomain tenant dengan `handoff_codes`; bukti berupa tes kode 60 detik, hash, sekali pakai, terikat tenant, tenant nonaktif, open redirect ditolak, dan `tenant.localhost` di dev.
+- Tugas 6: buat formulir data usaha, CAPTCHA, rate limit, `consent_records`, dan registrasi setelah serah-terima; bukti berupa tes slug, persetujuan berversi, callback idempoten, rollback tenant, dan PIN dalam sesi yang sama.
+- Tugas 7: buat penautan dari sesi login dan undangan sekali pakai dengan `staff_invitations`; bukti berupa tes tanpa auto-link email, undangan kedaluwarsa, undangan lintas tenant, dan pencabutan sesi LOKA saat tautan diputus.
+- Tugas 8: terapkan aturan Google untuk OWNER/MANAGER dan PIN untuk CASHIER/KITCHEN; bukti berupa tes peran ditolak dari Google, Google tidak melewati PIN pada aksi sensitif, dan regresi lockout PIN.
+- Tugas 9a: buat tautan email dengan `email_login_tokens` dan antarmuka pengirim email yang versi palsunya dipakai di dev dan tes; bukti berupa tes token sekali pakai, anti-enumerasi, batas laju, dan email tidak terkirim ke penyedia nyata.
+- Tugas 9b: buat pemulihan admin dua orang dengan `owner_recovery_requests`; bukti berupa tes permintaan, bukti invoice/domain/kontak, persetujuan dua admin, penolakan self-approval, dan audit.
+- Tugas 10: terapkan 2FA admin terpisah dengan `admin_mfa_credentials`, enrollment, recovery code, dan step-up; bukti berupa tes login tanpa 2FA ditolak dan aksi sensitif memerlukan step-up.
+- Tugas 11: buat pesan galat jelas dan tombol Google sesuai brand guidelines; bukti berupa tes teks akun belum terdaftar, email belum terverifikasi, login dibatalkan, sesi kedaluwarsa, dan snapshot tombol.
+- Tugas 12: tinggal tes end-to-end di browser memakai penyedia OIDC palsu dari Tugas 0; bukti wajib mencakup state salah, nonce salah, aud salah, token kedaluwarsa, email_verified false, handoff dipakai dua kali, handoff kedaluwarsa, dan tujuan redirect tidak dikenal.
