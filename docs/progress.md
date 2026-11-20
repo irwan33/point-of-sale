@@ -80,3 +80,9 @@
 - Bukti: `apps/api/test/rls-baseline.test.ts` 2 lulus; tenant context hanya membaca staf tenant aktif dan tenant acak tidak melihat staf tenant lain.
 - Guard: lint/typecheck lulus; suite penuh API 179, Shared 80, Web 14, Admin 5, UI 5; total 283.
 - Keputusan: baseline memakai test RLS yang ada tanpa membuat tabel fitur baru.
+
+## B2 — OAuth start dan transaksi
+- Migrasi baru: `oauth_transactions` dan `auth_events`.
+- Endpoint: `GET /api/v1/auth/google/start` membuat state, nonce, PKCE, cookie HttpOnly, transaksi hash, dan redirect authorization.
+- Tes: `apps/api/test/google-oauth-start.test.ts` 3 lulus (redirect/PKCE/cookie, state salah/kedaluwarsa/pakai ulang, rate limit).
+- Guard: lint/typecheck/build root lulus; suite API 182, Shared 80, Web 14, Admin 5, UI 5; total 286.

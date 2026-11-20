@@ -12,6 +12,11 @@ export const envSchema = z.object({
   ADMIN_JWT_EXPIRES_IN: z.string().min(1).default('15m'),
   REFRESH_TOKEN_DAYS: z.coerce.number().int().min(1).max(365).default(30),
   CORS_ORIGIN: z.string().default(''),
+  GOOGLE_ISSUER: z.string().url().default('https://accounts.google.com'),
+  GOOGLE_CLIENT_ID: z.string().default(''),
+  GOOGLE_CLIENT_SECRET: z.string().default(''),
+  GOOGLE_REDIRECT_URI: z.string().url().default('http://localhost:3000/api/v1/auth/google/callback'),
+  AUTH_CENTRAL_URL: z.string().url().default('http://localhost:3000'),
   PUBLIC_APP_URL: z.string().url().default('http://localhost:3000'),
   COOKIE_SECURE: z
     .enum(['true', 'false'])

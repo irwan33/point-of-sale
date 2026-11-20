@@ -1514,3 +1514,31 @@ model NewsletterSubscriber {
 
   @@map("newsletter_subscribers")
 }
+
+model OAuthTransaction {
+  id         String    @id @default(uuid()) @db.Uuid
+  stateHash  String    @unique @map("state_hash") @db.VarChar(64)
+  nonce      String    @db.VarChar(128)
+  mode       String    @db.VarChar(20)
+  tenantSlug String?   @map("tenant_slug") @db.VarChar(63)
+  expiresAt  DateTime  @map("expires_at") @db.Timestamptz(3)
+  usedAt     DateTime? @map("used_at") @db.Timestamptz(3)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([expiresAt])
+  @@map("oauth_transactions")
+}
+
+model AuthEvent {
+  id         String   @id @default(uuid()) @db.Uuid
+  eventType  String   @map("event_type") @db.VarChar(80)
+  outcome    String   @db.VarChar(20)
+  tenantSlug String?  @map("tenant_slug") @db.VarChar(63)
+  identityId String?  @map("identity_id") @db.Uuid
+  staffId    String?  @map("staff_id") @db.Uuid
+  metadata   Json?
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([createdAt])
+  @@map("auth_events")
+}
