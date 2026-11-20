@@ -92,3 +92,8 @@
 - Tes endpoint: `apps/api/test/google-oauth-callback.test.ts` 4 lulus; mencakup signature salah, kid asing, alg none, alg confusion, nonce/aud/iss/exp/email/sub/email/azp/iat salah, state salah, code dipakai dua kali, dan transaksi kedaluwarsa.
 - Guard: lint/typecheck/build root lulus; suite API 186, Shared 80, Web 14, Admin 5, UI 5; total 290.
 - Penyimpangan: callback saat ini hanya mengembalikan `{ validated, sub }`; penautan identitas dan sesi tenant tetap menjadi Tugas 4.
+
+## Status Fase B
+- Tugas B1, B2, B3 selesai; dihentikan setelah tiga tugas sesuai instruksi sesi.
+- Fase C belum dimulai; branch `deps/wave-2` belum dibuat.
+- Menunggu: Tugas 4 (identitas/tautan/pemilih tenant), Tugas 5 handoff, registrasi, tautan email, 2FA admin, pemulihan, brand, dan E2E.
