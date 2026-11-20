@@ -1,5 +1,6 @@
 import { CustomerApp } from '@/components/customer/customer-app';
 
-export default function TableMenuPage({ params }: { params: { token: string } }) {
-  return <CustomerApp mode="QR" token={params.token} />;
+export default async function TableMenuPage({ params }: { params: Promise<{ token: string }> }) {
+  const { token } = await params;
+  return <CustomerApp mode="QR" token={token} />;
 }
