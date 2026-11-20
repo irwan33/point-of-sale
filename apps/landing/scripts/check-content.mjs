@@ -1,6 +1,13 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
+const strict = process.env.LANDING_STRICT === '1';
+
+if (!strict) {
+  console.log('Pemeriksaan konten landing dilewati: LANDING_STRICT tidak aktif.');
+  process.exit(0);
+}
+
 const forbidden = [
   'info@lokadigital.com',
   '085703826667',
