@@ -17,6 +17,8 @@ export const envSchema = z.object({
   GOOGLE_CLIENT_SECRET: z.string().default(''),
   GOOGLE_REDIRECT_URI: z.string().url().default('http://localhost:3000/api/v1/auth/google/callback'),
   AUTH_CENTRAL_URL: z.string().url().default('http://localhost:3000'),
+  FAKE_OIDC_PROVIDER: z.enum(['true', 'false']).default('false').transform((value) => value === 'true'),
+  FAKE_EMAIL_SENDER: z.enum(['true', 'false']).default('false').transform((value) => value === 'true'),
   PUBLIC_APP_URL: z.string().url().default('http://localhost:3000'),
   COOKIE_SECURE: z
     .enum(['true', 'false'])
@@ -45,10 +47,18 @@ export type Env = z.infer<typeof envSchema> & { domain: DomainConfig };
 
 let cachedEnv: Env | null = null;
 
+export function assertNoFakeProviders(env: { NODE_ENV: string; FAKE_OIDC_PROVIDER: boolean; FAKE_EMAIL_SENDER: boolean }): void {
+  if (env.NODE_ENV === 'production' && (env.FAKE_OIDC_PROVIDER || env.FAKE_EMAIL_SENDER)) {
+    throw new Error('Penyedia palsu tidak boleh diaktifkan di produksi.');
+  }
+}
+
 export function getEnv(): Env {
   if (!cachedEnv) {
+    const parsed = envSchema.parse(process.env);
+    assertNoFakeProviders(parsed);
     cachedEnv = {
-      ...envSchema.parse(process.env),
+      ...parsed,
       domain: parseDomainConfig(process.env),
     };
   }

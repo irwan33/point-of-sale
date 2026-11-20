@@ -1542,3 +1542,15 @@ model AuthEvent {
   @@index([createdAt])
   @@map("auth_events")
 }
+
+model RegistrationDraft {
+  id        String   @id @default(uuid()) @db.Uuid
+  email     String   @db.VarChar(200)
+  googleSub String?  @map("google_sub") @db.VarChar(255)
+  data      Json?
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(3)
+
+  @@index([expiresAt])
+  @@map("registration_drafts")
+}

@@ -66,6 +66,16 @@ describe.runIf(dbAvailable)('newsletter publik', () => {
     expect(stored?.source).toBe('landing_footer');
   });
 
+  it('menolak body publik di atas 16 KB', async () => {
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/v1/public/newsletter',
+      headers: { host: 'localhost', 'content-type': 'application/json' },
+      payload: JSON.stringify({ email: 'large@example.com', consent: true, website: 'a'.repeat(20_000) }),
+    });
+    expect(response.statusCode).toBe(413);
+  });
+
   it('menolak honeypot terisi', async () => {
     expect(
       (await subscribe(`${prefix}honeypot@example.com`, { website: 'https://bot.example' })).statusCode,

@@ -14,6 +14,7 @@ import { badRequest, rateLimited } from '../../lib/errors';
 import { success } from '../../lib/http';
 import { prismaAdmin } from '../../lib/prisma';
 import { createOAuthNonce, createOAuthState, storeOAuthTransaction } from '../../lib/oauth-transactions';
+import { serializeOAuthCookie } from '../../lib/oauth-cookie';
 import type { AppInstance } from '../../types';
 
 const startAttempts = new Map<string, { count: number; resetAt: number }>();
@@ -39,6 +40,7 @@ export async function googleAuthRoutes(app: AppInstance): Promise<void> {
   app.get(
     '/auth/google/start',
     {
+      bodyLimit: 16 * 1024,
       schema: { tags: ['Auth'], summary: 'Mulai login Google', querystring: startQuerySchema },
 
     },
@@ -86,14 +88,10 @@ export async function googleAuthRoutes(app: AppInstance): Promise<void> {
         .setProtectedHeader({ alg: 'HS256' })
         .setExpirationTime('10m')
         .sign(new TextEncoder().encode(env.JWT_SECRET));
-      const secure = env.NODE_ENV === 'production' ? '; Secure' : '';
-      reply.header(
-        'set-cookie',
-        `google_oauth=${cookie}; Path=/; HttpOnly; SameSite=Lax; Max-Age=600${secure}`,
-      );
+      reply.header('set-cookie', serializeOAuthCookie(cookie, env.NODE_ENV === 'production'));
       return reply.redirect(authorization.toString());
     },
   );
 
-  app.get('/auth/google/health', async () => success({ ready: true }));
+  app.get('/auth/google/health', { bodyLimit: 16 * 1024 }, async () => success({ ready: true }));
 }

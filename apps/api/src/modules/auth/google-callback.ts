@@ -8,7 +8,7 @@ import {
 } from 'openid-client';
 
 import { getEnv } from '../../env';
-import { badRequest, unauthorized } from '../../lib/errors';
+import { badRequest, notFound, unauthorized } from '../../lib/errors';
 import { success } from '../../lib/http';
 import { consumeOAuthTransaction } from '../../lib/oauth-transactions';
 import type { AppInstance } from '../../types';
@@ -27,12 +27,19 @@ function cookieValue(header: string | undefined, name: string): string | null {
   return null;
 }
 
+export function assertTemporaryCallbackAllowed(nodeEnv: string): void {
+  if (nodeEnv === 'production') {
+    throw notFound('Callback Google belum tersedia di produksi.');
+  }
+}
+
 export async function googleCallbackRoutes(app: AppInstance): Promise<void> {
   app.get(
     '/auth/google/callback',
-    { schema: { tags: ['Auth'], summary: 'Callback Google', querystring: callbackSchema } },
+    { bodyLimit: 16 * 1024, schema: { tags: ['Auth'], summary: 'Callback Google', querystring: callbackSchema } },
     async (request) => {
       const env = getEnv();
+      assertTemporaryCallbackAllowed(env.NODE_ENV);
       const cookie = cookieValue(request.headers.cookie, 'google_oauth');
       if (!cookie) throw badRequest('Sesi OAuth tidak ditemukan.');
       let session: { state?: string; nonce?: string; codeVerifier?: string };

@@ -97,3 +97,30 @@
 - Tugas B1, B2, B3 selesai; dihentikan setelah tiga tugas sesuai instruksi sesi.
 - Fase C belum dimulai; branch `deps/wave-2` belum dibuat.
 - Menunggu: Tugas 4 (identitas/tautan/pemilih tenant), Tugas 5 handoff, registrasi, tautan email, 2FA admin, pemulihan, brand, dan E2E.
+
+## Penutup B2/B3 — matriks kasus negatif
+- state salah -> `menolak state salah` -> endpoint callback.
+- state beda browser -> `menolak state dari browser lain` -> endpoint callback.
+- transaksi kedaluwarsa -> `menolak transaksi kedaluwarsa` -> endpoint callback.
+- kode dipakai ulang -> `menolak authorization code yang dipakai dua kali` -> endpoint callback.
+- iss salah -> `menolak iss salah` -> endpoint callback.
+- aud salah -> `menolak aud salah` -> endpoint callback.
+- exp lampau -> `menolak token kedaluwarsa` -> endpoint callback.
+- nonce hilang -> `menolak nonce hilang` -> endpoint callback.
+- nonce salah -> `menolak nonce salah` -> endpoint callback.
+- email_verified false -> `menolak email_verified false` -> endpoint callback.
+- tanda tangan salah -> `menolak tanda tangan salah` -> endpoint callback.
+- alg none -> `menolak alg none` -> endpoint callback.
+- sub hilang -> `menolak sub hilang` -> endpoint callback.
+- email hilang -> `menolak email hilang` -> endpoint callback.
+- azp salah -> `menolak azp salah saat aud berupa array` -> endpoint callback.
+- iat masa depan -> `menolak iat di masa depan` -> endpoint callback.
+- selisih jam >60 detik -> `menolak selisih jam lebih dari 60 detik` -> endpoint callback.
+- kid tidak dikenal -> `menolak kid tidak dikenal` -> endpoint callback.
+- alg confusion -> `menolak alg confusion HS256 dengan kunci publik` -> endpoint callback.
+- Cookie OAuth: `Path=/api/v1/auth/google/callback`, HttpOnly, SameSite=Lax, Max-Age=600, host-only, Secure di produksi; tes header `membuat cookie Secure di produksi` dan pemeriksaan Set-Cookie endpoint start.
+- Klien HTTP tes tidak menegakkan SameSite; E2E browser Tugas 11 wajib menguji alur redirect lintas situs.
+- Pembersihan: `apps/api/test/auth-cleanup.test.ts` 1 lulus; cron didokumentasikan di `docs/auth-cleanup.md`.
+- Guard produksi: callback sementara menolak `NODE_ENV=production`; tidak ada log kode/token/sub di modul OAuth.
+- Batas body publik 16 KB untuk start/callback/newsletter; tes newsletter >16 KB menghasilkan 413.
+- Penyedia palsu OIDC/email ditolak oleh `assertNoFakeProviders` saat produksi; tes 3 lulus.

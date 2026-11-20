@@ -11,7 +11,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:oidc": "vitest run --config vitest.oidc.config.ts"
+    "test:oidc": "vitest run --config vitest.oidc.config.ts",
+    "cleanup:auth": "tsx scripts/cleanup-auth.ts"
   },
   "dependencies": {
     "@fastify/cors": "^11.0.0",

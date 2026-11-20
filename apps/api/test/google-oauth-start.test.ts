@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app';
 import { resetEnvCache } from '../src/env';
 import { consumeOAuthTransaction, createOAuthState, hashOAuthState, storeOAuthTransaction } from '../src/lib/oauth-transactions';
+import { serializeOAuthCookie } from '../src/lib/oauth-cookie';
 import { prismaAdmin } from '../src/lib/prisma';
 import { FakeOidcProvider } from './oidc/fake-provider';
 
@@ -47,12 +48,23 @@ describe('mulai OAuth Google', () => {
     expect(location.searchParams.get('code_challenge_method')).toBe('S256');
     expect(location.searchParams.get('code_challenge')).toBeTruthy();
     expect(nonce).toBeTruthy();
-    expect(response.headers['set-cookie']).toMatch(/google_oauth=.+HttpOnly/);
+    const cookieHeader = response.headers['set-cookie'] as string;
+    expect(cookieHeader).toMatch(/google_oauth=.+HttpOnly/);
+    expect(cookieHeader).toContain('SameSite=Lax');
+    expect(cookieHeader).toContain('Path=/api/v1/auth/google/callback');
+    expect(cookieHeader).toContain('Max-Age=600');
+    expect(cookieHeader).not.toContain('Domain=');
+    expect(cookieHeader).not.toContain('Secure');
     const transaction = await prismaAdmin.oAuthTransaction.findUnique({
       where: { stateHash: hashOAuthState(state) },
     });
     expect(transaction?.mode).toBe('REGISTER');
     expect(transaction?.nonce).toBe(nonce);
+  });
+
+  it('membuat cookie Secure di produksi', () => {
+    expect(serializeOAuthCookie('token', true)).toContain('; Secure');
+    expect(serializeOAuthCookie('token', false)).not.toContain('; Secure');
   });
 
   it('menolak state salah, kedaluwarsa, dan pemakaian kedua', async () => {

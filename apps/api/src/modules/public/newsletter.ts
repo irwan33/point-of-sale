@@ -27,6 +27,7 @@ export async function newsletterRoutes(app: AppInstance): Promise<void> {
   app.post(
     '/public/newsletter',
     {
+      bodyLimit: 16 * 1024,
       schema: {
         tags: ['Public'],
         summary: 'Daftar newsletter',
