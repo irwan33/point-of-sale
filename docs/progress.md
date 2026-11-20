@@ -75,3 +75,8 @@
 - Peringatan `pnpm install`: `unmet peer @playwright/test@^1.51.1: found 1.49.1` dari Next 15.5.29.
 - Tidak ada peringatan peer React 18 dari Next 15.5.29.
 - Fase A ditutup; commit laporan ini menjadi hash butir g.
+
+## B1 — Baseline migrasi dan RLS
+- Bukti: `apps/api/test/rls-baseline.test.ts` 2 lulus; tenant context hanya membaca staf tenant aktif dan tenant acak tidak melihat staf tenant lain.
+- Guard: lint/typecheck lulus; suite penuh API 179, Shared 80, Web 14, Admin 5, UI 5; total 283.
+- Keputusan: baseline memakai test RLS yang ada tanpa membuat tabel fitur baru.
