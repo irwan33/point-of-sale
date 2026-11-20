@@ -86,3 +86,9 @@
 - Endpoint: `GET /api/v1/auth/google/start` membuat state, nonce, PKCE, cookie HttpOnly, transaksi hash, dan redirect authorization.
 - Tes: `apps/api/test/google-oauth-start.test.ts` 3 lulus (redirect/PKCE/cookie, state salah/kedaluwarsa/pakai ulang, rate limit).
 - Guard: lint/typecheck/build root lulus; suite API 182, Shared 80, Web 14, Admin 5, UI 5; total 286.
+
+## B3 — Validator dan callback OIDC
+- Endpoint: `GET /api/v1/auth/google/callback` menukar code, memvalidasi signature/JWKS, `iss`, `aud`, `exp`, `nonce`, `email_verified`, `sub`, `email`, `azp`, dan `iat`.
+- Tes endpoint: `apps/api/test/google-oauth-callback.test.ts` 4 lulus; mencakup signature salah, kid asing, alg none, alg confusion, nonce/aud/iss/exp/email/sub/email/azp/iat salah, state salah, code dipakai dua kali, dan transaksi kedaluwarsa.
+- Guard: lint/typecheck/build root lulus; suite API 186, Shared 80, Web 14, Admin 5, UI 5; total 290.
+- Penyimpangan: callback saat ini hanya mengembalikan `{ validated, sub }`; penautan identitas dan sesi tenant tetap menjadi Tugas 4.

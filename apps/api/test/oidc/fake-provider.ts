@@ -79,6 +79,7 @@ export class FakeOidcProvider {
   private activeKey: FakeKey | null = null;
   private codes = new Map<string, AuthorizationCode>();
   private claims: IdTokenOverrides = {};
+  private tokenOverrides: IdTokenOverrides = {};
 
   constructor(options: FakeOidcOptions = {}) {
     this.clientId = options.clientId ?? 'fake-client';
@@ -113,6 +114,10 @@ export class FakeOidcProvider {
   get activeKid(): string {
     if (!this.activeKey) throw new Error('Provider belum berjalan.');
     return this.activeKey.kid;
+  }
+
+  setTokenOverrides(claims: IdTokenOverrides): void {
+    this.tokenOverrides = claims;
   }
 
   setClaims(claims: IdTokenOverrides): void {
@@ -268,7 +273,9 @@ export class FakeOidcProvider {
     const authorization = request.headers.authorization;
     if (authorization?.startsWith('Basic ')) {
       const decoded = Buffer.from(authorization.slice(6), 'base64').toString('utf8');
-      const [clientId, clientSecret] = decoded.split(':');
+      const [rawClientId, rawClientSecret] = decoded.split(':');
+      const clientId = rawClientId ? decodeURIComponent(rawClientId) : undefined;
+      const clientSecret = rawClientSecret ? decodeURIComponent(rawClientSecret) : undefined;
       if (clientId && clientSecret) {
         params.set('client_id', clientId);
         params.set('client_secret', clientSecret);
@@ -302,6 +309,7 @@ export class FakeOidcProvider {
     const idToken = await this.createIdToken({
       nonce: record.nonce,
       aud: record.clientId,
+      ...this.tokenOverrides,
     });
     this.json(response, {
       access_token: 'fake-access-token',
