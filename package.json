@@ -26,7 +26,8 @@
     "db:rls:setup": "dotenv -e .env -- pnpm --filter @pos/db run rls:setup",
     "dev:proxy": "pnpm --filter @pos/shared build && dotenv -e .env -- node scripts/dev-proxy.mjs",
     "test:e2e": "playwright test",
-    "test:e2e:headed": "playwright test --headed"
+    "test:e2e:headed": "playwright test --headed",
+    "test:routing": "node scripts/verify-routing.mjs"
   },
   "devDependencies": {
     "@playwright/test": "1.49.1",
