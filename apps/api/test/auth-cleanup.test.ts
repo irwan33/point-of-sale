@@ -28,8 +28,8 @@ describe('pembersihan data autentikasi', () => {
     });
     await prismaAdmin.registrationDraft.createMany({
       data: [
-        { email: 'cleanup@example.test', expiresAt: new Date(now.getTime() - 60_000) },
-        { email: 'cleanup@example.test', expiresAt: new Date(now.getTime() + 60_000) },
+        { tokenHash: randomUUID().replaceAll('-', ''), email: 'cleanup@example.test', expiresAt: new Date(now.getTime() - 60_000) },
+        { tokenHash: randomUUID().replaceAll('-', ''), email: 'cleanup@example.test', expiresAt: new Date(now.getTime() + 60_000) },
       ],
     });
 
