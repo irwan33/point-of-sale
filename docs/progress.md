@@ -44,3 +44,7 @@
 - Branch: `deps/next-15` berisi seluruh hasil Fase A; `feat/login-google` dibuat dari hasil Fase A dan belum memiliki perubahan Fase B.
 - Tindakan berikutnya: lanjutkan dari `feat/login-google` untuk Tugas 1 Fase B, lalu buat `deps/wave-2` dari hasil Fase B.
 - Menunggu tindakan pemilik: kredensial Google Cloud, teks privasi/terms final, penyedia email, serta keputusan zod, xlsx, dan Prisma/deepmerge-ts.
+
+## Penutup A-a — Audit setelah Next 15
+- Critical 5: `jspdf` `GHSA-f8cm-6447-x5h2` web runtime; `jspdf` `GHSA-wfv2-pwc8-crg5` web runtime; `vitest` `GHSA-5xrq-8626-4rwp` dev-only; `tinypool` `GHSA-5gmw-xhrv-c9v3` dev-only; `tinypool` `GHSA-85c8-ppgw-ccpr` dev-only.
+- High 18: `jspdf` `GHSA-w532-jxjh-hjhj`, `GHSA-8mvj-3j78-4qmw`, `GHSA-pqxr-3g65-p328`, `GHSA-95fx-jjr5-f39c`, `GHSA-9vjf-qc39-jprp`, `GHSA-67pg-wm7f-q7fj`, `GHSA-p5xg-68wr-hm3m`, `GHSA-7x6v-j9x4-qf24` (web runtime); `xlsx` `GHSA-4r6h-8v6p-xvw6`, `GHSA-5pgg-2g8v-p4x9` (web runtime); `playwright` `GHSA-7mvr-c777-76hp` (dev); `glob` `GHSA-5j98-mcp5-4vw2` (dev); `postcss` `GHSA-6g55-p6wh-862q`, `GHSA-r28c-9q8g-f849` (build); `zod` `GHSA-mrhx-c7xc-m3w5` (runtime); `deepmerge-ts` `GHSA-ggr8-5vv4-36mx`, `effect` `GHSA-7589-6fvf-x4pw` (Prisma tooling); `vite` `GHSA-587h-7wmj-h5pm` (dev).
