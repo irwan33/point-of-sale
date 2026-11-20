@@ -8,3 +8,33 @@
 - Tes: suite penuh 279 lulus; lint dan typecheck lulus; `next build` tiga app lulus.
 - Penyimpangan: `pnpm --filter @pos/landing build` tetap gagal di guard konten karena placeholder lama `ISI SENDIRI`, `EMAIL_ANDA`, `NOMOR_TELEPON`; `next build` landing lulus.
 - Menunggu tindakan: isi teks/harga/telepon landing atau setujui guard konten sebelum build produksi landing.
+
+## A2 — Upgrade Next 15.5.29
+- Commit: `a21c6c2`.
+- Breaking change relevan: React 18 masih memenuhi peer `^18.2.0`; `params` dynamic route menjadi Promise dan sudah diperbaiki; `cookies`/`headers` tidak dipakai; `next lint` masih berjalan tetapi deprecated; cache default tidak memerlukan perubahan.
+- Perubahan: `next` 15.5.29 persis di web/admin/landing; `app/m/[token]/page.tsx` memakai `await params`.
+- Bukti build: web, admin, landing `next build` lulus.
+- Tes: suite penuh 279 lulus; lint/typecheck lulus.
+- Penyimpangan: `pnpm --filter @pos/landing build` tetap gagal karena guard placeholder landing; kompilasi Next lulus.
+
+## A3 — Verifikasi Next 15 dan routing
+- Commit: `e1f63bd`.
+- `curl -sI` image optimizer sesudah: web 404, admin 404, landing 404.
+- Routing: domain utama 307 -> `http://127.0.0.1:3300/` lalu 200; tenant `kopisore.localhost` 307 ke `/login` lalu 200; tenant unknown 404; `bakmi-aceng.localhost` SUSPENDED 403; `/setup-owner?token=x` 200.
+- Perubahan: middleware web memeriksa `/api/v1/public/store` untuk root tenant dan mengembalikan 404/403 sebelum redirect login.
+- Playwright landing: 13 lulus, 1 dilewati.
+- Build tiga app: lulus (`next build`), suite penuh 279 lulus.
+- Catatan: `next build` landing lulus, guard konten landing tetap gagal karena placeholder lama.
+
+## A4 — Audit setelah Next 15
+- `pnpm audit` root: 0 info, 8 low, 29 moderate, 18 high, 5 critical; exit 1.
+- High/critical tersisa: `jspdf`, `xlsx`, `playwright`, `postcss`, `glob`, `vitest`, `tinypool`, `vite`, `zod`, `deepmerge-ts`, `effect`.
+- `postcss` dan `glob` belum teratasi; kandidat override dipertahankan, tidak dihapus.
+
+## A5 — Koreksi catatan audit
+- `jspdf` di `apps/web/lib/financial-export.ts` memakai `new jsPDF`, `setFontSize`, `text`, `splitTextToSize`, `addPage`, dan `save`; tidak memakai `html`, `addImage`, `addJS`, `addMetadata`, `loadFile`, `output`, atau `createAnnotation`.
+- `xlsx` hanya memakai `book_new`, `aoa_to_sheet`, `book_append_sheet`, `writeFile`; tidak membaca file pengguna.
+- Advisory `zod` menyangkut array tanpa batas panjang; codebase memakai sejumlah `z.array` tanpa `max`, sehingga jalur validasi runtime relevan dan belum di-upgrade.
+
+## A6 — Validator selisih jam
+- Tes: `menolak token tanpa sub atau email, azp salah, dan iat terlalu jauh di masa depan`; memeriksa `iat` lebih dari 60 detik di masa depan.
