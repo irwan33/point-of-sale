@@ -17,3 +17,10 @@
 - Aplikasi memetakan host `<slug>.<BASE_DOMAIN>` ke tenant dari database pada setiap request; tidak ada daftar tenant yang dimuat saat startup, jadi tenant baru langsung dikenali setelah transaksi pembuatan selesai.
 - Status `SUSPENDED`/`TERMINATED` ditolak dengan pesan tenant tidak aktif; tenant `TRIAL`, `ACTIVE`, dan `OVERDUE` tetap dapat membuka halaman sesuai entitlement.
 - Admin menampilkan URL subdomain dan status OWNER setelah tenant dibuat; tautan setup PIN OWNER dapat dibuat ulang dari detail tenant.
+
+## Landing apex
+
+- Di dev, `http://localhost:3000/` boleh melakukan `307` ke `http://127.0.0.1:3300/` karena landing berjalan sebagai proses terpisah.
+- Di produksi, reverse proxy harus mengarahkan host apex langsung ke upstream landing dan meneruskan `Host` asli; jangan mengarahkan pengunjung ke `localhost` atau port internal.
+- Konfigurasi Caddy produksi: host apex `{$BASE_DOMAIN}` diarahkan ke service landing (misalnya `landing:3300`), sedangkan subdomain tenant tetap ke `web:3000` dan subdomain admin ke `admin-web:3200`.
+- Jika root `apps/web` terbuka di produksi tanpa rewrite apex, halaman mengembalikan `404`; `307` ke port lokal hanya diizinkan saat `PUBLIC_APP_URL` ber-host localhost/127.0.0.1.

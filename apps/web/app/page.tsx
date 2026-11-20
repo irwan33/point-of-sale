@@ -1,7 +1,19 @@
-import { redirect } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 
 export const dynamic = 'force-dynamic';
 
+function isLocalAppUrl(value: string): boolean {
+  try {
+    const host = new URL(value).hostname;
+    return host === 'localhost' || host === '127.0.0.1';
+  } catch {
+    return false;
+  }
+}
+
 export default function RootPage() {
-  redirect(process.env.LANDING_URL ?? 'http://127.0.0.1:3300/');
+  if (!isLocalAppUrl(process.env.PUBLIC_APP_URL ?? '')) {
+    notFound();
+  }
+  redirect('http://127.0.0.1:3300/');
 }
