@@ -38,3 +38,9 @@
 
 ## A6 — Validator selisih jam
 - Tes: `menolak token tanpa sub atau email, azp salah, dan iat terlalu jauh di masa depan`; memeriksa `iat` lebih dari 60 detik di masa depan.
+
+## Status penghentian sesi
+- Fase A selesai sampai A6; Fase B dan Fase C belum dimulai karena batas konteks sesi.
+- Branch: `deps/next-15` berisi seluruh hasil Fase A; `feat/login-google` dibuat dari hasil Fase A dan belum memiliki perubahan Fase B.
+- Tindakan berikutnya: lanjutkan dari `feat/login-google` untuk Tugas 1 Fase B, lalu buat `deps/wave-2` dari hasil Fase B.
+- Menunggu tindakan pemilik: kredensial Google Cloud, teks privasi/terms final, penyedia email, serta keputusan zod, xlsx, dan Prisma/deepmerge-ts.
