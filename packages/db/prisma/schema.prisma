@@ -1545,6 +1545,7 @@ model AuthEvent {
 
 model RegistrationDraft {
   id        String   @id @default(uuid()) @db.Uuid
+  tokenHash String   @unique @map("token_hash") @db.VarChar(64)
   email     String   @db.VarChar(200)
   googleSub String?  @map("google_sub") @db.VarChar(255)
   data      Json?
@@ -1553,6 +1554,17 @@ model RegistrationDraft {
 
   @@index([expiresAt])
   @@map("registration_drafts")
+}
+
+model ConsentRecord {
+  id             String   @id @default(uuid()) @db.Uuid
+  tenantId       String   @map("tenant_id") @db.Uuid
+  identityId     String   @map("identity_id") @db.Uuid
+  consentVersion String   @map("consent_version") @db.VarChar(40)
+  acceptedAt     DateTime @default(now()) @map("accepted_at") @db.Timestamptz(3)
+
+  @@index([tenantId])
+  @@map("consent_records")
 }
 
 model GoogleIdentity {
@@ -1578,4 +1590,19 @@ model StaffGoogleIdentity {
   @@index([tenantId])
   @@index([staffId])
   @@map("staff_google_identities")
+}
+
+model HandoffCode {
+  id         String    @id @default(uuid()) @db.Uuid
+  codeHash   String    @unique @map("code_hash") @db.VarChar(64)
+  identityId String    @map("identity_id") @db.Uuid
+  staffId    String    @map("staff_id") @db.Uuid
+  tenantId   String    @map("tenant_id") @db.Uuid
+  tenantSlug String    @map("tenant_slug") @db.VarChar(63)
+  expiresAt  DateTime  @map("expires_at") @db.Timestamptz(3)
+  usedAt     DateTime? @map("used_at") @db.Timestamptz(3)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([expiresAt])
+  @@map("handoff_codes")
 }

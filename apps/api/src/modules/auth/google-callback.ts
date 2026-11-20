@@ -1,3 +1,5 @@
+import { createHash, randomBytes } from 'node:crypto';
+
 import { z } from 'zod';
 import { createRemoteJWKSet, jwtVerify } from 'jose';
 import {
@@ -122,7 +124,17 @@ export async function googleCallbackRoutes(app: AppInstance): Promise<void> {
         data: { eventType: 'GOOGLE_CALLBACK', outcome: 'SUCCESS', identityId: identity.id },
       });
       if (transaction.mode === 'REGISTER') {
-        return success({ status: 'REGISTRATION', identityId: identity.id });
+        const draftToken = randomBytes(32).toString('base64url');
+        await prismaAdmin.registrationDraft.create({
+          data: {
+            tokenHash: createHash('sha256').update(draftToken).digest('hex'),
+            email: identity.email,
+            googleSub: identity.googleSub,
+            data: { identityId: identity.id },
+            expiresAt: new Date(Date.now() + 24 * 60 * 60_000),
+          },
+        });
+        return success({ status: 'REGISTRATION', identityId: identity.id, draftToken });
       }
       const links = await prismaAdmin.staffGoogleIdentity.findMany({
         where: { identityId: identity.id },
@@ -142,13 +154,32 @@ export async function googleCallbackRoutes(app: AppInstance): Promise<void> {
           member.tenant.status !== 'TERMINATED',
       );
       if (eligible.length === 0) throw unauthorized('Akun Google tidak memiliki akses dashboard.');
-      const tenants = new Map<string, string>();
-      for (const member of eligible) tenants.set(member.tenant.slug, member.tenant.name);
-      return success({
-        status: 'TENANTS',
-        identityId: identity.id,
-        tenants: [...tenants].map(([slug, name]) => ({ slug, name })),
+      const tenants = new Map<string, { id: string; name: string; member: (typeof eligible)[number] }>();
+      for (const member of eligible) {
+        if (!tenants.has(member.tenant.slug)) {
+          tenants.set(member.tenant.slug, { id: member.tenantId, name: member.tenant.name, member });
+        }
+      }
+      if (tenants.size > 1) {
+        return success({
+          status: 'TENANTS',
+          identityId: identity.id,
+          tenants: [...tenants].map(([slug, value]) => ({ slug, name: value.name })),
+        });
+      }
+      const [slug, selected] = [...tenants][0]!;
+      const code = randomBytes(32).toString('base64url');
+      await prismaAdmin.handoffCode.create({
+        data: {
+          codeHash: createHash('sha256').update(code).digest('hex'),
+          identityId: identity.id,
+          staffId: selected.member.id,
+          tenantId: selected.id,
+          tenantSlug: slug,
+          expiresAt: new Date(Date.now() + 60_000),
+        },
       });
+      return success({ status: 'HANDOFF', tenantSlug: slug, code });
     },
   );
 }

@@ -16,6 +16,8 @@ import { assertFeature, getEntitlements } from './lib/entitlements';
 import { authRoutes } from './modules/auth/routes';
 import { googleAuthRoutes } from './modules/auth/google';
 import { googleCallbackRoutes } from './modules/auth/google-callback';
+import { googleHandoffRoutes } from './modules/auth/google-handoff';
+import { googleRegisterRoutes } from './modules/auth/google-register';
 import { billingRoutes } from './modules/billing/routes';
 import { categoryRoutes } from './modules/categories/routes';
 import { channelRoutes } from './modules/channels/routes';
@@ -209,6 +211,8 @@ export async function registerRoutes(app: AppInstance): Promise<void> {
   await authRoutes(app);
   await googleAuthRoutes(app);
   await googleCallbackRoutes(app);
+  await googleHandoffRoutes(app);
+  await googleRegisterRoutes(app);
   await entitlementRoutes(app);
   await billingRoutes(app);
   await adminAuthRoutes(app);

@@ -131,3 +131,16 @@
 - Tes: `apps/api/test/google-identity.test.ts` 4 lulus (belum tertaut, multi-tenant, CASHIER ditolak, tenant SUSPENDED ditolak).
 - Guard: lint/typecheck/build root lulus; suite API 212, Shared 80, Web 14, Admin 5, UI 5; total 316.
 - Penyimpangan: pemilih tenant masih berupa data JSON; halaman/browser picker masuk Tugas 11.
+
+## B5 — Handoff subdomain tenant
+- Migrasi baru: `handoff_codes`.
+- Callback satu tenant membuat kode 60 detik ber-hash; endpoint `POST /api/v1/auth/google/handoff` menukar kode menjadi sesi tenant.
+- Tes: `apps/api/test/google-handoff.test.ts` 3 lulus (kode dipakai dua kali, tenant mismatch, kedaluwarsa, SUSPENDED 403).
+- Penyimpangan: respons callback masih JSON berisi `code`; redirect/browser handoff masuk Tugas 11.
+
+## B6 — Registrasi tenant
+- Migrasi baru: `registration_drafts.token_hash` dan `consent_records` dengan RLS tenant.
+- Endpoint: `POST /api/v1/public/register/google` membuat tenant TRIAL, OWNER, PIN, tautan Google, consent, dan handoff dalam transaksi.
+- Tes: `apps/api/test/google-register.test.ts` 2 lulus (happy path; slug duplikat, consent kosong, draft ulang, body >16 KB).
+- Guard: lint/typecheck/build root lulus; suite API 217, Shared 80, Web 14, Admin 5, UI 5; total 321.
+- B5 dan B6 di-commit bersama karena perubahan callback/routes/schema saling bergantung; ini penyimpangan dari satu commit per tugas.
