@@ -1,5 +1,7 @@
 import { createLocalJWKSet, jwtVerify } from 'jose';
 
+export const CLOCK_SKEW_SECONDS = 60;
+
 export type ReferenceValidationOptions = {
   jwks: { keys: Record<string, unknown>[] };
   issuer: string;
@@ -27,7 +29,7 @@ export async function validateReferenceToken(
   if (Array.isArray(payload.aud) && payload.azp !== options.audience) {
     throw new Error('azp harus cocok dengan audience.');
   }
-  if (typeof payload.iat !== 'number' || payload.iat > Math.floor(Date.now() / 1000) + 60) {
+  if (typeof payload.iat !== 'number' || payload.iat > Math.floor(Date.now() / 1000) + CLOCK_SKEW_SECONDS) {
     throw new Error('iat di masa depan atau selisih jam terlalu besar.');
   }
   if (payload.nonce !== options.nonce) {
