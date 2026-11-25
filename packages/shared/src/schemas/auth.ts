@@ -18,12 +18,15 @@ export const changePinSchema = z.object({
 
 const WEAK_PINS = ['0000', '1111', '1234', '2468', '9999'];
 
-export const ownerSetupSchema = z
-  .object({
-    token: z.string().trim().min(20).max(200),
-    pin: pinSchema,
-  })
-  .refine((value) => !WEAK_PINS.includes(value.pin), 'PIN terlalu lemah; gunakan PIN lain.');
+export const ownerPinSchema = pinSchema.refine(
+  (pin) => !WEAK_PINS.includes(pin),
+  'PIN terlalu lemah; gunakan PIN lain.',
+);
+
+export const ownerSetupSchema = z.object({
+  token: z.string().trim().min(20).max(200),
+  pin: ownerPinSchema,
+});
 
 export type StaffLoginInput = z.infer<typeof staffLoginSchema>;
 export type ChangePinInput = z.infer<typeof changePinSchema>;

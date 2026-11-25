@@ -19,6 +19,7 @@ export async function storeOAuthTransaction(input: {
   nonce: string;
   mode: 'LOGIN' | 'REGISTER' | 'LINK';
   tenantSlug?: string | null;
+  browserId?: string;
 }): Promise<void> {
   await prismaAdmin.oAuthTransaction.create({
     data: {
@@ -26,6 +27,7 @@ export async function storeOAuthTransaction(input: {
       nonce: input.nonce,
       mode: input.mode,
       tenantSlug: input.tenantSlug ?? null,
+      browserHash: input.browserId ? hashOAuthState(input.browserId) : null,
       expiresAt: new Date(Date.now() + 10 * 60_000),
     },
   });

@@ -1,13 +1,21 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, createHmac } from 'node:crypto';
 
+import { ownerPinSchema } from '@pos/shared';
 import { z } from 'zod';
 
-import { badRequest, conflict } from '../../lib/errors';
-import { success } from '../../lib/http';
+import { getEnv } from '../../env';
+import { createCaptchaVerifier } from '../../lib/captcha';
+import { badRequest, conflict, rateLimited } from '../../lib/errors';
 import { hashPin } from '../../lib/password';
-import { prismaAdmin } from '../../lib/prisma';
+import { Prisma, prismaAdmin } from '../../lib/prisma';
 import { assertTenantSlug, normalizeTenantSlug, provisionTenant } from '../../lib/tenant-provisioning';
+import { buildTenantHandoffUrl } from '../../lib/tenant-url';
 import type { AppInstance } from '../../types';
+
+const REGISTRATION_WINDOW_MS = 15 * 60_000;
+const REGISTRATION_MAX_ATTEMPTS = 5;
+const ipAttempts = new Map<string, { count: number; resetAt: number }>();
+const emailAttempts = new Map<string, { count: number; resetAt: number }>();
 
 const registerSchema = z.object({
   draftToken: z.string().trim().min(20).max(200),
@@ -16,14 +24,45 @@ const registerSchema = z.object({
   consent: z.literal(true),
   consentVersion: z.string().trim().min(1).max(40),
   captchaToken: z.string().trim().min(5).max(200),
-  pin: z.string().regex(/^\d{4}$/),
+  pin: ownerPinSchema,
 });
+
+function assertRateLimit(attempts: Map<string, { count: number; resetAt: number }>, key: string): void {
+  const now = Date.now();
+  const current = attempts.get(key);
+  if (!current || current.resetAt <= now) {
+    attempts.set(key, { count: 1, resetAt: now + REGISTRATION_WINDOW_MS });
+    return;
+  }
+  if (current.count >= REGISTRATION_MAX_ATTEMPTS) {
+    throw rateLimited('Terlalu banyak percobaan registrasi. Coba lagi nanti.');
+  }
+  current.count += 1;
+  attempts.set(key, current);
+}
+
+function registrationHandoff(draftToken: string, jwtSecret: string): string {
+  return createHmac('sha256', jwtSecret).update(draftToken).digest('base64url');
+}
+
+function isTenantSlugConflict(error: unknown): boolean {
+  if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== 'P2002') {
+    return false;
+  }
+  const target = error.meta?.target;
+  if (target === 'slug' || target === 'tenants_slug_key') return true;
+  return (
+    Array.isArray(target) &&
+    target.length === 1 &&
+    (target[0] === 'slug' || target[0] === 'tenants_slug_key')
+  );
+}
 
 export async function googleRegisterRoutes(app: AppInstance): Promise<void> {
   app.post(
     '/public/register/google',
     { schema: { tags: ['Public'], summary: 'Daftar tenant dengan Google' }, bodyLimit: 16 * 1024 },
-    async (request) => {
+    async (request, reply) => {
       const parsed = registerSchema.safeParse(request.body);
       if (!parsed.success) throw badRequest('Data pendaftaran tidak valid.');
       const body = parsed.data;
@@ -33,24 +72,85 @@ export async function googleRegisterRoutes(app: AppInstance): Promise<void> {
       } catch {
         throw badRequest('Slug tenant tidak valid.');
       }
+
+      assertRateLimit(ipAttempts, request.ip);
+      const env = getEnv();
+      const captchaValid = await createCaptchaVerifier(env).verify(body.captchaToken, request.ip);
+      if (!captchaValid) throw badRequest('CAPTCHA tidak valid.');
+
       const tokenHash = createHash('sha256').update(body.draftToken).digest('hex');
+      const handoffCode = registrationHandoff(body.draftToken, env.JWT_SECRET);
+      const codeHash = createHash('sha256').update(handoffCode).digest('hex');
+      const redirectToTenant = (tenantSlug: string) => {
+        const handoffUrl = buildTenantHandoffUrl({
+          slug: tenantSlug,
+          baseDomain: env.domain.baseDomain,
+          centralUrl: env.AUTH_CENTRAL_URL,
+          code: handoffCode,
+        });
+        reply.header('cache-control', 'no-store');
+        reply.header('referrer-policy', 'no-referrer');
+        return reply.redirect(handoffUrl.toString(), 302);
+      };
+
       const draft = await prismaAdmin.registrationDraft.findUnique({ where: { tokenHash } });
-      if (!draft || draft.expiresAt <= new Date()) throw badRequest('Sesi pendaftaran kedaluwarsa.');
+      if (!draft) throw badRequest('Sesi pendaftaran kedaluwarsa.');
+      assertRateLimit(emailAttempts, draft.email.trim().toLowerCase());
       const identityId = (draft.data as { identityId?: string } | null)?.identityId;
       if (!identityId) throw badRequest('Identitas pendaftaran tidak ditemukan.');
+
+      if (draft.consumedAt) {
+        if (!draft.tenantId) throw conflict('Registrasi sebelumnya tidak dapat dipulihkan.');
+        const [tenant, handoff] = await Promise.all([
+          prismaAdmin.tenant.findUnique({ where: { id: draft.tenantId } }),
+          prismaAdmin.handoffCode.findUnique({ where: { codeHash } }),
+        ]);
+        if (!tenant || !handoff || handoff.tenantId !== tenant.id || handoff.identityId !== identityId) {
+          throw conflict('Registrasi sebelumnya tidak dapat dipulihkan.');
+        }
+        return redirectToTenant(tenant.slug);
+      }
+      if (draft.expiresAt <= new Date()) throw badRequest('Sesi pendaftaran kedaluwarsa.');
+
       const existing = await prismaAdmin.tenant.findUnique({ where: { slug } });
       if (existing) throw conflict('Slug tenant sudah digunakan.');
-      let handoffCode = '';
+      const pinHash = await hashPin(body.pin);
+
       try {
         const result = await prismaAdmin.$transaction(async (tx) => {
+          const claimedAt = new Date();
+          const claimed = await tx.registrationDraft.updateMany({
+            where: { id: draft.id, consumedAt: null, expiresAt: { gt: claimedAt } },
+            data: { consumedAt: claimedAt },
+          });
+
+          if (claimed.count === 0) {
+            const current = await tx.registrationDraft.findUnique({ where: { id: draft.id } });
+            if (!current?.consumedAt || !current.tenantId) {
+              throw badRequest('Sesi pendaftaran kedaluwarsa atau sudah dipakai.');
+            }
+            const [tenant, handoff] = await Promise.all([
+              tx.tenant.findUnique({ where: { id: current.tenantId } }),
+              tx.handoffCode.findUnique({ where: { codeHash } }),
+            ]);
+            if (!tenant || !handoff || handoff.tenantId !== tenant.id || handoff.identityId !== identityId) {
+              throw conflict('Registrasi sebelumnya tidak dapat dipulihkan.');
+            }
+            return tenant;
+          }
+
           const tenant = await tx.tenant.create({
             data: {
               name: body.name,
               slug,
               ownerName: draft.email,
               status: 'TRIAL',
-              trialEndsAt: new Date(Date.now() + 14 * 86_400_000),
+              trialEndsAt: new Date(claimedAt.getTime() + 14 * 86_400_000),
             },
+          });
+          await tx.registrationDraft.update({
+            where: { id: draft.id },
+            data: { tenantId: tenant.id },
           });
           const provisioning = await provisionTenant(tx, {
             tenantId: tenant.id,
@@ -61,8 +161,8 @@ export async function googleRegisterRoutes(app: AppInstance): Promise<void> {
           await tx.staff.update({
             where: { id: provisioning.ownerId },
             data: {
-              pinHash: await hashPin(body.pin),
-              pinUpdatedAt: new Date(),
+              pinHash,
+              pinUpdatedAt: claimedAt,
               mustChangePin: false,
               setupTokenHash: null,
               setupTokenExpiresAt: null,
@@ -74,35 +174,32 @@ export async function googleRegisterRoutes(app: AppInstance): Promise<void> {
           await tx.consentRecord.create({
             data: { tenantId: tenant.id, identityId, consentVersion: body.consentVersion },
           });
-          await tx.registrationDraft.delete({ where: { id: draft.id } });
-          return { tenant, ownerId: provisioning.ownerId };
+          await tx.handoffCode.create({
+            data: {
+              codeHash,
+              identityId,
+              staffId: provisioning.ownerId,
+              tenantId: tenant.id,
+              tenantSlug: tenant.slug,
+              expiresAt: new Date(claimedAt.getTime() + 60_000),
+            },
+          });
+          await tx.authEvent.create({
+            data: {
+              eventType: 'GOOGLE_REGISTRATION',
+              outcome: 'SUCCESS',
+              tenantSlug: tenant.slug,
+              identityId,
+              staffId: provisioning.ownerId,
+            },
+          });
+          return tenant;
         });
-        handoffCode = randomBytes(32).toString('base64url');
-        await prismaAdmin.handoffCode.create({
-          data: {
-            codeHash: createHash('sha256').update(handoffCode).digest('hex'),
-            identityId,
-            staffId: result.ownerId,
-            tenantId: result.tenant.id,
-            tenantSlug: slug,
-            expiresAt: new Date(Date.now() + 60_000),
-          },
-        });
+        return redirectToTenant(result.slug);
       } catch (error) {
-        if (error instanceof Error && error.message.includes('Unique constraint')) {
-          throw conflict('Slug tenant sudah digunakan.');
-        }
+        if (isTenantSlugConflict(error)) throw conflict('Slug tenant sudah digunakan.');
         throw error;
       }
-      await prismaAdmin.authEvent.create({
-        data: { eventType: 'GOOGLE_REGISTRATION', outcome: 'SUCCESS', tenantSlug: slug, identityId },
-      });
-      return success({
-        status: 'HANDOFF',
-        tenantSlug: slug,
-        code: handoffCode,
-        trialEndsAt: new Date(Date.now() + 14 * 86_400_000).toISOString(),
-      });
     },
   );
 }

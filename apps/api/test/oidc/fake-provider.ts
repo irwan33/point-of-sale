@@ -18,8 +18,8 @@ export type IdTokenOverrides = {
   aud?: string | string[];
   azp?: string | null;
   iss?: string;
-  iat?: number;
-  exp?: number;
+  iat?: number | null;
+  exp?: number | null;
   nonce?: string | null;
   kid?: string;
   signing?: SigningMode;
@@ -80,6 +80,7 @@ export class FakeOidcProvider {
   private codes = new Map<string, AuthorizationCode>();
   private claims: IdTokenOverrides = {};
   private tokenOverrides: IdTokenOverrides = {};
+  private issuedIdToken = '';
 
   constructor(options: FakeOidcOptions = {}) {
     this.clientId = options.clientId ?? 'fake-client';
@@ -114,6 +115,10 @@ export class FakeOidcProvider {
   get activeKid(): string {
     if (!this.activeKey) throw new Error('Provider belum berjalan.');
     return this.activeKey.kid;
+  }
+
+  get lastIssuedIdToken(): string {
+    return this.issuedIdToken;
   }
 
   setTokenOverrides(claims: IdTokenOverrides): void {
@@ -152,8 +157,8 @@ export class FakeOidcProvider {
       ...(claims.sub === null ? {} : { sub: claims.sub ?? 'fake-sub' }),
       ...(claims.email === null ? {} : { email: claims.email ?? 'owner@example.com' }),
       email_verified: claims.emailVerified ?? true,
-      iat: claims.iat ?? now,
-      exp: claims.exp ?? now + 300,
+      ...(claims.iat === null ? {} : { iat: claims.iat ?? now }),
+      ...(claims.exp === null ? {} : { exp: claims.exp ?? now + 300 }),
       ...(claims.nonce === null ? {} : { nonce: claims.nonce ?? 'fake-nonce' }),
       ...(claims.azp === undefined || claims.azp === null ? {} : { azp: claims.azp }),
     };
@@ -311,6 +316,7 @@ export class FakeOidcProvider {
       aud: record.clientId,
       ...this.tokenOverrides,
     });
+    this.issuedIdToken = idToken;
     this.json(response, {
       access_token: 'fake-access-token',
       token_type: 'Bearer',

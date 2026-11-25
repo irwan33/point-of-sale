@@ -2,49 +2,88 @@ import { createHash } from 'node:crypto';
 import { z } from 'zod';
 
 import { getEnv } from '../../env';
-import { badRequest, forbidden, unauthorized } from '../../lib/errors';
-import { success } from '../../lib/http';
-import { prisma, prismaAdmin } from '../../lib/prisma';
-import {
-  durationToSeconds,
-  SESSION_COOKIE_NAMES,
-  sessionCookieHeaders,
-} from '../../lib/session-cookies';
+import { badRequest } from '../../lib/errors';
+import { prismaAdmin } from '../../lib/prisma';
+import { durationToSeconds, SESSION_COOKIE_NAMES, sessionCookieHeaders } from '../../lib/session-cookies';
 import { storeRefreshToken } from '../../lib/refresh-tokens';
 import { getTenantContext } from '../../lib/tenant-context';
 import type { AppInstance } from '../../types';
 
 const handoffSchema = z.object({ code: z.string().trim().min(20).max(128) });
 
+async function rejectHandoff(reason: string, tenantSlug: string): Promise<never> {
+  await prismaAdmin.authEvent.create({
+    data: {
+      eventType: 'GOOGLE_HANDOFF',
+      outcome: 'FAILURE',
+      tenantSlug,
+      metadata: { reason },
+    },
+  });
+  throw badRequest('Kode handoff tidak valid atau kedaluwarsa.');
+}
+
 export async function googleHandoffRoutes(app: AppInstance): Promise<void> {
-  app.post(
+  app.get(
     '/auth/google/handoff',
-    { schema: { tags: ['Auth'], summary: 'Tukar kode handoff Google' }, bodyLimit: 16 * 1024 },
+    {
+      schema: { tags: ['Auth'], summary: 'Tukar kode handoff Google', querystring: handoffSchema },
+      bodyLimit: 16 * 1024,
+    },
     async (request, reply) => {
-      const body = handoffSchema.safeParse(request.body);
-      if (!body.success) throw badRequest('Kode handoff tidak valid.');
-      const slug = getTenantContext()?.tenantSlug;
-      if (!slug) throw badRequest('Handoff harus melalui subdomain tenant.');
+      reply.header('cache-control', 'no-store');
+      reply.header('referrer-policy', 'no-referrer');
+      const tenant = getTenantContext();
+      if (!tenant?.tenantId || !tenant.tenantSlug) {
+        throw badRequest('Handoff harus melalui subdomain tenant.');
+      }
+      const tenantId = tenant.tenantId;
+      const tenantSlug = tenant.tenantSlug;
       const now = new Date();
-      const codeHash = createHash('sha256').update(body.data.code).digest('hex');
-      const claimed = await prismaAdmin.handoffCode.updateMany({
-        where: { codeHash, usedAt: null, expiresAt: { gt: now }, tenantSlug: slug },
-        data: { usedAt: now },
+      const codeHash = createHash('sha256').update(request.query.code).digest('hex');
+      const result = await prismaAdmin.$transaction(async (tx) => {
+        const claimed = await tx.handoffCode.updateMany({
+          where: {
+            codeHash,
+            usedAt: null,
+            expiresAt: { gt: now },
+            tenantId,
+            tenantSlug,
+          },
+          data: { usedAt: now },
+        });
+        if (claimed.count !== 1) return { error: 'CODE_INVALID' } as const;
+        const handoff = await tx.handoffCode.findUnique({ where: { codeHash } });
+        if (!handoff) return { error: 'CODE_INVALID' } as const;
+        const staff = await tx.staff.findFirst({
+          where: { id: handoff.staffId, tenantId: handoff.tenantId },
+          include: { tenant: { select: { status: true } } },
+        });
+        if (!staff || !staff.isActive || staff.tenantId !== tenantId) {
+          return { error: 'STAFF_BINDING_INVALID' } as const;
+        }
+        if (staff.tenant.status === 'SUSPENDED' || staff.tenant.status === 'TERMINATED') {
+          return { error: 'TENANT_INACTIVE' } as const;
+        }
+        if (staff.role !== 'OWNER' && staff.role !== 'MANAGER') {
+          return { error: 'ROLE_DENIED' } as const;
+        }
+        const link = await tx.staffGoogleIdentity.findFirst({
+          where: {
+            identityId: handoff.identityId,
+            staffId: handoff.staffId,
+            tenantId: handoff.tenantId,
+          },
+          select: { id: true },
+        });
+        if (!link) return { error: 'IDENTITY_BINDING_INVALID' } as const;
+        return { staff, identityId: handoff.identityId } as const;
       });
-      if (claimed.count !== 1) throw badRequest('Kode handoff tidak valid atau kedaluwarsa.');
-      const handoff = await prismaAdmin.handoffCode.findUnique({ where: { codeHash } });
-      if (!handoff) throw badRequest('Kode handoff tidak ditemukan.');
-      const staff = await prisma.staff.findUnique({
-        where: { id: handoff.staffId },
-        include: { tenant: { select: { status: true } } },
-      });
-      if (!staff || !staff.isActive) throw unauthorized('Akun staf tidak aktif.');
-      if (staff.tenant.status === 'SUSPENDED' || staff.tenant.status === 'TERMINATED') {
-        throw forbidden('Tenant tidak aktif.');
+      if ('error' in result && typeof result.error === 'string') {
+        return rejectHandoff(result.error, tenantSlug);
       }
-      if (staff.role !== 'OWNER' && staff.role !== 'MANAGER') {
-        throw unauthorized('Peran ini tidak diizinkan login Google.');
-      }
+
+      const { staff, identityId } = result;
       const env = getEnv();
       const token = await reply.jwtSign({
         sub: staff.id,
@@ -60,6 +99,15 @@ export async function googleHandoffRoutes(app: AppInstance): Promise<void> {
         userAgent: request.headers['user-agent'],
         ip: request.ip,
       });
+      await prismaAdmin.authEvent.create({
+        data: {
+          eventType: 'GOOGLE_HANDOFF',
+          outcome: 'SUCCESS',
+          identityId,
+          staffId: staff.id,
+          tenantSlug,
+        },
+      });
       reply.header(
         'set-cookie',
         sessionCookieHeaders({
@@ -71,11 +119,7 @@ export async function googleHandoffRoutes(app: AppInstance): Promise<void> {
           refreshSeconds: env.REFRESH_TOKEN_DAYS * 86_400,
         }),
       );
-      return success({
-        token,
-        refreshToken: refresh.token,
-        staff: { id: staff.id, name: staff.name, role: staff.role },
-      });
+      return reply.redirect('/app/home', 302);
     },
   );
 }

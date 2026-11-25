@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { buildApp } from '../src/app';
 import { resetEnvCache } from '../src/env';
@@ -9,15 +9,17 @@ import { prismaAdmin } from '../src/lib/prisma';
 import { FakeOidcProvider } from './oidc/fake-provider';
 
 type TestApp = Awaited<ReturnType<typeof buildApp>>;
+type Owner = { id: string; tenantId: string; storeId: string };
 let ipCounter = 0;
 
-async function startFlow(app: TestApp, mode: 'LOGIN' | 'REGISTER') {
+async function startFlow(app: TestApp, mode: 'LOGIN' | 'REGISTER', tenant?: string) {
   const started = await app.inject({
     method: 'GET',
-    url: `/api/v1/auth/google/start?mode=${mode}`,
+    url: `/api/v1/auth/google/start?mode=${mode}${tenant ? `&tenant=${encodeURIComponent(tenant)}` : ''}`,
     headers: { host: 'localhost' },
     remoteAddress: `10.30.0.${++ipCounter}`,
   });
+  expect(started.statusCode).toBe(302);
   const cookie = (started.headers['set-cookie'] as string).split(';')[0] ?? '';
   const authorization = new URL(started.headers.location ?? '');
   const redirect = await fetch(authorization, { redirect: 'manual' });
@@ -32,7 +34,21 @@ async function startFlow(app: TestApp, mode: 'LOGIN' | 'REGISTER') {
 describe('identitas Google dan pemilih tenant', () => {
   let provider: FakeOidcProvider;
   let app: TestApp;
-  let owner: { id: string; tenantId: string; storeId: string };
+  let owner: Owner;
+
+  async function cleanFixtures() {
+    const identities = await prismaAdmin.googleIdentity.findMany({
+      where: { googleSub: { startsWith: 'identity-' } },
+      select: { id: true },
+    });
+    const identityIds = identities.map((identity) => identity.id);
+    await prismaAdmin.handoffCode.deleteMany({ where: { identityId: { in: identityIds } } });
+    await prismaAdmin.staffGoogleIdentity.deleteMany({ where: { identityId: { in: identityIds } } });
+    await prismaAdmin.registrationDraft.deleteMany({ where: { googleSub: { startsWith: 'identity-' } } });
+    await prismaAdmin.googleIdentity.deleteMany({ where: { id: { in: identityIds } } });
+    await prismaAdmin.staff.deleteMany({ where: { name: { startsWith: 'Identity Fixture' } } });
+    await prismaAdmin.tenant.deleteMany({ where: { slug: { startsWith: 'identity-' } } });
+  }
 
   beforeAll(async () => {
     provider = await FakeOidcProvider.start({
@@ -47,122 +63,166 @@ describe('identitas Google dan pemilih tenant', () => {
     resetEnvCache();
     app = await buildApp();
     const member = await prismaAdmin.staff.findFirst({
-      where: { role: 'OWNER', isActive: true },
+      where: { role: 'OWNER', isActive: true, tenant: { slug: 'kopisore' } },
       select: { id: true, tenantId: true, storeId: true },
     });
     if (!member) throw new Error('Seed OWNER diperlukan.');
     owner = member;
   });
 
+  beforeEach(async () => {
+    provider.setTokenOverrides({});
+    await cleanFixtures();
+  });
+
   afterAll(async () => {
-    await prismaAdmin.staffGoogleIdentity.deleteMany({ where: { staffId: owner.id } });
-    await prismaAdmin.googleIdentity.deleteMany({
-      where: { googleSub: { in: ['unlinked-sub', 'multi-sub', 'cashier-sub', 'suspended-sub'] } },
-    });
+    await cleanFixtures();
     await app.close();
     await provider.stop();
   });
 
-  async function callback(flow: Awaited<ReturnType<typeof startFlow>>) {
+  async function callback(flow: Awaited<ReturnType<typeof startFlow>>, maliciousRedirect?: string) {
+    const suffix = maliciousRedirect ? `&return_url=${encodeURIComponent(maliciousRedirect)}` : '';
     return app.inject({
       method: 'GET',
-      url: `/api/v1/auth/google/callback?code=${encodeURIComponent(flow.code)}&state=${encodeURIComponent(flow.state)}`,
+      url: `/api/v1/auth/google/callback?code=${encodeURIComponent(flow.code)}&state=${encodeURIComponent(flow.state)}${suffix}`,
       headers: { host: 'localhost', cookie: flow.cookie },
     });
   }
 
-  it('mengembalikan REGISTRATION untuk identitas yang belum tertaut tanpa sesi', async () => {
-    provider.setClaims({ sub: 'unlinked-sub', email: 'unlinked@example.com' });
-    const flow = await startFlow(app, 'REGISTER');
-    const response = await callback(flow);
+  async function createIdentity(sub: string) {
+    provider.setClaims({ sub, email: `${sub}@example.com` });
+    return prismaAdmin.googleIdentity.create({
+      data: { googleSub: sub, email: `${sub}@example.com`, emailVerified: true, name: sub },
+    });
+  }
+
+  async function createSecondTenant(status: 'TRIAL' | 'SUSPENDED' = 'TRIAL') {
+    const slug = `identity-${randomUUID().slice(0, 8)}`;
+    const tenant = await prismaAdmin.tenant.create({
+      data: { name: 'Identity Fixture Tenant', slug, ownerName: 'Owner', status },
+    });
+    const store = await prismaAdmin.store.create({
+      data: { tenantId: tenant.id, name: 'Identity Fixture Store', slug },
+    });
+    const staff = await prismaAdmin.staff.create({
+      data: {
+        tenantId: tenant.id,
+        storeId: store.id,
+        name: 'Identity Fixture Owner',
+        role: 'OWNER',
+        pinHash: await hashPin('7395'),
+      },
+    });
+    return { tenant, store, staff };
+  }
+
+  it('mengembalikan REGISTRATION untuk identitas baru tanpa sesi atau tautan staf', async () => {
+    provider.setClaims({ sub: 'identity-registration', email: 'identity-registration@example.com' });
+    const response = await callback(await startFlow(app, 'REGISTER'));
     expect(response.statusCode).toBe(200);
-    expect(response.json().data).toMatchObject({ status: 'REGISTRATION' });
+    expect(response.json().data.status).toBe('REGISTRATION');
     expect(response.headers['set-cookie']).toBeUndefined();
     expect(await prismaAdmin.staffGoogleIdentity.count({ where: { identityId: response.json().data.identityId } })).toBe(0);
   });
 
-  it('mengembalikan daftar tenant untuk identitas multi-tenant', async () => {
-    provider.setClaims({ sub: 'multi-sub', email: 'multi@example.com' });
-    const registration = await callback(await startFlow(app, 'REGISTER'));
-    const identityId = registration.json().data.identityId as string;
-    const slug = `b4-${randomUUID().slice(0, 8)}`;
-    const tenant = await prismaAdmin.tenant.create({
-      data: { name: 'Tenant B4', slug, ownerName: 'Owner B4', status: 'TRIAL' },
-    });
-    const store = await prismaAdmin.store.create({
-      data: { tenantId: tenant.id, name: 'Store B4', slug: `${slug}-store` },
-    });
-    const secondOwner = await prismaAdmin.staff.create({
-      data: {
-        tenantId: tenant.id,
-        storeId: store.id,
-        name: 'Owner B4',
-        role: 'OWNER',
-        pinHash: await hashPin('1234'),
-      },
-    });
+  it('mengembalikan UNLINKED untuk login identitas belum tertaut tanpa sesi', async () => {
+    provider.setClaims({ sub: 'identity-unlinked', email: 'identity-unlinked@example.com' });
+    const response = await callback(await startFlow(app, 'LOGIN'));
+    expect(response.statusCode).toBe(200);
+    expect(response.json().data.status).toBe('UNLINKED');
+    expect(response.headers['set-cookie']).toBeUndefined();
+    expect(await prismaAdmin.staffGoogleIdentity.count({ where: { identityId: response.json().data.identityId } })).toBe(0);
+  });
+
+  it('tidak menautkan otomatis identitas ke staf lama dengan email yang sama', async () => {
+    provider.setClaims({ sub: 'identity-no-auto-link', email: 'owner@example.com' });
+    const before = await prismaAdmin.staffGoogleIdentity.count({ where: { staffId: owner.id } });
+    const response = await callback(await startFlow(app, 'LOGIN'));
+    expect(response.statusCode).toBe(200);
+    expect(response.json().data.status).toBe('UNLINKED');
+    expect(await prismaAdmin.staffGoogleIdentity.count({ where: { staffId: owner.id } })).toBe(before);
+  });
+
+  it('mengembalikan daftar tenant untuk identitas multi-tenant tanpa auto-login', async () => {
+    const identity = await createIdentity('identity-multi');
+    const second = await createSecondTenant();
     await prismaAdmin.staffGoogleIdentity.createMany({
       data: [
-        { tenantId: owner.tenantId, staffId: owner.id, identityId },
-        { tenantId: tenant.id, staffId: secondOwner.id, identityId },
+        { tenantId: owner.tenantId, staffId: owner.id, identityId: identity.id },
+        { tenantId: second.tenant.id, staffId: second.staff.id, identityId: identity.id },
       ],
     });
     const response = await callback(await startFlow(app, 'LOGIN'));
     expect(response.statusCode).toBe(200);
     expect(response.json().data.status).toBe('TENANTS');
     expect(response.json().data.tenants).toHaveLength(2);
-    await prismaAdmin.staffGoogleIdentity.deleteMany({ where: { identityId } });
-    await prismaAdmin.tenant.delete({ where: { id: tenant.id } });
+    expect(response.headers['set-cookie']).toBeUndefined();
+    expect(await prismaAdmin.handoffCode.count({ where: { identityId: identity.id } })).toBe(0);
   });
 
-  it('menolak identitas yang hanya tertaut ke CASHIER', async () => {
-    provider.setClaims({ sub: 'cashier-sub', email: 'cashier@example.com' });
-    const registration = await callback(await startFlow(app, 'REGISTER'));
-    const identityId = registration.json().data.identityId as string;
-    const cashier = await prismaAdmin.staff.create({
+  it('membuat handoff hanya untuk tenant yang dipilih dari state', async () => {
+    const identity = await createIdentity('identity-selected');
+    const second = await createSecondTenant();
+    await prismaAdmin.staffGoogleIdentity.createMany({
+      data: [
+        { tenantId: owner.tenantId, staffId: owner.id, identityId: identity.id },
+        { tenantId: second.tenant.id, staffId: second.staff.id, identityId: identity.id },
+      ],
+    });
+    const response = await callback(await startFlow(app, 'LOGIN', second.tenant.slug));
+    expect(response.statusCode).toBe(302);
+    expect(new URL(response.headers.location ?? '').hostname).toBe(`${second.tenant.slug}.localhost`);
+    const handoff = await prismaAdmin.handoffCode.findFirstOrThrow({ where: { identityId: identity.id } });
+    expect(handoff.tenantId).toBe(second.tenant.id);
+    expect(handoff.staffId).toBe(second.staff.id);
+  });
+
+  it.each(['CASHIER', 'KITCHEN'] as const)('menolak identitas yang hanya tertaut ke %s tanpa sesi', async (role) => {
+    const identity = await createIdentity(`identity-${role.toLowerCase()}`);
+    const staff = await prismaAdmin.staff.create({
       data: {
         tenantId: owner.tenantId,
         storeId: owner.storeId,
-        name: `Kasir ${randomUUID().slice(0, 6)}`,
-        role: 'CASHIER',
-        pinHash: await hashPin('1234'),
+        name: `Identity Fixture ${role}`,
+        role,
+        pinHash: await hashPin('7395'),
       },
     });
     await prismaAdmin.staffGoogleIdentity.create({
-      data: { tenantId: owner.tenantId, staffId: cashier.id, identityId },
+      data: { tenantId: owner.tenantId, staffId: staff.id, identityId: identity.id },
     });
     const response = await callback(await startFlow(app, 'LOGIN'));
     expect(response.statusCode).toBe(401);
-    await prismaAdmin.staffGoogleIdentity.deleteMany({ where: { identityId } });
-    await prismaAdmin.staff.delete({ where: { id: cashier.id } });
+    expect(response.json().error.message).toBe('Login Google gagal.');
+    expect(response.headers['set-cookie']).toBeUndefined();
+    expect(await prismaAdmin.handoffCode.count({ where: { identityId: identity.id } })).toBe(0);
   });
 
-  it('menolak identitas yang hanya tertaut ke tenant SUSPENDED', async () => {
-    provider.setClaims({ sub: 'suspended-sub', email: 'suspended@example.com' });
-    const registration = await callback(await startFlow(app, 'REGISTER'));
-    const identityId = registration.json().data.identityId as string;
-    const slug = `b4s-${randomUUID().slice(0, 8)}`;
-    const tenant = await prismaAdmin.tenant.create({
-      data: { name: 'Tenant Suspended', slug, ownerName: 'Owner', status: 'SUSPENDED' },
-    });
-    const store = await prismaAdmin.store.create({
-      data: { tenantId: tenant.id, name: 'Store Suspended', slug: `${slug}-store` },
-    });
-    const staff = await prismaAdmin.staff.create({
-      data: {
-        tenantId: tenant.id,
-        storeId: store.id,
-        name: 'Owner Suspended',
-        role: 'OWNER',
-        pinHash: await hashPin('1234'),
-      },
-    });
+  it('menolak identitas yang hanya tertaut ke tenant SUSPENDED tanpa sesi', async () => {
+    const identity = await createIdentity('identity-suspended');
+    const suspended = await createSecondTenant('SUSPENDED');
     await prismaAdmin.staffGoogleIdentity.create({
-      data: { tenantId: tenant.id, staffId: staff.id, identityId },
+      data: { tenantId: suspended.tenant.id, staffId: suspended.staff.id, identityId: identity.id },
     });
     const response = await callback(await startFlow(app, 'LOGIN'));
     expect(response.statusCode).toBe(401);
-    await prismaAdmin.staffGoogleIdentity.deleteMany({ where: { identityId } });
-    await prismaAdmin.tenant.delete({ where: { id: tenant.id } });
+    expect(response.headers['set-cookie']).toBeUndefined();
+    expect(await prismaAdmin.handoffCode.count({ where: { identityId: identity.id } })).toBe(0);
   });
+
+  it.each(['evil.com', 'tenant.evil.com', '//evil.com', 'user@evil.com', 'TENANT', 'tenant.', 'javascript:'])(
+    'menolak open redirect %s pada callback',
+    async (destination) => {
+      const identity = await createIdentity('identity-redirect');
+      await prismaAdmin.staffGoogleIdentity.create({
+        data: { tenantId: owner.tenantId, staffId: owner.id, identityId: identity.id },
+      });
+      const response = await callback(await startFlow(app, 'LOGIN'), destination);
+      expect(response.statusCode).toBe(401);
+      expect(response.headers.location).toBeUndefined();
+      expect(response.headers['set-cookie']).toBeUndefined();
+      expect(await prismaAdmin.handoffCode.count({ where: { identityId: identity.id } })).toBe(0);
+    },
+  );
 });

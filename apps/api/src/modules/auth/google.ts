@@ -1,3 +1,5 @@
+import { randomBytes } from 'node:crypto';
+
 import { z } from 'zod';
 import { SignJWT } from 'jose';
 import {
@@ -60,6 +62,7 @@ export async function googleAuthRoutes(app: AppInstance): Promise<void> {
       );
       const state = createOAuthState();
       const nonce = createOAuthNonce();
+      const browserId = randomBytes(32).toString('base64url');
       const codeVerifier = randomPKCECodeVerifier();
       const codeChallenge = await calculatePKCECodeChallenge(codeVerifier);
       const authorization = buildAuthorizationUrl(config, {
@@ -75,6 +78,7 @@ export async function googleAuthRoutes(app: AppInstance): Promise<void> {
         nonce,
         mode: request.query.mode,
         tenantSlug: request.query.tenant ?? null,
+        browserId,
       });
       await prismaAdmin.authEvent.create({
         data: {
@@ -84,7 +88,7 @@ export async function googleAuthRoutes(app: AppInstance): Promise<void> {
           metadata: { mode: request.query.mode },
         },
       });
-      const cookie = await new SignJWT({ state, nonce, codeVerifier })
+      const cookie = await new SignJWT({ state, nonce, codeVerifier, browserId })
         .setProtectedHeader({ alg: 'HS256' })
         .setExpirationTime('10m')
         .sign(new TextEncoder().encode(env.JWT_SECRET));

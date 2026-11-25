@@ -19,6 +19,8 @@ export const envSchema = z.object({
   AUTH_CENTRAL_URL: z.string().url().default('http://localhost:3000'),
   FAKE_OIDC_PROVIDER: z.enum(['true', 'false']).default('false').transform((value) => value === 'true'),
   FAKE_EMAIL_SENDER: z.enum(['true', 'false']).default('false').transform((value) => value === 'true'),
+  FAKE_CAPTCHA: z.enum(['true', 'false']).default('true').transform((value) => value === 'true'),
+  CAPTCHA_SECRET: z.string().default(''),
   PUBLIC_APP_URL: z.string().url().default('http://localhost:3000'),
   COOKIE_SECURE: z
     .enum(['true', 'false'])
@@ -53,10 +55,25 @@ export function assertNoFakeProviders(env: { NODE_ENV: string; FAKE_OIDC_PROVIDE
   }
 }
 
+export function assertCaptchaConfiguration(env: {
+  NODE_ENV: string;
+  FAKE_CAPTCHA: boolean;
+  CAPTCHA_SECRET: string;
+}): void {
+  if (env.NODE_ENV !== 'production') return;
+  if (env.FAKE_CAPTCHA) {
+    throw new Error('CAPTCHA palsu tidak boleh diaktifkan di produksi.');
+  }
+  if (!env.CAPTCHA_SECRET.trim()) {
+    throw new Error('CAPTCHA_SECRET wajib diisi untuk Cloudflare Turnstile di produksi.');
+  }
+}
+
 export function getEnv(): Env {
   if (!cachedEnv) {
     const parsed = envSchema.parse(process.env);
     assertNoFakeProviders(parsed);
+    assertCaptchaConfiguration(parsed);
     cachedEnv = {
       ...parsed,
       domain: parseDomainConfig(process.env),
