@@ -251,3 +251,19 @@
 - Pagar root: lint 7/7, typecheck 7/7, build 6/6, test 7/7; API 319, Shared 103, Web 41, Admin 5, UI 5.
 - Penyimpangan: D5 dimasukkan ke commit Tugas 8. Middleware landing hanya aktif bila `NEXT_PUBLIC_BASE_DOMAIN` diisi (pola sama dengan web/admin) agar dev `127.0.0.1:3300` tetap bisa diakses; `pnpm test:routing` tidak dijalankan karena butuh server dev. Tutup periode sendiri belum meminta PIN (hanya buka ulang); dokumen §5 menyebut tutup periode dan kas fisik memakai PIN.
 - Belum ada endpoint "keluar dari semua perangkat"; D3 menyebutnya tetapi fitur belum ada, tidak ditambahkan.
+
+## Mutasi pemeriksaan baru (2026-11-30)
+- Pemeriksaan `typeof payload.sv !== 'number'` dihapus karena redundan dengan `payload.sv !== staff.sessionVersion` (mutasi atasnya tidak mungkin merah); perilaku sama, JWT tanpa `sv` tetap 401.
+- Cara: tiap mutasi dijalankan pada suite API penuh, ditambah suite shared dan web untuk `parseHost` (shared dibangun ulang per mutasi); sumber dipulihkan dan diverifikasi `cmp`.
+- kecocokan email undangan -> `menolak undangan dengan email Google yang tidak cocok` -> (kosong)
+- sv -> `menolak JWT tanpa klaim sv`, `melepas tautan bila email terverifikasi tersisa dan menolak JWT lama segera`, `menolak JWT lama segera setelah peran berubah`, `menolak JWT lama segera setelah PIN direset` -> (kosong); tes penonaktifan tetap hijau karena `isActive` juga menolak.
+- parseHost titik akhir -> shared `parseHost menolak kopisore.example.com.` dan `.:443`, web/landing 4 varian, API 5 varian -> (kosong); web/admin tetap 404 karena pemeriksaan sufiks `resolveHost`.
+- parseHost label kosong -> shared `menolak kopisore..example.com`, landing `kopisore..localhost`, API `kopisore..localhost` -> (kosong)
+- parseHost userinfo -> shared `resolveHost resolves user@kopisore.localhost`, `parseHost menolak user@...`, `user:pass@...`, web dan landing `user@kopisore.localhost`, API `user@localhost` -> (kosong)
+- parseHost IP literal -> shared `menolak 127.0.0.1` dan `127.0.0.1:3000`, landing `127.0.0.1:3000`, API `127.0.0.1:3000` -> (kosong)
+
+## Status akhir sesi 2026-11-30
+- Tugas 7 `fc3763e`, Tugas 8 + D5 `b854e60`; Tugas 9a belum dimulai karena konteks sesi hampir habis.
+- Pagar root terakhir: lint 7/7, typecheck 7/7, build 6/6, test 7/7; API 319, Shared 103, Web 41, Admin 5, UI 5; total 473.
+- Tugas 9a berikutnya: `email_login_tokens`, antarmuka pengirim email + versi palsu, permintaan/penukaran tautan email (anti-enumerasi, sekali pakai, TTL 15 menit, OWNER/MANAGER terverifikasi, batas laju IP dan email), perubahan email staf (D4), dan pengiriman undangan lewat pengirim.
+- Menunggu pemilik: apakah tutup periode dan kas fisik juga wajib PIN (dokumen §5) karena saat ini hanya buka ulang periode yang meminta PIN; apakah endpoint "keluar dari semua perangkat" perlu dibuat; apakah aturan D2 "OWNER aktif yang bisa login" diterapkan juga pada penonaktifan/penurunan OWNER (saat ini hanya pada pelepasan tautan, karena OWNER lama belum punya metode Google/email); apakah middleware landing tetap dilewati bila `NEXT_PUBLIC_BASE_DOMAIN` kosong.

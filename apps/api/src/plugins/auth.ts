@@ -51,7 +51,7 @@ export async function registerAuth(app: FastifyInstance): Promise<void> {
       },
     });
 
-    if (!staff || !staff.isActive || typeof payload.sv !== 'number' || payload.sv !== staff.sessionVersion) {
+    if (!staff || !staff.isActive || payload.sv !== staff.sessionVersion) {
       throw unauthorized('Akun staf tidak aktif atau tidak ditemukan.');
     }
 
