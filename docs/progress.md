@@ -311,3 +311,9 @@
 ## Penutup 8 — Pagar root terakhir
 - Hasil gerbang setelah butir 5 (butir 7 hanya dokumen): lint 7/7, typecheck 7/7, build 6/6, test 7/7; API 327, Shared 103, Web 65, Admin 5, UI 5; total 505.
 - Catatan proses: skrip gerbang sesi sempat tidak menghentikan commit saat typecheck gagal di butir 4; galat diperbaiki dan commit butir 4 di-amend sebelum dilanjutkan, skrip diperbaiki agar keluar non-nol.
+
+## Alur browser 0 — Konfirmasi dan alasan JSON (2026-11-30)
+- `pnpm test` root (Node 22.23.1, Postgres 55432): `@pos/api:test: Tests 327 passed (327)`; Shared 103, Web 65, Admin 5, UI 5; total 505.
+- Mengapa callback dan registrasi membalas JSON sementara handoff 302: callback (Tugas 4) dan registrasi (Tugas 5) dibangun sebagai kontrak API yang diuji lewat `app.inject` sebelum ada halaman browser; tujuan redirect (`/daftar/usaha`, `/pilih-tenant`, `/auth/error`) belum ada sehingga 302 ke sana akan berakhir 404, dan JSON (`status: REGISTRATION | TENANTS | UNLINKED`, galat 4xx) membuat hasil tiap cabang bisa diperiksa tanpa UI.
+- Handoff sejak awal 302 karena ia langkah terakhir di subdomain tenant: menukar kode sekali pakai, memasang cookie sesi host-only, lalu harus meninggalkan URL bersih (`/app/home`) agar kode tidak tertinggal di riwayat/Referer; balasan JSON di titik itu akan membiarkan kode tetap di bilah alamat.
+- Catatan: registrasi sukses sudah 302 ke handoff; hanya galatnya yang JSON. Alur browser butir 2–3 menambahkan 302 lewat negosiasi `Accept` dan mempertahankan JSON untuk klien API/tes.
