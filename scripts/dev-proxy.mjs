@@ -50,7 +50,7 @@ const server = http.createServer((request, response) => {
   const target = selectTarget(request);
 
   if (!target) {
-    response.writeHead(400, { 'content-type': 'text/plain; charset=utf-8' });
+    response.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' });
     response.end('Host tidak valid.');
     return;
   }
@@ -82,7 +82,7 @@ server.on('upgrade', (request, socket, head) => {
   const target = selectTarget(request);
 
   if (!target) {
-    socket.end('HTTP/1.1 400 Bad Request\r\n\r\n');
+    socket.end('HTTP/1.1 404 Not Found\r\n\r\n');
     return;
   }
 

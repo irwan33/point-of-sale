@@ -32,11 +32,15 @@ function check(name, actual, expected) {
 const imagePath = '/_next/image?url=%2Flanding%2Fpos.webp&w=64&q=75';
 check('image web', (await request(proxy, imagePath, 'kopisore.localhost:3000')).status, 404);
 check('image admin', (await request(proxy, imagePath, 'admin.localhost:3000')).status, 404);
-check('image landing', (await request(landing, imagePath)).status, 404);
+check('image landing', (await request(landing, imagePath, 'localhost:3300')).status, 404);
 const main = await request(proxy, '/', 'localhost:3000');
 check('main redirect', main.status, 307);
-check('main location', main.location, (value) => value.includes('127.0.0.1:3300'));
-check('landing direct', (await request(landing, '/')).status, 200);
+check('main location', main.location, (value) => value === 'http://localhost:3300/');
+check('landing direct', (await request(landing, '/', 'localhost:3300')).status, 200);
+check('landing IP literal', (await request(landing, '/', '127.0.0.1:3300')).status, 404);
+check('landing trailing dot', (await request(landing, '/', 'localhost.:3300')).status, 404);
+check('tenant trailing dot', (await request(proxy, '/login', 'kopisore.localhost.:3000')).status, 404);
+check('admin trailing dot', (await request(proxy, '/', 'admin.localhost.:3000')).status, 404);
 const tenant = await request(proxy, '/', 'kopisore.localhost:3000');
 check('tenant redirect', tenant.status, 307);
 check('tenant login', (await request(proxy, '/login', 'kopisore.localhost:3000')).status, 200);

@@ -267,3 +267,11 @@
 - Pagar root terakhir: lint 7/7, typecheck 7/7, build 6/6, test 7/7; API 319, Shared 103, Web 41, Admin 5, UI 5; total 473.
 - Tugas 9a berikutnya: `email_login_tokens`, antarmuka pengirim email + versi palsu, permintaan/penukaran tautan email (anti-enumerasi, sekali pakai, TTL 15 menit, OWNER/MANAGER terverifikasi, batas laju IP dan email), perubahan email staf (D4), dan pengiriman undangan lewat pengirim.
 - Menunggu pemilik: apakah tutup periode dan kas fisik juga wajib PIN (dokumen §5) karena saat ini hanya buka ulang periode yang meminta PIN; apakah endpoint "keluar dari semua perangkat" perlu dibuat; apakah aturan D2 "OWNER aktif yang bisa login" diterapkan juga pada penonaktifan/penurunan OWNER (saat ini hanya pada pelepasan tautan, karena OWNER lama belum punya metode Google/email); apakah middleware landing tetap dilewati bila `NEXT_PUBLIC_BASE_DOMAIN` kosong.
+
+## Penutup 1 — Uji routing dengan server dev (2026-11-30)
+- Server: API 4000, web 3100, admin 3200, landing 3300, proxy 3000 (DB dev dimigrasi dan di-seed ulang di klaster 55432).
+- Temuan: `landing direct` 404 karena `parseHost()` menolak IP literal `127.0.0.1:3300`; redirect dev root kini ke `http://localhost:3300/` (`apps/web/app/page.tsx`), skrip memakai Host `localhost:3300`.
+- Proxy dev (`scripts/dev-proxy.mjs`) kini 404 untuk Host tidak valid (sebelumnya 400), sama dengan D5.
+- Cek baru: `landing IP literal` 404, `landing trailing dot` 404, `tenant trailing dot` 404, `admin trailing dot` 404.
+- Hasil `pnpm test:routing`: 15 PASS, 0 FAIL.
+- Pagar root: lint 7/7, typecheck 7/7, build 6/6, test 7/7; API 319, Shared 103, Web 41, Admin 5, UI 5.

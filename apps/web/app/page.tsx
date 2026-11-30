@@ -15,5 +15,5 @@ export default function RootPage() {
   if (!isLocalAppUrl(process.env.PUBLIC_APP_URL ?? '')) {
     notFound();
   }
-  redirect('http://127.0.0.1:3300/');
+  redirect('http://localhost:3300/');
 }
