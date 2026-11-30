@@ -2,7 +2,7 @@ import { GoogleButton } from '@/components/auth/google-button';
 import { centralApi } from '@/lib/central-api';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Pilih usaha', referrer: 'no-referrer' as const };
+export const metadata = { title: 'Pilih usaha', referrer: 'same-origin' as const };
 
 const ROLE_LABELS = { OWNER: 'Pemilik', MANAGER: 'Manajer' } as const;
 type Tenant = { slug: string; name: string; role: keyof typeof ROLE_LABELS };

@@ -17,10 +17,15 @@ describe('halaman domain pusat di middleware web', () => {
     process.env.AUTH_CENTRAL_URL = saved.central;
   });
 
-  it.each(['/daftar', '/daftar/usaha', '/pilih-tenant', '/undangan/abc'])('melayani %s di host pusat', async (path) => {
+  it.each([
+    ['/daftar', 'same-origin'],
+    ['/daftar/usaha', 'same-origin'],
+    ['/pilih-tenant', 'same-origin'],
+    ['/undangan/abc', 'no-referrer'],
+  ])('melayani %s di host pusat dengan Referrer-Policy %s', async (path, policy) => {
     const response = await middleware(request(path, 'localhost:3000'));
     expect(response.headers.get('x-middleware-next')).toBe('1');
-    expect(response.headers.get('referrer-policy')).toBe('no-referrer');
+    expect(response.headers.get('referrer-policy')).toBe(policy);
     expect(response.headers.get('cache-control')).toBe('no-store');
   });
 

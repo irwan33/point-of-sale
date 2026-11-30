@@ -20,3 +20,8 @@
 - Buat database awal dengan `createdb -h 127.0.0.1 -p 55432 -U pos pos`; database `pos_test` dibuat ulang otomatis oleh global setup tes API.
 - Hentikan cluster dengan `pg_ctl -D /tmp/loka-pg-55432 stop` setelah tes selesai.
 - Jalankan seluruh suite dengan `pnpm test`; suite OIDC juga dijalankan oleh `pnpm test` dan CI `.github/workflows/ci.yml`.
+
+## E2E browser
+
+- Jalankan `pnpm build` lalu `pnpm test:e2e:google`; Playwright menyalakan penyedia palsu (`apps/api/test/oidc/serve.ts`), API di database `pos_e2e_test` yang direset, web/landing (flag pendaftaran nyala dan mati), dan proxy di port 3900–3941.
+- Klaim login berikutnya diatur lewat `POST http://127.0.0.1:3941/control` dengan `claims`, `tokenOverrides`, dan `authorize` (`state`, `error`, `extraParams`).

@@ -7,7 +7,7 @@ import { LEGAL_DOCUMENT_VERSION } from '@/lib/legal';
 import { selfSignupEnabled } from '@/lib/self-signup';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Data usaha', referrer: 'no-referrer' as const };
+export const metadata = { title: 'Data usaha', referrer: 'same-origin' as const };
 
 export default async function DaftarUsahaPage() {
   if (!selfSignupEnabled()) notFound();

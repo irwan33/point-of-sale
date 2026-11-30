@@ -46,7 +46,10 @@ export type FakeOidcOptions = {
   clientId?: string;
   clientSecret?: string;
   allowedRedirectUris?: string[];
+  port?: number;
 };
+
+export type AuthorizeOverrides = { state?: string; error?: string; extraParams?: Record<string, string> };
 
 function base64url(value: string): string {
   return Buffer.from(value).toString('base64url');
@@ -81,10 +84,13 @@ export class FakeOidcProvider {
   private claims: IdTokenOverrides = {};
   private tokenOverrides: IdTokenOverrides = {};
   private issuedIdToken = '';
+  private authorizeOverrides: AuthorizeOverrides = {};
+  private readonly port: number;
 
   constructor(options: FakeOidcOptions = {}) {
     this.clientId = options.clientId ?? 'fake-client';
     this.clientSecret = options.clientSecret ?? 'fake-secret';
+    this.port = options.port ?? 0;
     this.allowedRedirectUris = new Set(
       options.allowedRedirectUris ?? ['http://localhost/callback'],
     );
@@ -123,6 +129,10 @@ export class FakeOidcProvider {
 
   setTokenOverrides(claims: IdTokenOverrides): void {
     this.tokenOverrides = claims;
+  }
+
+  setAuthorizeOverrides(overrides: AuthorizeOverrides): void {
+    this.authorizeOverrides = overrides;
   }
 
   setClaims(claims: IdTokenOverrides): void {
@@ -195,7 +205,7 @@ export class FakeOidcProvider {
       void this.handle(request, response);
     });
     await new Promise<void>((resolve) => {
-      this.server?.listen(0, '127.0.0.1', () => resolve());
+      this.server?.listen(this.port, '127.0.0.1', () => resolve());
     });
     const address = this.server.address() as AddressInfo;
     this.issuerUrl = `http://127.0.0.1:${address.port}`;
@@ -266,8 +276,15 @@ export class FakeOidcProvider {
       used: false,
     });
     const target = new URL(redirectUri);
-    target.searchParams.set('code', code);
-    target.searchParams.set('state', state);
+    if (this.authorizeOverrides.error) {
+      target.searchParams.set('error', this.authorizeOverrides.error);
+    } else {
+      target.searchParams.set('code', code);
+    }
+    target.searchParams.set('state', this.authorizeOverrides.state ?? state);
+    for (const [key, value] of Object.entries(this.authorizeOverrides.extraParams ?? {})) {
+      target.searchParams.set(key, value);
+    }
     response.writeHead(302, { location: target.toString(), 'cache-control': 'no-store' });
     response.end();
   }

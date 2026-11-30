@@ -19,12 +19,17 @@ function centralHost(): string | null {
 const notFoundResponse = () =>
   new NextResponse('Tidak ditemukan.', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8' } });
 
-/** Halaman undangan memuat token di path: tanpa Referer, tanpa cache, dan tanpa skrip pihak ketiga. */
+/**
+ * Halaman undangan memuat token di path: tanpa Referer, tanpa cache, dan tanpa skrip pihak ketiga.
+ * Halaman pusat lain memakai same-origin: Referer tidak keluar origin, tetapi POST form tetap membawa
+ * Origin asli (no-referrer membuat Chrome mengirim `Origin: null` sehingga cek Origin select-tenant gagal).
+ */
 function centralResponse(pathname: string): NextResponse {
   const response = NextResponse.next();
-  response.headers.set('referrer-policy', 'no-referrer');
+  const invitation = pathname.startsWith('/undangan/');
+  response.headers.set('referrer-policy', invitation ? 'no-referrer' : 'same-origin');
   response.headers.set('cache-control', 'no-store');
-  if (pathname.startsWith('/undangan/')) {
+  if (invitation) {
     const devEval = process.env.NODE_ENV === 'production' ? '' : " 'unsafe-eval'";
     response.headers.set(
       'content-security-policy',

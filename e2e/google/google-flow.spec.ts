@@ -1,0 +1,329 @@
+import { execFileSync } from 'node:child_process';
+import { createHash, randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
+
+import { CENTRAL, PORTS, tenantUrl } from './stack/ports';
+
+/** Database E2E sama dengan yang direset stack/api.mts: DATABASE_URL root dengan nama pos_e2e_test. */
+function e2eDatabaseUrl(): string {
+  const line = readFileSync(resolve(__dirname, '../../.env'), 'utf8')
+    .split('\n')
+    .find((entry) => entry.startsWith('DATABASE_URL='));
+  const url = new URL((process.env.DATABASE_URL ?? line?.slice('DATABASE_URL='.length) ?? '').replace(/^["']|["']$/g, ''));
+  url.pathname = '/pos_e2e_test';
+  url.search = '';
+  return url.toString();
+}
+const DB_URL = e2eDatabaseUrl();
+
+test.describe.configure({ mode: 'serial' });
+
+const PIN = '7395';
+const OWNER = { sub: `e2e-owner-${randomUUID()}`, email: `owner-${randomUUID().slice(0, 8)}@example.com` };
+const SLUG_A = `usaha-${randomUUID().slice(0, 6)}`;
+const SLUG_B = `cabang-${randomUUID().slice(0, 6)}`;
+let ipCounter = 0;
+
+function sql(query: string): string {
+  return execFileSync('psql', [DB_URL, '-v', 'ON_ERROR_STOP=1', '-tAc', query]).toString().trim();
+}
+
+async function control(input: Record<string, unknown>) {
+  const response = await fetch(`http://127.0.0.1:${PORTS.oidcControl}/control`, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+  expect(response.status).toBe(204);
+}
+
+const useIdentity = (identity: { sub: string; email: string }, extra: Record<string, unknown> = {}) =>
+  control({ claims: { sub: identity.sub, email: identity.email, emailVerified: true }, ...extra });
+
+/** Konteks baru per langkah: cookie kosong dan IP berbeda agar batas laju per IP tidak saling memengaruhi. */
+async function fresh(browser: Browser): Promise<{ context: BrowserContext; page: Page }> {
+  const context = await browser.newContext({
+    extraHTTPHeaders: { 'x-forwarded-for': `10.77.${Math.floor(++ipCounter / 250)}.${ipCounter % 250}` },
+  });
+  return { context, page: await context.newPage() };
+}
+
+function expectCleanTenantUrl(page: Page, slug: string, secrets: string[] = []) {
+  const url = new URL(page.url());
+  expect(url.host).toBe(`${slug}.localhost:${PORTS.proxy}`);
+  expect(url.pathname.startsWith('/app/')).toBe(true);
+  expect(url.search).toBe('');
+  for (const secret of [...secrets, 'code=', 'state=', 'token', OWNER.sub]) expect(page.url()).not.toContain(secret);
+}
+
+async function expectAuthError(page: Page, reason: string, title: string) {
+  await page.waitForURL((url) => url.pathname === '/auth/error');
+  const url = new URL(page.url());
+  expect([...url.searchParams.keys()]).toEqual(['alasan']);
+  expect(url.searchParams.get('alasan')).toBe(reason);
+  await expect(page.getByTestId('auth-error-title')).toHaveText(title);
+}
+
+async function expectNoSession(context: BrowserContext) {
+  const names = (await context.cookies()).map((cookie) => cookie.name);
+  expect(names).not.toContain('tenant_session');
+  expect(names).not.toContain('tenant_refresh');
+}
+
+async function waitForTenantHome(page: Page, slug: string) {
+  await page.waitForURL((url) => url.host === `${slug}.localhost:${PORTS.proxy}` && url.pathname.startsWith('/app/'));
+}
+
+async function fillRegistration(page: Page, slug: string, name: string) {
+  await page.waitForURL(`${CENTRAL}/daftar/usaha`);
+  await expect(page.getByTestId('register-email')).toHaveText(OWNER.email);
+  await page.getByLabel('Nama usaha').fill(name);
+  await page.getByLabel('Alamat usaha (slug)').fill(slug);
+  await expect(page.getByTestId('slug-status')).toHaveAttribute('data-available', 'true');
+  await page.getByLabel('PIN pemilik (4 digit)').fill(PIN);
+  await page.getByLabel('Konfirmasi PIN').fill(PIN);
+  await page.getByLabel(/Saya menyetujui/).check();
+  await page.getByLabel(/Saya bukan robot/).check();
+  await page.getByRole('button', { name: 'Buat usaha' }).click();
+  await waitForTenantHome(page, slug);
+}
+
+async function googleLoginToTenant(browser: Browser, slug: string) {
+  const session = await fresh(browser);
+  await session.page.goto(tenantUrl(slug, '/login'));
+  await session.page.getByTestId('google-button').click();
+  await waitForTenantHome(session.page, slug);
+  return session;
+}
+
+test('daftar dengan Google -> tenant terbentuk -> handoff -> subdomain tenant -> PIN bekerja -> login lagi dengan Google', async ({ browser }) => {
+  await useIdentity(OWNER);
+  const { context, page } = await fresh(browser);
+  await page.goto(`http://localhost:${PORTS.landing}/`);
+  await page.getByTestId('signup-button').click();
+  await page.waitForURL(`${CENTRAL}/daftar`);
+  await page.getByTestId('google-button').click();
+
+  await page.waitForURL(`${CENTRAL}/daftar/usaha`);
+  const central = await context.cookies();
+  const oauth = central.find((cookie) => cookie.name === 'google_oauth');
+  expect(oauth).toMatchObject({ domain: 'localhost', path: '/api/v1/auth/google/callback', httpOnly: true, sameSite: 'Lax' });
+  expect(central.find((cookie) => cookie.name === 'registration_draft')).toMatchObject({
+    domain: 'localhost',
+    path: '/',
+    httpOnly: true,
+    sameSite: 'Lax',
+  });
+
+  await fillRegistration(page, SLUG_A, 'Usaha E2E');
+  expectCleanTenantUrl(page, SLUG_A);
+  const session = (await context.cookies()).find((cookie) => cookie.name === 'tenant_session');
+  expect(session).toMatchObject({ domain: `${SLUG_A}.localhost`, httpOnly: true, sameSite: 'Lax' });
+  expect((await context.cookies()).filter((cookie) => cookie.domain.startsWith('.'))).toEqual([]);
+  expect(sql(`SELECT status FROM tenants WHERE slug = '${SLUG_A}'`)).toBe('TRIAL');
+  await context.close();
+
+  const pin = await fresh(browser);
+  await pin.page.goto(tenantUrl(SLUG_A, '/login'));
+  await pin.page.getByText(OWNER.email, { exact: true }).click();
+  for (const digit of PIN) await pin.page.getByRole('button', { name: digit, exact: true }).click();
+  await waitForTenantHome(pin.page, SLUG_A);
+  await pin.context.close();
+
+  const again = await googleLoginToTenant(browser, SLUG_A);
+  expectCleanTenantUrl(again.page, SLUG_A);
+  await again.context.close();
+});
+
+test('dua tenant -> pemilih tenant', async ({ browser }) => {
+  await useIdentity(OWNER);
+  const register = await fresh(browser);
+  await register.page.goto(`${CENTRAL}/daftar`);
+  await register.page.getByTestId('google-button').click();
+  await fillRegistration(register.page, SLUG_B, 'Cabang E2E');
+  await register.context.close();
+
+  const { context, page } = await fresh(browser);
+  await page.goto(`${CENTRAL}/api/v1/auth/google/start?mode=LOGIN`);
+  await page.waitForURL(`${CENTRAL}/pilih-tenant`);
+  expect((await context.cookies(CENTRAL)).find((cookie) => cookie.name === 'tenant_picker')).toMatchObject({
+    domain: 'localhost',
+    httpOnly: true,
+    sameSite: 'Lax',
+  });
+  await expect(page.getByTestId('tenant-list').getByRole('listitem')).toHaveCount(2);
+  await expect(page.getByTestId(`tenant-${SLUG_A}`)).toContainText('Pemilik');
+  await expect(page.getByTestId(`tenant-${SLUG_B}`)).toContainText('Pemilik');
+  await page.getByTestId(`tenant-${SLUG_B}`).click();
+  await waitForTenantHome(page, SLUG_B);
+  expectCleanTenantUrl(page, SLUG_B);
+  await context.close();
+});
+
+async function createInvitation(owner: Page, email: string): Promise<string> {
+  // Panggilan dari halaman pemilik (same-origin, cookie sesi host-only), seperti dashboard.
+  const result = await owner.evaluate(async (inviteEmail) => {
+    const post = (url: string, body: unknown) =>
+      fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    const staff = await post('/api/v1/staff', { name: `Manajer ${Math.random().toString(36).slice(2, 6)}`, role: 'MANAGER', pin: '8524' });
+    const staffBody = await staff.json();
+    const invitation = await post(`/api/v1/staff/${staffBody.data?.id}/google-invitations`, { email: inviteEmail });
+    return { staff: staff.status, invitation: invitation.status, body: await invitation.json() };
+  }, email);
+  expect(result.staff).toBe(200);
+  expect(result.invitation).toBe(200);
+  const url = result.body.data.url as string;
+  expect(url.startsWith(`${CENTRAL}/undangan/`)).toBe(true);
+  return url;
+}
+
+// Tenant hasil pendaftaran mandiri belum punya subscription (paket trial belum diputuskan pemilik produk),
+// sehingga menambah staf di sana gagal; undangan diuji di tenant seed `kopisore` yang punya subscription.
+const INVITE_TENANT = 'kopisore';
+
+test.describe('undangan staf', () => {
+  let owner: { context: BrowserContext; page: Page };
+  let usedUrl = '';
+  let tenantName = '';
+
+  test.beforeAll(async ({ browser }) => {
+    tenantName = sql(`SELECT name FROM tenants WHERE slug = '${INVITE_TENANT}'`);
+    sql(`INSERT INTO staff_google_identities (id, tenant_id, staff_id, identity_id)
+      SELECT gen_random_uuid(), s.tenant_id, s.id, g.id FROM staff s JOIN tenants t ON t.id = s.tenant_id
+      JOIN google_identities g ON g.google_sub = '${OWNER.sub}'
+      WHERE t.slug = '${INVITE_TENANT}' AND s.role = 'OWNER' AND s.is_active ORDER BY s.created_at LIMIT 1`);
+    await useIdentity(OWNER);
+    owner = await googleLoginToTenant(browser, INVITE_TENANT);
+  });
+  test.afterAll(async () => owner.context.close());
+
+  test('undangan: email cocok berhasil', async ({ browser }) => {
+    const invitee = { sub: `e2e-invitee-${randomUUID()}`, email: `rina-${randomUUID().slice(0, 6)}@example.com` };
+    usedUrl = await createInvitation(owner.page, invitee.email);
+    await useIdentity(invitee);
+    const { context, page } = await fresh(browser);
+    const response = await page.goto(usedUrl);
+    expect(response?.headers()['referrer-policy']).toBe('no-referrer');
+    expect(response?.headers()['cache-control']).toContain('no-store');
+    expect(response?.headers()['content-security-policy']).not.toMatch(/https?:/);
+    expect(await page.locator('script[src]').evaluateAll((nodes) =>
+      nodes.map((node) => (node as HTMLScriptElement).src).filter((src) => !src.startsWith(location.origin)),
+    )).toEqual([]);
+    await expect(page.getByTestId('invitation-tenant')).toHaveText(tenantName);
+    await expect(page.getByTestId('invitation-email')).toHaveText(invitee.email);
+    await expect(page.getByTestId('invitation-staff')).toContainText('Manajer');
+    await page.getByTestId('invitation-confirm').click();
+    await waitForTenantHome(page, INVITE_TENANT);
+    expectCleanTenantUrl(page, INVITE_TENANT, [invitee.sub]);
+    await context.close();
+  });
+
+  test('undangan: email tidak cocok menampilkan galat', async ({ browser }) => {
+    const url = await createInvitation(owner.page, `diundang-${randomUUID().slice(0, 6)}@example.com`);
+    await useIdentity({ sub: `e2e-other-${randomUUID()}`, email: `lain-${randomUUID().slice(0, 6)}@example.com` });
+    const { context, page } = await fresh(browser);
+    await page.goto(url);
+    await page.getByTestId('invitation-confirm').click();
+    await expectAuthError(page, 'tautan_tidak_valid', 'Tautan tidak valid');
+    await expectNoSession(context);
+    await context.close();
+  });
+
+  test('undangan: kedaluwarsa menampilkan galat', async ({ browser }) => {
+    const url = await createInvitation(owner.page, `kedaluwarsa-${randomUUID().slice(0, 6)}@example.com`);
+    const token = new URL(url).pathname.split('/').pop() ?? '';
+    const hash = createHash('sha256').update(token).digest('hex');
+    expect(sql(`WITH updated AS (UPDATE staff_invitations SET expires_at = now() - interval '1 minute' WHERE token_hash = '${hash}' RETURNING 1) SELECT count(*) FROM updated`)).toBe('1');
+    const { context, page } = await fresh(browser);
+    await page.goto(url);
+    await expect(page.getByTestId('invitation-invalid')).toContainText('Tautan tidak valid');
+    await expect(page.getByTestId('invitation-confirm')).toHaveCount(0);
+    await context.close();
+  });
+
+  test('undangan: dipakai dua kali menampilkan galat', async ({ browser }) => {
+    expect(usedUrl).not.toBe('');
+    const { context, page } = await fresh(browser);
+    await page.goto(usedUrl);
+    await expect(page.getByTestId('invitation-invalid')).toContainText('Tautan tidak valid');
+    const token = new URL(usedUrl).pathname.split('/').pop() ?? '';
+    await page.goto(`${CENTRAL}/api/v1/auth/google/start?mode=INVITE&invitation=${token}`);
+    await expectAuthError(page, 'tautan_tidak_valid', 'Tautan tidak valid');
+    await expectNoSession(context);
+    await context.close();
+  });
+});
+
+test.describe('negatif', () => {
+  test.afterEach(async () => control({}));
+
+  for (const [name, input, reason, title] of [
+    ['state salah', { authorize: { state: 'state-palsu' } }, 'sesi_kedaluwarsa', 'Sesi kedaluwarsa'],
+    ['nonce salah', { tokenOverrides: { nonce: 'nonce-palsu' } }, 'login_gagal', 'Login gagal'],
+    ['email_verified false', { tokenOverrides: { emailVerified: false } }, 'email_belum_terverifikasi', 'Email belum terverifikasi'],
+    ['login dibatalkan di Google', { authorize: { error: 'access_denied' } }, 'login_dibatalkan', 'Login dibatalkan'],
+  ] as const) {
+    test(`negatif: ${name}`, async ({ browser }) => {
+      await useIdentity(OWNER, input);
+      const { context, page } = await fresh(browser);
+      await page.goto(`${CENTRAL}/api/v1/auth/google/start?mode=LOGIN`);
+      await expectAuthError(page, reason, title);
+      expect(page.url()).not.toContain(OWNER.sub);
+      await expectNoSession(context);
+      await context.close();
+    });
+  }
+
+  test('negatif: kode handoff dipakai dua kali', async ({ browser }) => {
+    await useIdentity(OWNER);
+    const first = await fresh(browser);
+    let handoff = '';
+    first.page.on('request', (request) => {
+      if (request.url().includes('/api/v1/auth/google/handoff?code=')) handoff = request.url();
+    });
+    await first.page.goto(tenantUrl(SLUG_A, '/login'));
+    await first.page.getByTestId('google-button').click();
+    await waitForTenantHome(first.page, SLUG_A);
+    expect(handoff).not.toBe('');
+    await first.context.close();
+
+    const replay = await fresh(browser);
+    await replay.page.goto(handoff);
+    await expectAuthError(replay.page, 'tautan_tidak_valid', 'Tautan tidak valid');
+    expect(new URL(replay.page.url()).host).toBe(`${SLUG_A}.localhost:${PORTS.proxy}`);
+    await expectNoSession(replay.context);
+    await replay.context.close();
+  });
+
+  test('negatif: tujuan redirect asing', async ({ browser }) => {
+    // URL callback dimanipulasi dengan tujuan asing (return_url dan redirect_uri).
+    await useIdentity(OWNER, { authorize: { extraParams: { return_url: 'https://evil.example/', redirect_uri: 'https://evil.example/cb' } } });
+    const { context, page } = await fresh(browser);
+    await page.goto(`${CENTRAL}/api/v1/auth/google/start?mode=LOGIN`);
+    await expectAuthError(page, 'login_gagal', 'Login gagal');
+    expect(new URL(page.url()).host).toBe(`localhost:${PORTS.proxy}`);
+    await expectNoSession(context);
+    await context.close();
+  });
+});
+
+test('flag dimatikan: /daftar 404 dan tombol tidak ada di landing', async ({ browser }) => {
+  const { context, page } = await fresh(browser);
+  for (const path of ['/daftar', '/daftar/usaha']) {
+    const response = await page.goto(`http://localhost:${PORTS.webSignupOff}${path}`);
+    expect(response?.status()).toBe(404);
+    await expect(page.getByTestId('google-button')).toHaveCount(0);
+  }
+  await page.goto(`http://localhost:${PORTS.landingSignupOff}/`);
+  await expect(page.locator('h1')).toBeVisible();
+  await expect(page.getByTestId('signup-button')).toHaveCount(0);
+
+  const on = await page.goto(`${CENTRAL}/daftar`);
+  expect(on?.status()).toBe(200);
+  await expect(page.getByTestId('google-button')).toHaveText('Daftar dengan Google');
+  await page.goto(`http://localhost:${PORTS.landing}/`);
+  await expect(page.getByTestId('signup-button')).toHaveAttribute('href', `${CENTRAL}/daftar`);
+  await context.close();
+});
