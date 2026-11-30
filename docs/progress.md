@@ -293,3 +293,10 @@
 - Middleware web/admin/landing: tanpa base domain di produksi -> 404; di dev dilewati.
 - Tes `apps/web/lib/base-domain-build.test.ts` 15 lulus: impor `next.config.mjs` sungguhan tiap app di proses terpisah (produksi kosong gagal dengan galat, produksi terisi lolos, dev kosong lolos) dan middleware produksi 404 / dev diteruskan.
 - Pagar root: lint 7/7, typecheck 7/7, build 6/6, test 7/7; Web 56.
+
+## Penutup 5 — Tugas 10 pesan galat dan tombol Google (2026-11-30)
+- `apps/web/lib/auth-errors.ts`: kode `ACCOUNT_NOT_REGISTERED`, `EMAIL_NOT_VERIFIED`, `LOGIN_CANCELLED`, `SESSION_EXPIRED`, `LINK_INVALID`, selain itu pesan umum; input tidak dipantulkan.
+- Halaman `apps/web/app/auth/error/page.tsx` (`/auth/error?code=...`, `referrer: no-referrer`) dan komponen `apps/web/components/auth/google-button.tsx` (latar #FFFFFF, garis #747775, teks #1F1F1F, Roboto 500 14px, tinggi 40px, sudut 4px, logo G empat warna resmi).
+- Tes `apps/web/app/auth/error/page.test.tsx` 9 lulus: lima pesan, tiga kode tak dikenal (termasuk `<script>`) -> pesan umum tanpa pantulan, atribut tombol dan warna logo.
+- Pagar root: lint 7/7, typecheck 7/7, build 6/6, test 7/7; Web 65.
+- Penyimpangan: API callback/handoff belum mengarahkan ke `/auth/error`; pemetaan alasan API ke kode halaman bagian dari alur browser Tugas 11.
