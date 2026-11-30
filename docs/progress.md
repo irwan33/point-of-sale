@@ -148,3 +148,75 @@
 ## Status akhir sesi
 - Fase A penutup dan B1-B6 selesai; Tugas 7-11 serta Fase C belum dikerjakan.
 - Hentikan setelah tiga tugas B terakhir sesuai instruksi; branch aktif `feat/login-google`.
+
+## Sesi pemulihan A (2026-11-30)
+- Lingkungan: Postgres tes 55432 dibuat ulang di scratchpad sesi (klaster `/tmp/loka-pg-55432` rusak, tidak dihapus); Node 22.23.1; pnpm 9.9.0 via corepack.
+- Penyebab tes tidak berjalan: Node 20.17 (nvm) gagal `require()` ESM `content-disposition@3` dari `@fastify/static@10.1.10`, hasil `10 failed | 44 passed | 205 skipped (259)`; di Node 22 semuanya berjalan. CI memakai `node-version: 20` (20.x terbaru mendukung require ESM).
+- A.1 hitungan per berkas (vitest JSON, dijalankan di worktree): 13c842d API 217 lulus; HEAD 545e11e API 259 lulus. Berubah: google-handoff 3->12, google-identity 4->15, google-register 2->16, tenant-url 0->8 (berkas baru). Tidak ada berkas yang berkurang; tidak ada tes hilang.
+- Angka 259 = jumlah tes API di 545e11e (217 + 42 tes baru). Angka 177 sama dengan hitungan API di 670d030 (Penutup A-e) dan tidak dapat direproduksi di HEAD.
+- Sesudah sesi ini API 289 (+30): handoff +15, start +7, callback +2, register +2, auth-guards +1, auth-log-hygiene +1 (baru), tenant-context-fail-closed +2 (baru).
+- Perubahan kerja yang belum di-commit (`iat +61 -> +120`) diganti: jam dibekukan (`vi.useFakeTimers({ toFake: ['Date'] })`), +61 ditolak, +60 diterima, +3600 ditolak sebagai tes iat masa depan terpisah.
+
+### Perbaikan kode
+- Handoff menolak query selain `code` (`.strict()`): `return_url`, `redirect_uri`, `next` -> 400, kode tidak terpakai.
+- Handoff menolak Host berakhiran titik (`kopisore.localhost.`); sebelumnya menerbitkan sesi. Routing global (`resolveHost`) tetap menerima titik akhir sesuai tes shared `domain.test.ts`.
+- Logger Fastify mencatat URL lengkap termasuk `?code=` dan `state=`; serializer `req` kini membuang query string (`?[redacted]`) di semua mode logger. `buildApp({ logStream })` hanya untuk tes.
+- Error verifier CAPTCHA kini gagal-tertutup (400) dan bukan 500.
+
+### Matriks A.3
+- open redirect Host evil.com/kopisore.evil.com/kopisore.localhost.evil.com/user@evil.com/KOPISORE.EVIL.COM/kopisore.localhost./evil.com. | `menolak handoff pada Host %s tanpa sesi dan tanpa redirect` | endpoint handoff
+- open redirect evil.com/https://evil.com/https://tenant.evil.com///evil.com/https://user@evil.com/HTTPS://EVIL.COM/https://kopisore.localhost./app/javascript:alert(1) via return_url, redirect_uri, next | `menolak tujuan %s pada endpoint handoff tanpa sesi dan tanpa redirect` | endpoint handoff
+- tenant tujuan evil.com/tenant.evil.com///evil.com/user@evil.com/KOPISORE/kopisore./javascript: | `menolak tujuan tenant %s pada endpoint mulai tanpa transaksi atau cookie` | endpoint start
+- return_url pada callback | `menolak open redirect %s pada callback` | endpoint callback
+- slug di URL handoff | `menolak slug ...` (tenant-url.test.ts) | unit
+- tanpa auto-link | `tidak menautkan otomatis identitas ke staf lama dengan email yang sama` (email = `stores.email` OWNER; tanpa baris tautan, handoff, cookie, Location, refresh token) | endpoint callback
+- balapan slug | `menangani balapan slug dengan satu pemenang dan satu konflik` ([302,409], 1 tenant, 1 handoff) | endpoint registrasi
+- CAPTCHA hilang | `menolak CAPTCHA yang hilang tanpa efek samping` | endpoint registrasi
+- CAPTCHA salah | `menolak CAPTCHA yang gagal diverifikasi tanpa efek samping` | endpoint registrasi
+- CAPTCHA verifier error | `menolak CAPTCHA ketika verifier error tanpa efek samping` | endpoint registrasi
+- CAPTCHA palsu/secret kosong/FAKE_CAPTCHA tidak diisi di produksi | `menolak start aplikasi produksi dengan CAPTCHA palsu atau secret kosong` (lewat `getEnv()`) | unit startup
+- kebersihan log | `tidak menulis authorization code, ID token, kode handoff, draft, atau PIN ke log dan auth_events` (registrasi + handoff + login Google + handoff + login PIN, logger level trace) | endpoint alur penuh
+
+### Mutasi A.4 (seluruh suite API per mutasi, sumber dipulihkan dan diverifikasi `cmp`)
+- iss -> `menolak iss salah` -> (kosong)
+- aud -> `menolak aud salah` -> (kosong)
+- exp -> `menolak token kedaluwarsa` -> (kosong)
+- nonce hilang -> `menolak nonce hilang` -> (kosong)
+- nonce salah -> `menolak nonce salah` -> (kosong)
+- email_verified -> `menolak email_verified false` -> (kosong)
+- tanda tangan -> `menolak tanda tangan salah` -> (kosong)
+- alg -> `menolak alg none`, `menolak alg confusion HS256 dengan kunci publik` -> (kosong)
+- azp -> `menolak azp salah saat aud berupa array` -> (kosong)
+- iat masa depan (guard dihapus) -> `menolak iat di masa depan`, `menolak selisih jam lebih dari 60 detik` (keduanya tes iat masa depan pada guard yang sama) -> (kosong)
+- iat hilang -> `menolak iat hilang` -> (kosong)
+- selisih jam 60->0 -> `menerima iat tepat 60 detik di masa depan sebagai batas toleransi` -> (kosong)
+- selisih jam 60->61 -> `menolak selisih jam lebih dari 60 detik` -> (kosong)
+- sub -> `menolak sub hilang` -> (kosong)
+- email -> `menolak email hilang` -> (kosong)
+- state -> `menolak state salah` -> (kosong)
+- binding browser -> `menolak binding browser yang berbeda` -> (kosong)
+- tujuan handoff tenant kode vs Host -> `menolak kode valid yang dikirim ke tenant lain tanpa sesi` -> (kosong)
+- tujuan handoff Host titik akhir -> `menolak handoff pada Host kopisore.localhost. ...` -> (kosong)
+- tujuan handoff parameter redirect -> 8 kasus `menolak tujuan %s pada endpoint handoff ...` -> (kosong)
+
+### A.5 getTenantContext gagal-tertutup
+- Tes `menolak semua rute bertenant pada host localhost` dan `localhost:3000`: 13 rute -> 4xx dengan pesan tenant, tanpa cookie/Location, snapshot tidak berubah (pesanan, sesi meja, service request, refresh token, failedPinAttempts/lockedUntil, usedAt handoff, status pesanan).
+- Rute: GET handoff, POST staff/login, GET public/staff, public/store, public/table-context/:token, public/menu, POST public/sessions, POST/GET public/orders, GET orders/:orderNo, POST cancel, POST pay, POST service-requests.
+- `reset-pin` dan `verify-pin` tidak ada di kode; PIN diverifikasi di staff/login, owner/setup (token setup), change-pin (sesi staf), dan period-close (sesi staf).
+- Boleh tanpa tenant: start/callback (domain pusat, tenant hanya dari state/relasi tervalidasi), register/google (tenant belum ada), google/health, public/newsletter, owner/setup (tenant dari token setup), staff/refresh, auth/me, change-pin, logout (tenant dari token/sesi staf).
+
+### A.6 Migrasi `20261124120000_registration_draft_consumption`
+- Semua kolom baru nullable: `oauth_transactions.browser_hash`, `registration_drafts.state_hash`, `consumed_at`, `tenant_id`; tidak ada NOT NULL tanpa default, tidak perlu migrasi perbaikan.
+- Uji: DB `pos_migcheck_test` dimigrasi sampai 20261120150000, diisi 2 draf + 1 transaksi, migrasi diterapkan -> `MIGRATION_OK`; hasil `2|0|0|0` dan `1|0`; DB dihapus.
+
+### A.7 Hash commit
+- Tidak ada squash atau rebase: `git merge-base --is-ancestor` benar untuk 33a6b88, 976fa7e, 13c842d terhadap HEAD; reflog linear (commit, commit, ...); 545e11e adalah commit baru di atas 13c842d.
+
+### Pagar root
+- `pnpm lint` 7/7, `pnpm typecheck` 7/7, `pnpm build` 6/6 (landing tanpa `LANDING_STRICT`), `pnpm test` 7/7.
+- Tes: API 289 (sebelumnya 259 di HEAD, 217 di 13c842d), Shared 80, Web 14, Admin 5, UI 5; total 393.
+
+### Menunggu pemilik
+- Putuskan apakah Host berakhiran titik ditolak global di `resolveHost` (saat ini hanya ditolak di handoff).
+- Staf tidak memiliki kolom email; tautan email (Tugas 9a) memerlukan kolom email terverifikasi staf.
+- `staff/refresh` tidak mencocokkan tenant Host dengan staf (cookie host-only membatasi; belum diubah).

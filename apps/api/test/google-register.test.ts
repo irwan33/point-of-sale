@@ -214,6 +214,23 @@ describe('registrasi tenant dengan Google', () => {
     await expectNoRegistration(slug, token);
   });
 
+  it('menolak CAPTCHA yang hilang tanpa efek samping', async () => {
+    const { token } = await createDraft();
+    const slug = newSlug('captcha-missing');
+    const { captchaToken: _omitted, ...payload } = validPayload(token, slug);
+    const response = await register(payload);
+    expect(response.statusCode).toBe(400);
+    await expectNoRegistration(slug, token);
+  });
+
+  it('menolak CAPTCHA ketika verifier error tanpa efek samping', async () => {
+    const { token } = await createDraft();
+    const slug = newSlug('captcha-error');
+    const response = await register({ ...validPayload(token, slug), captchaToken: 'captcha-provider-error' });
+    expect(response.statusCode).toBe(400);
+    await expectNoRegistration(slug, token);
+  });
+
   it('menolak body registrasi lebih dari 16 KB tanpa efek samping', async () => {
     const { token } = await createDraft();
     const slug = newSlug('body');

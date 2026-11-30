@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 
 import { decodeJwt, SignJWT } from 'jose';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { buildApp } from '../src/app';
 import { resetEnvCache } from '../src/env';
@@ -214,8 +214,31 @@ describe('callback OAuth Google', () => {
     await flowWith({ iat: null }, 'IAT_INVALID');
   });
 
+  it('menolak iat di masa depan', async () => {
+    await flowWith({ iat: Math.floor(Date.now() / 1000) + 3600 }, 'CLOCK_SKEW_INVALID');
+  });
+
+  async function withFrozenClock(callbackFn: (nowSeconds: number) => Promise<void>) {
+    const nowSeconds = Math.floor(Date.now() / 1000);
+    vi.useFakeTimers({ toFake: ['Date'], now: nowSeconds * 1000 + 500 });
+    try {
+      await callbackFn(nowSeconds);
+    } finally {
+      vi.useRealTimers();
+    }
+  }
+
   it('menolak selisih jam lebih dari 60 detik', async () => {
-    await flowWith({ iat: Math.floor(Date.now() / 1000) + 61 }, 'CLOCK_SKEW_INVALID');
+    await withFrozenClock((nowSeconds) => flowWith({ iat: nowSeconds + 61 }, 'CLOCK_SKEW_INVALID'));
+  });
+
+  it('menerima iat tepat 60 detik di masa depan sebagai batas toleransi', async () => {
+    await withFrozenClock(async (nowSeconds) => {
+      provider.setTokenOverrides({ iat: nowSeconds + 60 });
+      const response = await callback(await startFlow(app));
+      expect(response.statusCode).toBe(200);
+      expect(response.json().data.status).toBe('UNLINKED');
+    });
   });
 
   it('menolak kid tidak dikenal', async () => {

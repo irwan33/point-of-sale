@@ -299,4 +299,49 @@ describe('handoff Google ke subdomain tenant', () => {
     expect(response.statusCode).toBe(403);
     expect(response.headers['set-cookie']).toBeUndefined();
   });
+
+  async function expectHandoffUntouched(
+    response: Awaited<ReturnType<typeof exchange>>,
+    rowId: string,
+  ) {
+    expect(response.statusCode).toBeGreaterThanOrEqual(400);
+    expect(response.statusCode).toBeLessThan(500);
+    expect(response.headers.location).toBeUndefined();
+    expect(response.headers['set-cookie']).toBeUndefined();
+    expect((await prismaAdmin.handoffCode.findUniqueOrThrow({ where: { id: rowId } })).usedAt).toBeNull();
+  }
+
+  it.each([
+    'evil.com',
+    'kopisore.evil.com',
+    'kopisore.localhost.evil.com',
+    'user@evil.com',
+    'KOPISORE.EVIL.COM',
+    'kopisore.localhost.',
+    'evil.com.',
+  ])('menolak handoff pada Host %s tanpa sesi dan tanpa redirect', async (host) => {
+    const { code, row } = await createManualHandoff();
+    await expectHandoffUntouched(await exchange(code, host), row.id);
+  });
+
+  it.each([
+    'evil.com',
+    'https://evil.com',
+    'https://tenant.evil.com',
+    '//evil.com',
+    'https://user@evil.com',
+    'HTTPS://EVIL.COM',
+    'https://kopisore.localhost./app',
+    'javascript:alert(1)',
+  ])('menolak tujuan %s pada endpoint handoff tanpa sesi dan tanpa redirect', async (destination) => {
+    for (const param of ['return_url', 'redirect_uri', 'next']) {
+      const { code, row } = await createManualHandoff();
+      const response = await app.inject({
+        method: 'GET',
+        url: `/api/v1/auth/google/handoff?code=${encodeURIComponent(code)}&${param}=${encodeURIComponent(destination)}`,
+        headers: { host: 'kopisore.localhost' },
+      });
+      await expectHandoffUntouched(response, row.id);
+    }
+  });
 });

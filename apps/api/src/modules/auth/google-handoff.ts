@@ -9,7 +9,7 @@ import { storeRefreshToken } from '../../lib/refresh-tokens';
 import { getTenantContext } from '../../lib/tenant-context';
 import type { AppInstance } from '../../types';
 
-const handoffSchema = z.object({ code: z.string().trim().min(20).max(128) });
+const handoffSchema = z.object({ code: z.string().trim().min(20).max(128) }).strict();
 
 async function rejectHandoff(reason: string, tenantSlug: string): Promise<never> {
   await prismaAdmin.authEvent.create({
@@ -34,7 +34,8 @@ export async function googleHandoffRoutes(app: AppInstance): Promise<void> {
       reply.header('cache-control', 'no-store');
       reply.header('referrer-policy', 'no-referrer');
       const tenant = getTenantContext();
-      if (!tenant?.tenantId || !tenant.tenantSlug) {
+      const hostname = request.host.replace(/:\d+$/, '');
+      if (!tenant?.tenantId || !tenant.tenantSlug || hostname.endsWith('.')) {
         throw badRequest('Handoff harus melalui subdomain tenant.');
       }
       const tenantId = tenant.tenantId;

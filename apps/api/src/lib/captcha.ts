@@ -12,6 +12,7 @@ type CaptchaEnvironment = {
 
 class FakeCaptchaVerifier implements CaptchaVerifier {
   async verify(token: string): Promise<boolean> {
+    if (token === 'captcha-provider-error') throw new Error('CAPTCHA_PROVIDER_ERROR');
     return token === 'captcha-test';
   }
 }

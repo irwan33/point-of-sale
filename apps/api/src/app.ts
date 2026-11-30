@@ -17,10 +17,26 @@ import { registerSecurity } from './plugins/security';
 import { registerSwagger } from './plugins/swagger';
 import { registerRoutes } from './routes';
 
-export async function buildApp() {
+const logSerializers = {
+  req(request: { method: string; url: string; hostname?: string; ip?: string }) {
+    const queryIndex = request.url.indexOf('?');
+    return {
+      method: request.method,
+      url: queryIndex === -1 ? request.url : `${request.url.slice(0, queryIndex)}?[redacted]`,
+      hostname: request.hostname,
+      remoteAddress: request.ip,
+    };
+  },
+};
+
+export async function buildApp(options: { logStream?: NodeJS.WritableStream } = {}) {
   const env = getEnv();
   const app = Fastify({
-    logger: env.NODE_ENV === 'test' ? false : { level: env.LOG_LEVEL },
+    logger: options.logStream
+      ? { level: 'trace', stream: options.logStream, serializers: logSerializers }
+      : env.NODE_ENV === 'test'
+        ? false
+        : { level: env.LOG_LEVEL, serializers: logSerializers },
     trustProxy: env.domain.trustProxy,
     bodyLimit: env.JSON_BODY_LIMIT_BYTES,
   }).withTypeProvider<ZodTypeProvider>();

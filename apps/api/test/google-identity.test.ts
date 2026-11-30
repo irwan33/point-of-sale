@@ -136,12 +136,21 @@ describe('identitas Google dan pemilih tenant', () => {
   });
 
   it('tidak menautkan otomatis identitas ke staf lama dengan email yang sama', async () => {
-    provider.setClaims({ sub: 'identity-no-auto-link', email: 'owner@example.com' });
+    const startedAt = new Date();
+    const ownerEmail = (await prismaAdmin.store.findUniqueOrThrow({ where: { id: owner.storeId } })).email;
+    expect(ownerEmail).toBeTruthy();
+    provider.setClaims({ sub: 'identity-no-auto-link', email: ownerEmail! });
     const before = await prismaAdmin.staffGoogleIdentity.count({ where: { staffId: owner.id } });
     const response = await callback(await startFlow(app, 'LOGIN'));
     expect(response.statusCode).toBe(200);
     expect(response.json().data.status).toBe('UNLINKED');
+    expect(response.headers['set-cookie']).toBeUndefined();
+    expect(response.headers.location).toBeUndefined();
     expect(await prismaAdmin.staffGoogleIdentity.count({ where: { staffId: owner.id } })).toBe(before);
+    const identityId = response.json().data.identityId as string;
+    expect(await prismaAdmin.staffGoogleIdentity.count({ where: { identityId } })).toBe(0);
+    expect(await prismaAdmin.handoffCode.count({ where: { identityId } })).toBe(0);
+    expect(await prismaAdmin.refreshToken.count({ where: { userId: owner.id, createdAt: { gte: startedAt } } })).toBe(0);
   });
 
   it('mengembalikan daftar tenant untuk identitas multi-tenant tanpa auto-login', async () => {

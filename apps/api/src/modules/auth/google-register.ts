@@ -75,7 +75,12 @@ export async function googleRegisterRoutes(app: AppInstance): Promise<void> {
 
       assertRateLimit(ipAttempts, request.ip);
       const env = getEnv();
-      const captchaValid = await createCaptchaVerifier(env).verify(body.captchaToken, request.ip);
+      let captchaValid = false;
+      try {
+        captchaValid = await createCaptchaVerifier(env).verify(body.captchaToken, request.ip);
+      } catch {
+        captchaValid = false;
+      }
       if (!captchaValid) throw badRequest('CAPTCHA tidak valid.');
 
       const tokenHash = createHash('sha256').update(body.draftToken).digest('hex');

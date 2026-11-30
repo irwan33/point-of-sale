@@ -86,6 +86,23 @@ describe('mulai OAuth Google', () => {
     await expect(consumeOAuthTransaction(expired)).resolves.toBeNull();
   });
 
+  it.each(['evil.com', 'tenant.evil.com', '//evil.com', 'user@evil.com', 'KOPISORE', 'kopisore.', 'javascript:'])(
+    'menolak tujuan tenant %s pada endpoint mulai tanpa transaksi atau cookie',
+    async (tenant) => {
+      const before = await prismaAdmin.oAuthTransaction.count();
+      const response = await app.inject({
+        method: 'GET',
+        url: `/api/v1/auth/google/start?mode=LOGIN&tenant=${encodeURIComponent(tenant)}`,
+        headers: { host: 'localhost' },
+        remoteAddress: `10.11.0.${tenant.length}`,
+      });
+      expect(response.statusCode).toBe(400);
+      expect(response.headers.location).toBeUndefined();
+      expect(response.headers['set-cookie']).toBeUndefined();
+      expect(await prismaAdmin.oAuthTransaction.count()).toBe(before);
+    },
+  );
+
   it('menerapkan rate limit pada endpoint mulai', async () => {
     let lastStatus = 0;
     for (let index = 0; index < 21; index += 1) {
