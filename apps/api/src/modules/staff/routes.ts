@@ -13,7 +13,7 @@ import { conflict, notFound } from '../../lib/errors';
 import { assertUsageLimitTx } from '../../lib/entitlements';
 import { success } from '../../lib/http';
 import { hashPin } from '../../lib/password';
-import { prisma } from '../../lib/prisma';
+import { prisma, type Prisma } from '../../lib/prisma';
 import { serializeStaff } from '../../lib/serialization';
 import { getStoreContext } from '../../lib/store';
 import { withTenantLimitLock } from '../../lib/transaction';
@@ -27,6 +27,7 @@ async function revokeStaffRefreshTokens(staffId: string): Promise<void> {
 }
 
 async function assertOwnerSafety(
+  client: Prisma.TransactionClient,
   staffId: string,
   storeId: string,
   currentUserId: string,
@@ -37,7 +38,7 @@ async function assertOwnerSafety(
     throw conflict('Anda tidak dapat menonaktifkan akun yang sedang dipakai.');
   }
 
-  const staff = await prisma.staff.findFirst({
+  const staff = await client.staff.findFirst({
     where: { id: staffId, storeId },
   });
 
@@ -49,9 +50,9 @@ async function assertOwnerSafety(
   const becomesInactive = staff.role === 'OWNER' && nextActive === false;
 
   if (losesOwnerRole || becomesInactive) {
-    const remainingOwners = await prisma.staff.count({
+    const remainingOwners = await client.staff.count({
       where: {
-        storeId,
+        tenantId: staff.tenantId,
         role: 'OWNER',
         isActive: true,
         id: { not: staff.id },
@@ -160,16 +161,10 @@ export async function staffRoutes(app: AppInstance): Promise<void> {
     },
     async (request) => {
       const store = await getStoreContext();
-      await assertOwnerSafety(
-        request.params.id,
-        store.id,
-        request.user.sub,
-        request.body.role,
-        request.body.isActive,
-      );
 
       let revokeSessions = false;
       const staff = await withTenantLimitLock(store.tenantId, async (tx) => {
+        await assertOwnerSafety(tx, request.params.id, store.id, request.user.sub, request.body.role, request.body.isActive);
         const current = await tx.staff.findFirst({
           where: { id: request.params.id, storeId: store.id },
           select: { isActive: true, role: true },
@@ -221,16 +216,10 @@ export async function staffRoutes(app: AppInstance): Promise<void> {
     },
     async (request) => {
       const store = await getStoreContext();
-      await assertOwnerSafety(
-        request.params.id,
-        store.id,
-        request.user.sub,
-        undefined,
-        request.body.isActive,
-      );
 
       let revokeSessions = false;
       const staff = await withTenantLimitLock(store.tenantId, async (tx) => {
+        await assertOwnerSafety(tx, request.params.id, store.id, request.user.sub, undefined, request.body.isActive);
         const current = await tx.staff.findFirst({
           where: { id: request.params.id, storeId: store.id },
           select: { isActive: true },

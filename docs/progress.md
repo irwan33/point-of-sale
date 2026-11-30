@@ -280,3 +280,9 @@
 - Tes baru: `tetap menolak JWT lama setelah staf dinonaktifkan lalu diaktifkan lagi`, `tetap menolak JWT lama setelah peran diturunkan lalu dinaikkan lagi` (JWT baru dengan sv terkini 200 sebagai kontrol positif).
 - Mutasi (tidak di-commit, sumber dipulihkan, `git diff` kosong): hapus kenaikan sv di `/staff/:id/status` -> `tetap menolak JWT lama setelah staf dinonaktifkan lalu diaktifkan lagi` -> (kosong); hapus kenaikan sv di `PATCH /staff/:id` -> `menolak JWT lama segera setelah peran berubah`, `tetap menolak JWT lama setelah peran diturunkan lalu dinaikkan lagi` -> (kosong).
 - Pagar root: lint 7/7, typecheck 7/7, build 6/6, test 7/7; API 321.
+
+## Penutup 3 — Minimal satu OWNER aktif per tenant (2026-11-30)
+- `assertOwnerSafety` kini berjalan di dalam `withTenantLimitLock` (baris tenant `FOR UPDATE`, serializable) dan menghitung OWNER aktif per tenant, bukan per store; sebelumnya pemeriksaan di luar transaksi sehingga dua permintaan bersamaan dapat lolos.
+- Tes `apps/api/test/owner-safety.test.ts` 6 lulus: tolak turun peran OWNER terakhir (409, sv tetap 1), tolak nonaktifkan OWNER terakhir (409), tolak lepas tautan Google terakhir OWNER terakhir (409), kontrol positif turunkan satu dari dua OWNER (200), balapan turun peran dan balapan nonaktifkan (5 putaran, tepat satu 200, OWNER aktif = 1).
+- Bukti tes balapan: dengan `staff/routes.ts` versi sebelumnya kedua tes balapan merah (`2 failed | 4 passed`), sumber dipulihkan.
+- Pagar root: lint 7/7, typecheck 7/7, build 6/6, test 7/7; API 327.
