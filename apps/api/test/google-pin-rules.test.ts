@@ -105,6 +105,27 @@ describe('aturan Google versus PIN dan pencabutan sesi', () => {
     await expectRevoked(target, oldToken, bystanderToken);
   });
 
+  it('tetap menolak JWT lama setelah staf dinonaktifkan lalu diaktifkan lagi', async () => {
+    const { target, oldToken, bystanderToken } = await revocationFixture();
+    const url = `/api/v1/staff/${target.id}/status`;
+    expect((await call('PATCH', url, bearer(owner), { isActive: false })).statusCode).toBe(200);
+    expect((await call('PATCH', url, bearer(owner), { isActive: true })).statusCode).toBe(200);
+    await expectRevoked(target, oldToken, bystanderToken);
+    const fresh = (await prismaAdmin.staff.findUniqueOrThrow({ where: { id: target.id } })) as StaffRow;
+    expect((await me(bearer(fresh))).statusCode).toBe(200);
+  });
+
+  it('tetap menolak JWT lama setelah peran diturunkan lalu dinaikkan lagi', async () => {
+    const { target, oldToken, bystanderToken } = await revocationFixture();
+    const url = `/api/v1/staff/${target.id}`;
+    expect((await call('PATCH', url, bearer(owner), { role: 'CASHIER' })).statusCode).toBe(200);
+    expect((await call('PATCH', url, bearer(owner), { role: 'MANAGER' })).statusCode).toBe(200);
+    await expectRevoked(target, oldToken, bystanderToken);
+    const fresh = (await prismaAdmin.staff.findUniqueOrThrow({ where: { id: target.id } })) as StaffRow;
+    expect(fresh.role).toBe('MANAGER');
+    expect((await me(bearer(fresh))).statusCode).toBe(200);
+  });
+
   it('mempertahankan JWT saat perubahan nama tanpa perubahan peran atau status', async () => {
     const { target, oldToken } = await revocationFixture();
     const response = await call('PATCH', `/api/v1/staff/${target.id}`, bearer(owner), { name: 'Nama Baru Saja' });

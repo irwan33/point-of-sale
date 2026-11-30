@@ -275,3 +275,8 @@
 - Cek baru: `landing IP literal` 404, `landing trailing dot` 404, `tenant trailing dot` 404, `admin trailing dot` 404.
 - Hasil `pnpm test:routing`: 15 PASS, 0 FAIL.
 - Pagar root: lint 7/7, typecheck 7/7, build 6/6, test 7/7; API 319, Shared 103, Web 41, Admin 5, UI 5.
+
+## Penutup 2 — Tes sv bolak-balik (2026-11-30)
+- Tes baru: `tetap menolak JWT lama setelah staf dinonaktifkan lalu diaktifkan lagi`, `tetap menolak JWT lama setelah peran diturunkan lalu dinaikkan lagi` (JWT baru dengan sv terkini 200 sebagai kontrol positif).
+- Mutasi (tidak di-commit, sumber dipulihkan, `git diff` kosong): hapus kenaikan sv di `/staff/:id/status` -> `tetap menolak JWT lama setelah staf dinonaktifkan lalu diaktifkan lagi` -> (kosong); hapus kenaikan sv di `PATCH /staff/:id` -> `menolak JWT lama segera setelah peran berubah`, `tetap menolak JWT lama setelah peran diturunkan lalu dinaikkan lagi` -> (kosong).
+- Pagar root: lint 7/7, typecheck 7/7, build 6/6, test 7/7; API 321.
