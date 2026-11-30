@@ -106,10 +106,9 @@ describe('undangan dan pelepasan tautan Google', () => {
     const sub = `invite-sub-${randomUUID().slice(0, 8)}`;
     subs.push(sub);
     provider.setClaims({ sub, email, emailVerified: true });
-    const url = new URL(invitationUrl);
     const started = await app.inject({
       method: 'GET',
-      url: `${url.pathname}${url.search}`,
+      url: `/api/v1/auth/google/start?mode=INVITE&invitation=${tokenOf(invitationUrl)}`,
       headers: { host: 'localhost' },
       remoteAddress: `10.90.0.${++ipCounter}`,
     });
@@ -127,7 +126,9 @@ describe('undangan dan pelepasan tautan Google', () => {
   }
 
   function tokenOf(url: string) {
-    return new URL(url).searchParams.get('invitation') ?? '';
+    const { pathname } = new URL(url);
+    expect(pathname).toMatch(/^\/undangan\/[A-Za-z0-9_-]{43}$/);
+    return pathname.slice('/undangan/'.length);
   }
 
   async function invitationRow(url: string) {

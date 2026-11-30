@@ -1,0 +1,201 @@
+'use client';
+
+import { ownerPinSchema } from '@pos/shared';
+import { useEffect, useState, type FormEvent } from 'react';
+
+type Field = 'name' | 'slug' | 'pin' | 'pinConfirm' | 'consent' | 'captchaToken';
+type Errors = Partial<Record<Field | 'form', string>>;
+type SlugState = { slug: string; message: string; available: boolean } | null;
+
+const SLUG_PATTERN = /^[a-z0-9](?:[a-z0-9-]{1,61})[a-z0-9]$/;
+const SLUG_MESSAGES: Record<string, string> = {
+  taken: 'Alamat ini sudah dipakai usaha lain.',
+  reserved: 'Alamat ini dicadangkan sistem. Pilih alamat lain.',
+  invalid: 'Gunakan 3–63 huruf kecil, angka, atau strip; tidak diawali atau diakhiri strip.',
+};
+const FIELD_MESSAGES: Partial<Record<Field, string>> = {
+  name: 'Nama usaha wajib 2–120 karakter.',
+  slug: SLUG_MESSAGES.invalid,
+  pin: 'PIN wajib 4 digit dan tidak mudah ditebak.',
+  consent: 'Anda wajib menyetujui Syarat Layanan dan Kebijakan Privasi.',
+  captchaToken: 'Selesaikan CAPTCHA.',
+};
+
+export function RegisterForm(props: { email: string; baseDomain: string; consentVersion: string; fakeCaptcha: boolean }) {
+  const [name, setName] = useState('');
+  const [slug, setSlug] = useState('');
+  const [pin, setPin] = useState('');
+  const [pinConfirm, setPinConfirm] = useState('');
+  const [consent, setConsent] = useState(false);
+  const [captchaToken, setCaptchaToken] = useState('');
+  const [errors, setErrors] = useState<Errors>({});
+  const [slugState, setSlugState] = useState<SlugState>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (!slug) {
+      setSlugState(null);
+      return;
+    }
+    if (!SLUG_PATTERN.test(slug) || slug.includes('--')) {
+      setSlugState({ slug, available: false, message: SLUG_MESSAGES.invalid! });
+      return;
+    }
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      fetch(`/api/v1/public/register/slug?slug=${encodeURIComponent(slug)}`, { signal: controller.signal })
+        .then((response) => response.json())
+        .then((body: { data?: { available: boolean; reason?: string } }) => {
+          const result = body.data;
+          if (!result) return;
+          setSlugState({
+            slug,
+            available: result.available,
+            message: result.available
+              ? `Alamat tersedia: ${slug}.${props.baseDomain}`
+              : (SLUG_MESSAGES[result.reason ?? 'invalid'] ?? SLUG_MESSAGES.invalid!),
+          });
+        })
+        .catch(() => undefined);
+    }, 300);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [slug, props.baseDomain]);
+
+  function validate(): Errors {
+    const next: Errors = {};
+    if (name.trim().length < 2 || name.trim().length > 120) next.name = FIELD_MESSAGES.name;
+    if (!SLUG_PATTERN.test(slug) || slug.includes('--')) next.slug = SLUG_MESSAGES.invalid;
+    else if (slugState?.slug === slug && !slugState.available) next.slug = slugState.message;
+    const pinResult = ownerPinSchema.safeParse(pin);
+    if (!pinResult.success) next.pin = pinResult.error.issues[0]?.message ?? FIELD_MESSAGES.pin;
+    if (pinConfirm !== pin) next.pinConfirm = 'Konfirmasi PIN tidak sama.';
+    if (!consent) next.consent = FIELD_MESSAGES.consent;
+    if (!captchaToken) next.captchaToken = FIELD_MESSAGES.captchaToken;
+    return next;
+  }
+
+  async function onSubmit(event: FormEvent) {
+    event.preventDefault();
+    const next = validate();
+    setErrors(next);
+    if (Object.keys(next).length > 0) return;
+    setSubmitting(true);
+    try {
+      const response = await fetch('/api/v1/public/register/google', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', accept: 'application/json' },
+        body: JSON.stringify({ name: name.trim(), slug, pin, consent, consentVersion: props.consentVersion, captchaToken }),
+      });
+      const body = (await response.json().catch(() => ({}))) as {
+        data?: { redirectUrl?: string };
+        error?: { message?: string; details?: { field?: Field | 'session'; fields?: Field[] } };
+      };
+      if (response.ok && body.data?.redirectUrl) {
+        window.location.assign(body.data.redirectUrl);
+        return;
+      }
+      const details = body.error?.details;
+      const message = body.error?.message ?? 'Pendaftaran gagal. Coba lagi.';
+      if (details?.field && details.field !== 'session') {
+        setErrors({ [details.field]: message });
+      } else if (details?.fields?.length) {
+        setErrors(Object.fromEntries(details.fields.map((field) => [field, FIELD_MESSAGES[field] ?? message])));
+      } else {
+        setErrors({ form: message });
+      }
+      if (details?.field === 'captchaToken') setCaptchaToken('');
+    } catch {
+      setErrors({ form: 'Tidak dapat menghubungi server. Coba lagi.' });
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  const fieldError = (field: Field) =>
+    errors[field] ? (
+      <p role="alert" data-testid={`error-${field}`} id={`error-${field}`} style={{ color: '#B3261E', margin: '4px 0 0' }}>
+        {errors[field]}
+      </p>
+    ) : null;
+
+  return (
+    <form onSubmit={onSubmit} noValidate data-testid="register-form" style={{ display: 'grid', gap: 16 }}>
+      <p>
+        Akun Google: <strong data-testid="register-email">{props.email}</strong> akan menjadi pemilik usaha.
+      </p>
+      <label>
+        Nama usaha
+        <input name="name" value={name} onChange={(event) => setName(event.target.value)} aria-invalid={Boolean(errors.name)} />
+        {fieldError('name')}
+      </label>
+      <label>
+        Alamat usaha (slug)
+        <input
+          name="slug"
+          value={slug}
+          onChange={(event) => setSlug(event.target.value.trim())}
+          aria-invalid={Boolean(errors.slug)}
+          autoCapitalize="none"
+        />
+        {slugState && !errors.slug && (
+          <p data-testid="slug-status" data-available={slugState.available ? 'true' : 'false'} style={{ margin: '4px 0 0' }}>
+            {slugState.message}
+          </p>
+        )}
+        {fieldError('slug')}
+      </label>
+      <label>
+        PIN pemilik (4 digit)
+        <input name="pin" type="password" inputMode="numeric" maxLength={4} value={pin} onChange={(event) => setPin(event.target.value)} aria-invalid={Boolean(errors.pin)} />
+        {fieldError('pin')}
+      </label>
+      <label>
+        Konfirmasi PIN
+        <input
+          name="pinConfirm"
+          type="password"
+          inputMode="numeric"
+          maxLength={4}
+          value={pinConfirm}
+          onChange={(event) => setPinConfirm(event.target.value)}
+          aria-invalid={Boolean(errors.pinConfirm)}
+        />
+        {fieldError('pinConfirm')}
+      </label>
+      <label>
+        <input name="consent" type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} /> Saya menyetujui{' '}
+        <a href="/legal/terms" target="_blank" rel="noreferrer">Syarat Layanan</a> dan{' '}
+        <a href="/legal/privacy" target="_blank" rel="noreferrer">Kebijakan Privasi</a> versi{' '}
+        <span data-testid="consent-version">{props.consentVersion}</span>.
+        {fieldError('consent')}
+      </label>
+      <div data-testid="captcha-widget">
+        {props.fakeCaptcha ? (
+          <label>
+            <input
+              name="captcha"
+              type="checkbox"
+              checked={captchaToken !== ''}
+              onChange={(event) => setCaptchaToken(event.target.checked ? 'captcha-test' : '')}
+            />{' '}
+            Saya bukan robot (CAPTCHA uji)
+          </label>
+        ) : (
+          <p>CAPTCHA belum dikonfigurasi; pendaftaran belum dapat dikirim.</p>
+        )}
+        {fieldError('captchaToken')}
+      </div>
+      {errors.form && (
+        <p role="alert" data-testid="error-form" style={{ color: '#B3261E' }}>
+          {errors.form}
+        </p>
+      )}
+      <button type="submit" disabled={submitting || !props.fakeCaptcha}>
+        {submitting ? 'Membuat usaha…' : 'Buat usaha'}
+      </button>
+    </form>
+  );
+}

@@ -1,6 +1,6 @@
 import { createHash, createHmac } from 'node:crypto';
 
-import { ownerPinSchema } from '@pos/shared';
+import { ownerPinSchema, RESERVED_TENANT_SLUGS } from '@pos/shared';
 import { z } from 'zod';
 
 import { getEnv } from '../../env';
@@ -61,7 +61,51 @@ function isTenantSlugConflict(error: unknown): boolean {
   );
 }
 
+const slugAttempts = new Map<string, { count: number; resetAt: number }>();
+const slugQuerySchema = z.object({ slug: z.string().max(100) });
+
 export async function googleRegisterRoutes(app: AppInstance): Promise<void> {
+  // Draf aktif dari cookie host-only untuk halaman /daftar/usaha (email Google yang akan menjadi OWNER).
+  app.get('/public/register/draft', async (request, reply) => {
+    if (!getEnv().SELF_SIGNUP_ENABLED) throw notFound('Pendaftaran mandiri tidak tersedia.');
+    reply.header('cache-control', 'no-store');
+    const draftToken = readCookie(request.headers.cookie, REGISTRATION_DRAFT_COOKIE);
+    const draft = draftToken
+      ? await prismaAdmin.registrationDraft.findUnique({
+          where: { tokenHash: createHash('sha256').update(draftToken).digest('hex') },
+        })
+      : null;
+    if (!draft || draft.consumedAt || draft.expiresAt <= new Date()) {
+      throw notFound('Sesi pendaftaran kedaluwarsa.');
+    }
+    return success({ email: draft.email });
+  });
+
+  // Cek ketersediaan slug: label DNS valid, tidak dicadangkan, belum dipakai.
+  app.get('/public/register/slug', async (request, reply) => {
+    if (!getEnv().SELF_SIGNUP_ENABLED) throw notFound('Pendaftaran mandiri tidak tersedia.');
+    reply.header('cache-control', 'no-store');
+    const now = Date.now();
+    const current = slugAttempts.get(request.ip);
+    if (!current || current.resetAt <= now) slugAttempts.set(request.ip, { count: 1, resetAt: now + 60_000 });
+    else if (current.count >= 60) throw rateLimited('Terlalu banyak permintaan. Coba lagi nanti.');
+    else current.count += 1;
+    const parsed = slugQuerySchema.safeParse(request.query);
+    const slug = parsed.success ? parsed.data.slug : '';
+    if ((RESERVED_TENANT_SLUGS as readonly string[]).includes(slug)) {
+      return success({ available: false, reason: 'reserved' });
+    }
+    try {
+      if (slug !== normalizeTenantSlug(slug)) throw new Error('invalid');
+      assertTenantSlug(slug);
+    } catch {
+      return success({ available: false, reason: 'invalid' });
+    }
+    const taken = await prismaAdmin.tenant.findUnique({ where: { slug }, select: { id: true } });
+    return success(taken ? { available: false, reason: 'taken' } : { available: true });
+  });
+
+
   app.post(
     '/public/register/google',
     { schema: { tags: ['Public'], summary: 'Daftar tenant dengan Google' }, bodyLimit: 16 * 1024 },

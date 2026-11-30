@@ -1,7 +1,48 @@
-import { resolveHost } from '@pos/shared';
+import { parseHost, resolveHost } from '@pos/shared';
 import { NextResponse, type NextRequest } from 'next/server';
 
+const CENTRAL_PATHS = ['/daftar', '/pilih-tenant', '/undangan'];
+
+function isCentralPath(pathname: string): boolean {
+  return CENTRAL_PATHS.some((path) => pathname === path || pathname.startsWith(`${path}/`));
+}
+
+function centralHost(): string | null {
+  try {
+    const url = new URL(process.env.AUTH_CENTRAL_URL ?? 'http://localhost:3000');
+    return parseHost(url.host) ? url.host.toLowerCase() : null;
+  } catch {
+    return null;
+  }
+}
+
+const notFoundResponse = () =>
+  new NextResponse('Tidak ditemukan.', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8' } });
+
+/** Halaman undangan memuat token di path: tanpa Referer, tanpa cache, dan tanpa skrip pihak ketiga. */
+function centralResponse(pathname: string): NextResponse {
+  const response = NextResponse.next();
+  response.headers.set('referrer-policy', 'no-referrer');
+  response.headers.set('cache-control', 'no-store');
+  if (pathname.startsWith('/undangan/')) {
+    const devEval = process.env.NODE_ENV === 'production' ? '' : " 'unsafe-eval'";
+    response.headers.set(
+      'content-security-policy',
+      `default-src 'self'; script-src 'self' 'unsafe-inline'${devEval}; connect-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-src 'none'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'`,
+    );
+  }
+  return response;
+}
+
 export async function middleware(request: NextRequest): Promise<NextResponse> {
+  const pathname = request.nextUrl.pathname;
+  const requestHost = (request.headers.get('x-forwarded-host') ?? request.headers.get('host') ?? '').toLowerCase();
+  if (isCentralPath(pathname)) {
+    // Halaman pendaftaran, pemilih tenant, dan undangan hanya ada di domain pusat (AUTH_CENTRAL_URL).
+    if (!parseHost(requestHost) || requestHost !== centralHost()) return notFoundResponse();
+    return centralResponse(pathname);
+  }
+
   const baseDomain = (process.env.NEXT_PUBLIC_BASE_DOMAIN ?? '').trim();
   if (!baseDomain) {
     if (process.env.NODE_ENV === 'production') {

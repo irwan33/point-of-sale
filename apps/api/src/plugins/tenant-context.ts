@@ -38,7 +38,10 @@ export async function registerTenantContext(app: FastifyInstance): Promise<void>
 
     if (
       request.url.startsWith('/api/v1/public/newsletter') ||
-      request.url.startsWith('/api/v1/public/register/google') ||
+      request.url.startsWith('/api/v1/public/register/') ||
+      request.url.startsWith('/api/v1/public/invitations/') ||
+      request.url.startsWith('/api/v1/auth/google/tenants') ||
+      request.url.startsWith('/api/v1/auth/google/select-tenant') ||
       request.url.startsWith('/api/v1/auth/google/start') ||
       request.url.startsWith('/api/v1/auth/google/callback') ||
       request.url.startsWith('/api/v1/auth/google/health') ||

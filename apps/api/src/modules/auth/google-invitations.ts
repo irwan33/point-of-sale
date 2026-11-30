@@ -56,7 +56,45 @@ async function loadManagedStaff(user: JwtPayload, staffId: string) {
   return target;
 }
 
+const tokenParamsSchema = z.object({ token: z.string().regex(/^[A-Za-z0-9_-]{20,128}$/) });
+
 export async function googleInvitationRoutes(app: AppInstance): Promise<void> {
+  // Info publik untuk halaman /undangan/<token>; tidak mengonsumsi undangan.
+  app.get('/public/invitations/:token', async (request, reply) => {
+    reply.header('cache-control', 'no-store');
+    reply.header('referrer-policy', 'no-referrer');
+    const params = tokenParamsSchema.safeParse(request.params);
+    if (!params.success) throw notFound('Undangan tidak valid.');
+    const invitation = await prismaAdmin.staffInvitation.findUnique({
+      where: { tokenHash: hashInvitationToken(params.data.token) },
+    });
+    const staff = invitation
+      ? await prismaAdmin.staff.findFirst({
+          where: { id: invitation.staffId, tenantId: invitation.tenantId },
+          include: { tenant: { select: { name: true, status: true } } },
+        })
+      : null;
+    if (
+      !invitation ||
+      !staff ||
+      invitation.usedAt ||
+      invitation.revokedAt ||
+      invitation.expiresAt <= new Date() ||
+      !staff.isActive ||
+      staff.tenant.status === 'SUSPENDED' ||
+      staff.tenant.status === 'TERMINATED'
+    ) {
+      throw notFound('Undangan tidak valid.');
+    }
+    return success({
+      tenantName: staff.tenant.name,
+      staffName: staff.name,
+      email: invitation.email,
+      role: invitation.role,
+      expiresAt: invitation.expiresAt.toISOString(),
+    });
+  });
+
   app.post(
     '/staff/:id/google-invitations',
     { preHandler: [app.authenticate], bodyLimit: 16 * 1024 },
@@ -117,9 +155,8 @@ export async function googleInvitationRoutes(app: AppInstance): Promise<void> {
         throw error;
       }
 
-      const url = new URL('/api/v1/auth/google/start', getEnv().AUTH_CENTRAL_URL);
-      url.searchParams.set('mode', 'INVITE');
-      url.searchParams.set('invitation', token);
+      // Halaman konfirmasi di domain pusat; token di path, halaman memakai Referrer-Policy no-referrer.
+      const url = new URL(`/undangan/${token}`, getEnv().AUTH_CENTRAL_URL);
       return success({
         url: url.toString(),
         expiresAt: expiresAt.toISOString(),
