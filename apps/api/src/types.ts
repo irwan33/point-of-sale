@@ -21,6 +21,7 @@ export interface JwtPayload {
   storeId: string;
   name: string;
   role: 'OWNER' | 'MANAGER' | 'CASHIER' | 'KITCHEN';
+  sv: number;
 }
 
 export interface AdminJwtPayload {

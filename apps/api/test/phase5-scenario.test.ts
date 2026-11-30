@@ -176,7 +176,7 @@ describe.runIf(dbAvailable)('phase 5 scenario: order -> purchase -> order', () =
       },
     });
 
-    token = app.jwt.sign({
+    token = app.jwt.sign({ sv: 1,
       sub: staffId,
       tenantId,
       storeId,

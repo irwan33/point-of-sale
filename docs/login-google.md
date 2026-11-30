@@ -144,6 +144,13 @@
 - 2FA admin: TOTP untuk semua peran admin, recovery code sekali pakai, WebAuthn menyusul.
 - Pemulihan OWNER: dua admin platform, bukti invoice, kontrol domain/DNS, dan konfirmasi kontak tenant; tanpa self-approval.
 
+### Keputusan pemilik produk 2026-11-30
+- D1 Undangan staf: OWNER atau MANAGER menyalin tautan dari dashboard dan mengirimnya manual (mis. WhatsApp); tautan ditampilkan sekali; token 128-bit, hanya hash disimpan, TTL 72 jam, sekali pakai, terikat tenant, staf, dan email yang diharapkan; email Google terverifikasi wajib sama persis (huruf kecil) dengan email undangan, jika tidak ditolak dengan pesan umum dan dicatat di `auth_events`; tautan baru membatalkan tautan lama; pembuatan, pemakaian, dan kegagalan masuk audit; Tugas 9a hanya menambah pengiriman lewat antarmuka pengirim email.
+- D2 Metode login dashboard adalah tautan Google dan email tautan terverifikasi; PIN tidak dihitung; melepas tautan Google yang menyisakan nol metode dilarang; tenant selalu memiliki minimal satu OWNER aktif yang dapat login; mencabut akses berarti menonaktifkan staf.
+- D3 Pencabutan sesi: kolom `session_version` pada staf (default 1) dan klaim `sv` di JWT dicek di setiap request terautentikasi; versi naik saat tautan diputus, staf dinonaktifkan, peran berubah, email berubah, PIN direset, atau keluar dari semua perangkat; JWT tanpa `sv` atau dengan `sv` lama ditolak 401; umur token tidak berubah.
+- D4 Email staf: kolom `email` (nullable, huruf kecil) dan `email_verified_at` (nullable), unik per tenant pada `lower(email)` bila tidak kosong; `email_verified_at` terisi saat tautan Google dengan `email_verified` true dan email sama, atau saat tautan email dipakai; ganti email mengosongkan `email_verified_at` dan menaikkan versi sesi; tautan email hanya untuk OWNER dan MANAGER terverifikasi, token 128-bit di-hash, TTL 15 menit, sekali pakai, respons anti-enumerasi seragam, batas laju per IP dan per email.
+- D5 Host: satu fungsi `parseHost()` (huruf kecil, buang port, label `^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$`, tolak IP literal, userinfo, titik di akhir, label kosong); Host tidak valid atau berakhiran titik ditolak 404 di middleware web, admin, landing, dan konteks tenant API; fungsi yang sama dipakai validasi tujuan handoff dan pembangun URL redirect.
+
 ### Tabel per tugas
 - Tugas 2 membuat `oauth_transactions` dan `auth_events`.
 - Tugas 4 membuat `google_identities` dan `staff_google_identities`.

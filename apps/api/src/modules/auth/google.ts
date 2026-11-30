@@ -18,6 +18,7 @@ import { prismaAdmin } from '../../lib/prisma';
 import { createOAuthNonce, createOAuthState, storeOAuthTransaction } from '../../lib/oauth-transactions';
 import { serializeOAuthCookie } from '../../lib/oauth-cookie';
 import type { AppInstance } from '../../types';
+import { hashInvitationToken } from './google-invitations';
 
 const startAttempts = new Map<string, { count: number; resetAt: number }>();
 
@@ -33,10 +34,15 @@ function assertStartRateLimit(ip: string): void {
   startAttempts.set(ip, current);
 }
 
-const startQuerySchema = z.object({
-  mode: z.enum(['LOGIN', 'REGISTER']).default('LOGIN'),
-  tenant: z.string().trim().max(63).regex(/^[a-z0-9](?:[a-z0-9-]{1,61}[a-z0-9])?$/).optional(),
-});
+const startQuerySchema = z
+  .object({
+    mode: z.enum(['LOGIN', 'REGISTER', 'INVITE']).default('LOGIN'),
+    tenant: z.string().trim().max(63).regex(/^[a-z0-9](?:[a-z0-9-]{1,61}[a-z0-9])?$/).optional(),
+    invitation: z.string().trim().min(20).max(128).regex(/^[A-Za-z0-9_-]+$/).optional(),
+  })
+  .refine((query) => (query.mode === 'INVITE') === Boolean(query.invitation), {
+    message: 'Undangan tidak valid.',
+  });
 
 export async function googleAuthRoutes(app: AppInstance): Promise<void> {
   app.get(
@@ -79,6 +85,7 @@ export async function googleAuthRoutes(app: AppInstance): Promise<void> {
         mode: request.query.mode,
         tenantSlug: request.query.tenant ?? null,
         browserId,
+        invitationHash: request.query.invitation ? hashInvitationToken(request.query.invitation) : null,
       });
       await prismaAdmin.authEvent.create({
         data: {

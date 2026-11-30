@@ -46,11 +46,12 @@ export async function registerAuth(app: FastifyInstance): Promise<void> {
         name: true,
         role: true,
         isActive: true,
+        sessionVersion: true,
         tenant: { select: { status: true, slug: true } },
       },
     });
 
-    if (!staff || !staff.isActive) {
+    if (!staff || !staff.isActive || typeof payload.sv !== 'number' || payload.sv !== staff.sessionVersion) {
       throw unauthorized('Akun staf tidak aktif atau tidak ditemukan.');
     }
 
@@ -87,6 +88,7 @@ export async function registerAuth(app: FastifyInstance): Promise<void> {
       storeId: staff.storeId,
       name: staff.name,
       role: staff.role,
+      sv: staff.sessionVersion,
     };
 
     void reply;

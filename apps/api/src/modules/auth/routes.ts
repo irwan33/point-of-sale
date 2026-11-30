@@ -92,6 +92,7 @@ export async function authRoutes(app: AppInstance): Promise<void> {
         storeId: staff.storeId,
         name: staff.name,
         role: staff.role,
+        sv: staff.sessionVersion,
       });
 
       const refresh = await storeRefreshToken({
@@ -219,6 +220,7 @@ export async function authRoutes(app: AppInstance): Promise<void> {
         storeId: staff.storeId,
         name: staff.name,
         role: staff.role,
+        sv: staff.sessionVersion,
       });
 
       const next = await rotateRefreshToken({

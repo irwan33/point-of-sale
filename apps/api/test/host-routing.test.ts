@@ -87,7 +87,7 @@ describe.runIf(dbAvailable)('host based tenant routing', () => {
         return;
       }
 
-      const token = app.jwt.sign({
+      const token = app.jwt.sign({ sv: 1,
         sub: staff.id,
         tenantId: staff.tenantId,
         storeId: staff.storeId,

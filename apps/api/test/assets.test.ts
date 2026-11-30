@@ -49,7 +49,7 @@ describe.runIf(dbAvailable)('fixed assets and loans', () => {
         select: { id: true, tenantId: true, storeId: true, name: true, role: true },
       });
       if (staff) {
-        tokens[role] = app.jwt.sign({
+        tokens[role] = app.jwt.sign({ sv: 1,
           sub: staff.id,
           tenantId: staff.tenantId,
           storeId: staff.storeId,

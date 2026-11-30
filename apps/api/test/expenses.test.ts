@@ -65,7 +65,7 @@ describe.runIf(dbAvailable)('expense module', () => {
       });
 
       if (staff) {
-        tokens[role] = app.jwt.sign({
+        tokens[role] = app.jwt.sign({ sv: 1,
           sub: staff.id,
           tenantId: staff.tenantId,
           storeId: staff.storeId,

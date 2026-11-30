@@ -92,6 +92,7 @@ export async function googleHandoffRoutes(app: AppInstance): Promise<void> {
         storeId: staff.storeId,
         name: staff.name,
         role: staff.role,
+        sv: staff.sessionVersion,
       });
       const refresh = await storeRefreshToken({
         type: 'STAFF',

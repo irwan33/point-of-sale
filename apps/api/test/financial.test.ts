@@ -47,7 +47,7 @@ describe.runIf(dbAvailable)('financial report access and consistency', () => {
         return;
       }
 
-      const token = app.jwt.sign({
+      const token = app.jwt.sign({ sv: 1,
         sub: staff.id,
         tenantId: staff.tenantId,
         storeId: staff.storeId,
@@ -85,7 +85,7 @@ describe.runIf(dbAvailable)('financial report access and consistency', () => {
         where: { tenantId: KOPISORE },
         select: { id: true },
       });
-      const token = app.jwt.sign({
+      const token = app.jwt.sign({ sv: 1,
         sub: owner.id,
         tenantId: owner.tenantId,
         storeId: owner.storeId,
@@ -155,7 +155,7 @@ describe.runIf(dbAvailable)('financial report access and consistency', () => {
         return;
       }
 
-      const token = app.jwt.sign({
+      const token = app.jwt.sign({ sv: 1,
         sub: staff.id,
         tenantId: staff.tenantId,
         storeId: staff.storeId,

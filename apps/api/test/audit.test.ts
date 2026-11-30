@@ -31,7 +31,7 @@ describe.runIf(dbAvailable)('ingredient cost audit and HPP dry-run', () => {
       where: { tenantId: KOPISORE, role: 'OWNER', isActive: true },
       select: { id: true, tenantId: true, storeId: true, name: true, role: true },
     });
-    token = app.jwt.sign({
+    token = app.jwt.sign({ sv: 1,
       sub: owner.id,
       tenantId: owner.tenantId,
       storeId: owner.storeId,
