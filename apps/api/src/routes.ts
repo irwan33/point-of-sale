@@ -19,6 +19,7 @@ import { googleCallbackRoutes } from './modules/auth/google-callback';
 import { googleHandoffRoutes } from './modules/auth/google-handoff';
 import { googleInvitationRoutes } from './modules/auth/google-invitations';
 import { googleRegisterRoutes } from './modules/auth/google-register';
+import { googleTenantPickerRoutes } from './modules/auth/google-tenant-picker';
 import { billingRoutes } from './modules/billing/routes';
 import { categoryRoutes } from './modules/categories/routes';
 import { channelRoutes } from './modules/channels/routes';
@@ -215,6 +216,7 @@ export async function registerRoutes(app: AppInstance): Promise<void> {
   await googleHandoffRoutes(app);
   await googleInvitationRoutes(app);
   await googleRegisterRoutes(app);
+  await googleTenantPickerRoutes(app);
   await entitlementRoutes(app);
   await billingRoutes(app);
   await adminAuthRoutes(app);

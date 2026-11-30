@@ -3,6 +3,7 @@ import { parseHost } from '@pos/shared';
 import { z } from 'zod';
 
 import { getEnv } from '../../env';
+import { redirectToAuthError, wantsHtml } from '../../lib/browser-auth';
 import { badRequest } from '../../lib/errors';
 import { prismaAdmin } from '../../lib/prisma';
 import { durationToSeconds, SESSION_COOKIE_NAMES, sessionCookieHeaders } from '../../lib/session-cookies';
@@ -81,6 +82,10 @@ export async function googleHandoffRoutes(app: AppInstance): Promise<void> {
         return { staff, identityId: handoff.identityId } as const;
       });
       if ('error' in result && typeof result.error === 'string') {
+        if (wantsHtml(request)) {
+          await rejectHandoff(result.error, tenantSlug).catch(() => undefined);
+          return redirectToAuthError(reply, result.error);
+        }
         return rejectHandoff(result.error, tenantSlug);
       }
 

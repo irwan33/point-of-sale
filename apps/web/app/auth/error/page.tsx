@@ -6,10 +6,10 @@ export const metadata = { referrer: 'no-referrer' };
 export default async function AuthErrorPage({
   searchParams,
 }: {
-  searchParams: Promise<{ code?: string }>;
+  searchParams: Promise<{ alasan?: string }>;
 }) {
-  const { code } = await searchParams;
-  const error = authErrorFor(code);
+  const { alasan } = await searchParams;
+  const error = authErrorFor(alasan);
   return (
     <main style={{ maxWidth: 480, margin: '64px auto', padding: '0 16px' }}>
       <h1 data-testid="auth-error-title">{error.title}</h1>

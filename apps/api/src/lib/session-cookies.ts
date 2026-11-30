@@ -85,7 +85,7 @@ export function readSessionToken(request: FastifyRequest, cookieName: string): s
   return readCookie(request.headers.cookie, cookieName);
 }
 
-function cookiesAreSecure(): boolean {
+export function cookiesAreSecure(): boolean {
   const env = getEnv();
   if (env.COOKIE_SECURE !== undefined) {
     return env.COOKIE_SECURE;

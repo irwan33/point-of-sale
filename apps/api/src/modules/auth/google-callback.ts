@@ -4,19 +4,34 @@ import { z } from 'zod';
 import { jwtVerify } from 'jose';
 import { allowInsecureRequests, ClientSecretBasic, discovery } from 'openid-client';
 
+import type { FastifyReply } from 'fastify';
+
 import { getEnv } from '../../env';
+import {
+  REGISTRATION_DRAFT_COOKIE,
+  REGISTRATION_DRAFT_COOKIE_SECONDS,
+  redirectToAuthError,
+  serializeCentralCookie,
+  signTenantPicker,
+  TENANT_PICKER_COOKIE,
+  TENANT_PICKER_TTL_SECONDS,
+  wantsHtml,
+} from '../../lib/browser-auth';
 import { notFound, unauthorized } from '../../lib/errors';
 import { GoogleTokenValidationError, validateGoogleIdToken } from '../../lib/google-id-token';
 import { success } from '../../lib/http';
 import { hashOAuthState, consumeOAuthTransaction } from '../../lib/oauth-transactions';
 import { Prisma, prismaAdmin } from '../../lib/prisma';
+import { cookiesAreSecure } from '../../lib/session-cookies';
 import { writeStaffAudit } from './google-invitations';
+import { loadEligibleTenants } from './google-tenant-picker';
 import { buildTenantHandoffUrl } from '../../lib/tenant-url';
 import type { AppInstance } from '../../types';
 
 const callbackSchema = z.object({
-  code: z.string().trim().min(1).max(4096),
-  state: z.string().trim().min(1).max(256),
+  code: z.string().trim().min(1).max(4096).optional(),
+  state: z.string().trim().min(1).max(256).optional(),
+  error: z.string().trim().min(1).max(256).optional(),
 });
 
 type OAuthBrowserSession = {
@@ -77,7 +92,7 @@ export function assertTemporaryCallbackAllowed(nodeEnv: string): void {
   }
 }
 
-async function rejectCallback(reason: string, tenantSlug?: string | null): Promise<never> {
+async function rejectWith(reason: string, tenantSlug: string | null | undefined, browser: FastifyReply | null) {
   await prismaAdmin.authEvent.create({
     data: {
       eventType: 'GOOGLE_CALLBACK',
@@ -86,6 +101,7 @@ async function rejectCallback(reason: string, tenantSlug?: string | null): Promi
       metadata: { reason },
     },
   });
+  if (browser) return redirectToAuthError(browser, reason);
   throw unauthorized('Login Google gagal.');
 }
 
@@ -214,10 +230,27 @@ export async function googleCallbackRoutes(app: AppInstance): Promise<void> {
       reply.header('referrer-policy', 'no-referrer');
       const env = getEnv();
       assertTemporaryCallbackAllowed(env.NODE_ENV);
+      const html = wantsHtml(request);
+      const rejectCallback = (reason: string, tenantSlug?: string | null) =>
+        rejectWith(reason, tenantSlug, html ? reply : null);
+      const registrationResponse = (identityId: string, draftToken: string) => {
+        if (!html) return success({ status: 'REGISTRATION', identityId, draftToken });
+        reply.header(
+          'set-cookie',
+          serializeCentralCookie(REGISTRATION_DRAFT_COOKIE, draftToken, REGISTRATION_DRAFT_COOKIE_SECONDS, cookiesAreSecure()),
+        );
+        return reply.redirect('/daftar/usaha', 302);
+      };
       const rawQuery = new URL(request.raw.url ?? request.url, 'http://localhost').searchParams;
       if (rawQuery.has('return_url') || rawQuery.has('redirect_uri')) {
         return rejectCallback('REDIRECT_INPUT_REJECTED');
       }
+      if (request.query.error) {
+        return rejectCallback(request.query.error === 'access_denied' ? 'LOGIN_CANCELLED' : 'PROVIDER_ERROR');
+      }
+      const queryState = request.query.state;
+      const queryCode = request.query.code;
+      if (!queryState || !queryCode) return rejectCallback('CALLBACK_INVALID');
 
       const cookie = cookieValue(request.headers.cookie, 'google_oauth');
       if (!cookie) return rejectCallback('BROWSER_SESSION_MISSING');
@@ -230,11 +263,11 @@ export async function googleCallbackRoutes(app: AppInstance): Promise<void> {
       } catch {
         return rejectCallback('BROWSER_SESSION_INVALID');
       }
-      if (session.state !== request.query.state || !session.nonce || !session.codeVerifier || !session.browserId) {
+      if (session.state !== queryState || !session.nonce || !session.codeVerifier || !session.browserId) {
         return rejectCallback('STATE_INVALID');
       }
       const browserHash = createHash('sha256').update(session.browserId).digest('hex');
-      const stateHash = hashOAuthState(request.query.state);
+      const stateHash = hashOAuthState(queryState);
       const replayedDraft = await prismaAdmin.registrationDraft.findUnique({ where: { stateHash } });
       if (replayedDraft) {
         const previous = await prismaAdmin.oAuthTransaction.findUnique({ where: { stateHash } });
@@ -245,14 +278,10 @@ export async function googleCallbackRoutes(app: AppInstance): Promise<void> {
           previous.browserHash === browserHash &&
           replayIdentityId
         ) {
-          return success({
-            status: 'REGISTRATION',
-            identityId: replayIdentityId,
-            draftToken: registrationDraftToken(request.query.state, env.JWT_SECRET),
-          });
+          return registrationResponse(replayIdentityId, registrationDraftToken(queryState, env.JWT_SECRET));
         }
       }
-      const transaction = await consumeOAuthTransaction(request.query.state);
+      const transaction = await consumeOAuthTransaction(queryState);
       if (!transaction) return rejectCallback('STATE_CONSUMED_OR_EXPIRED');
       if (!transaction.browserHash || transaction.browserHash !== browserHash) {
         return rejectCallback('BROWSER_BINDING_INVALID', transaction.tenantSlug);
@@ -275,7 +304,7 @@ export async function googleCallbackRoutes(app: AppInstance): Promise<void> {
           tokenEndpoint,
           clientId: env.GOOGLE_CLIENT_ID,
           clientSecret: env.GOOGLE_CLIENT_SECRET,
-          code: request.query.code,
+          code: queryCode,
           redirectUri: env.GOOGLE_REDIRECT_URI,
           codeVerifier: session.codeVerifier,
         });
@@ -327,16 +356,12 @@ export async function googleCallbackRoutes(app: AppInstance): Promise<void> {
         },
       });
 
-      if (transaction.mode === 'REGISTER') {
+      const startRegistration = async () => {
         const existingDraft = await prismaAdmin.registrationDraft.findUnique({ where: { stateHash } });
         if (existingDraft) {
-          return success({
-            status: 'REGISTRATION',
-            identityId: identity.id,
-            draftToken: registrationDraftToken(request.query.state, env.JWT_SECRET),
-          });
+          return registrationResponse(identity.id, registrationDraftToken(queryState, env.JWT_SECRET));
         }
-        const draftToken = registrationDraftToken(request.query.state, env.JWT_SECRET);
+        const draftToken = registrationDraftToken(queryState, env.JWT_SECRET);
         const issuedAt = new Date();
         await prismaAdmin.registrationDraft.create({
           data: {
@@ -352,14 +377,15 @@ export async function googleCallbackRoutes(app: AppInstance): Promise<void> {
         await prismaAdmin.authEvent.create({
           data: { eventType: 'GOOGLE_CALLBACK', outcome: 'SUCCESS', identityId: identity.id },
         });
-        return success({ status: 'REGISTRATION', identityId: identity.id, draftToken });
-      }
+        return registrationResponse(identity.id, draftToken);
+      };
+      if (transaction.mode === 'REGISTER') return startRegistration();
 
-      const links = await prismaAdmin.staffGoogleIdentity.findMany({
-        where: { identityId: identity.id },
-        select: { staffId: true, tenantId: true },
-      });
-      if (links.length === 0) {
+      const eligible = await loadEligibleTenants(identity.id);
+      const linked = eligible.length > 0 || (await prismaAdmin.staffGoogleIdentity.count({ where: { identityId: identity.id } })) > 0;
+      if (!linked) {
+        // Belum terdaftar: dengan pendaftaran mandiri, navigasi browser diarahkan ke formulir usaha.
+        if (html && env.SELF_SIGNUP_ENABLED && !transaction.tenantSlug) return startRegistration();
         await prismaAdmin.authEvent.create({
           data: {
             eventType: 'GOOGLE_CALLBACK',
@@ -368,34 +394,34 @@ export async function googleCallbackRoutes(app: AppInstance): Promise<void> {
             metadata: { reason: 'IDENTITY_UNLINKED' },
           },
         });
+        if (html) return redirectToAuthError(reply, 'IDENTITY_UNLINKED');
         return success({ status: 'UNLINKED', identityId: identity.id });
       }
-      const staff = await prismaAdmin.staff.findMany({
-        where: { id: { in: links.map((link) => link.staffId) }, isActive: true },
-        include: { tenant: { select: { slug: true, name: true, status: true } } },
-      });
-      const eligible = staff.filter(
-        (member) =>
-          links.some((link) => link.staffId === member.id && link.tenantId === member.tenantId) &&
-          (member.role === 'OWNER' || member.role === 'MANAGER') &&
-          member.tenant.status !== 'SUSPENDED' &&
-          member.tenant.status !== 'TERMINATED',
-      );
       if (eligible.length === 0) return rejectCallback('ROLE_OR_TENANT_DENIED');
-      const tenants = new Map<string, { id: string; name: string; member: (typeof eligible)[number] }>();
-      for (const member of eligible) {
-        if (!tenants.has(member.tenant.slug)) {
-          tenants.set(member.tenant.slug, { id: member.tenantId, name: member.tenant.name, member });
-        }
-      }
+      const tenants = new Map(eligible.map((tenant) => [tenant.slug, tenant]));
       if (transaction.tenantSlug && !tenants.has(transaction.tenantSlug)) {
         return rejectCallback('TENANT_SELECTION_INVALID', transaction.tenantSlug);
+      }
+      if (html && !transaction.tenantSlug) {
+        await prismaAdmin.authEvent.create({
+          data: { eventType: 'GOOGLE_CALLBACK', outcome: 'SUCCESS', identityId: identity.id },
+        });
+        reply.header(
+          'set-cookie',
+          serializeCentralCookie(
+            TENANT_PICKER_COOKIE,
+            await signTenantPicker(identity.id, env.JWT_SECRET),
+            TENANT_PICKER_TTL_SECONDS,
+            cookiesAreSecure(),
+          ),
+        );
+        return reply.redirect('/pilih-tenant', 302);
       }
       if (tenants.size > 1 && !transaction.tenantSlug) {
         return success({
           status: 'TENANTS',
           identityId: identity.id,
-          tenants: [...tenants].map(([slug, value]) => ({ slug, name: value.name })),
+          tenants: eligible.map(({ slug, name }) => ({ slug, name })),
         });
       }
       const slug = transaction.tenantSlug ?? [...tenants.keys()][0]!;
@@ -406,8 +432,8 @@ export async function googleCallbackRoutes(app: AppInstance): Promise<void> {
         data: {
           codeHash: createHash('sha256').update(code).digest('hex'),
           identityId: identity.id,
-          staffId: selected.member.id,
-          tenantId: selected.id,
+          staffId: selected.staffId,
+          tenantId: selected.tenantId,
           tenantSlug: slug,
           createdAt: issuedAt,
           expiresAt: new Date(issuedAt.getTime() + 60_000),
@@ -418,7 +444,7 @@ export async function googleCallbackRoutes(app: AppInstance): Promise<void> {
           eventType: 'GOOGLE_CALLBACK',
           outcome: 'SUCCESS',
           identityId: identity.id,
-          staffId: selected.member.id,
+          staffId: selected.staffId,
           tenantSlug: slug,
         },
       });

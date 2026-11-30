@@ -6,23 +6,24 @@ import AuthErrorPage from './page';
 afterEach(cleanup);
 
 async function renderPage(code?: string) {
-  render(await AuthErrorPage({ searchParams: Promise.resolve(code ? { code } : {}) }));
+  render(await AuthErrorPage({ searchParams: Promise.resolve(code ? { alasan: code } : {}) }));
 }
 
 describe('halaman galat login', () => {
   it.each([
-    ['ACCOUNT_NOT_REGISTERED', 'Akun belum terdaftar', 'belum terhubung ke usaha'],
-    ['EMAIL_NOT_VERIFIED', 'Email belum terverifikasi', 'Verifikasi email di Google'],
-    ['LOGIN_CANCELLED', 'Login dibatalkan', 'membatalkan proses masuk'],
-    ['SESSION_EXPIRED', 'Sesi kedaluwarsa', 'Mulai lagi proses masuk'],
-    ['LINK_INVALID', 'Tautan tidak valid', 'Minta tautan baru'],
+    ['akun_belum_terdaftar', 'Akun belum terdaftar', 'belum terhubung ke usaha'],
+    ['email_belum_terverifikasi', 'Email belum terverifikasi', 'Verifikasi email di Google'],
+    ['login_dibatalkan', 'Login dibatalkan', 'membatalkan proses masuk'],
+    ['sesi_kedaluwarsa', 'Sesi kedaluwarsa', 'Mulai lagi proses masuk'],
+    ['tautan_tidak_valid', 'Tautan tidak valid', 'Minta tautan baru'],
+    ['terlalu_banyak_percobaan', 'Terlalu banyak percobaan', 'Tunggu beberapa menit'],
   ])('menampilkan pesan %s', async (code, title, fragment) => {
     await renderPage(code);
     expect(screen.getByTestId('auth-error-title').textContent).toBe(title);
     expect(screen.getByRole('alert').textContent).toContain(fragment);
   });
 
-  it.each(['<script>alert(1)</script>', 'ACCOUNT_not_registered', undefined])(
+  it.each(['<script>alert(1)</script>', 'AKUN_BELUM_TERDAFTAR', 'login_gagal', undefined])(
     'menampilkan pesan umum untuk kode tidak dikenal %s tanpa memantulkan input',
     async (code) => {
       await renderPage(code);
@@ -34,7 +35,7 @@ describe('halaman galat login', () => {
 
 describe('tombol Google', () => {
   it('mengikuti panduan merek Google tema terang', async () => {
-    await renderPage('SESSION_EXPIRED');
+    await renderPage('sesi_kedaluwarsa');
     const button = screen.getByTestId('google-button');
     expect(button.getAttribute('href')).toBe('/api/v1/auth/google/start?mode=LOGIN');
     expect(button.textContent).toBe('Masuk dengan Google');

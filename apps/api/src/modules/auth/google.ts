@@ -12,6 +12,7 @@ import {
 } from 'openid-client';
 
 import { getEnv } from '../../env';
+import { redirectToAuthError, wantsHtml } from '../../lib/browser-auth';
 import { badRequest, notFound, rateLimited } from '../../lib/errors';
 import { success } from '../../lib/http';
 import { prismaAdmin } from '../../lib/prisma';
@@ -57,7 +58,12 @@ export async function googleAuthRoutes(app: AppInstance): Promise<void> {
       if (request.query.mode === 'REGISTER' && !env.SELF_SIGNUP_ENABLED) {
         throw notFound('Pendaftaran mandiri tidak tersedia.');
       }
-      assertStartRateLimit(request.ip);
+      try {
+        assertStartRateLimit(request.ip);
+      } catch (error) {
+        if (wantsHtml(request)) return redirectToAuthError(reply, 'RATE_LIMITED');
+        throw error;
+      }
       if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET) {
         throw badRequest('Login Google belum dikonfigurasi.');
       }
@@ -103,6 +109,7 @@ export async function googleAuthRoutes(app: AppInstance): Promise<void> {
         .setExpirationTime('10m')
         .sign(new TextEncoder().encode(env.JWT_SECRET));
       reply.header('set-cookie', serializeOAuthCookie(cookie, env.NODE_ENV === 'production'));
+      reply.header('referrer-policy', 'no-referrer');
       return reply.redirect(authorization.toString());
     },
   );

@@ -4,10 +4,13 @@ import { ownerPinSchema } from '@pos/shared';
 import { z } from 'zod';
 
 import { getEnv } from '../../env';
+import { REGISTRATION_DRAFT_COOKIE, serializeCentralCookie } from '../../lib/browser-auth';
 import { createCaptchaVerifier } from '../../lib/captcha';
 import { badRequest, conflict, notFound, rateLimited } from '../../lib/errors';
 import { hashPin } from '../../lib/password';
+import { success } from '../../lib/http';
 import { Prisma, prismaAdmin } from '../../lib/prisma';
+import { cookiesAreSecure, readCookie } from '../../lib/session-cookies';
 import { assertTenantSlug, normalizeTenantSlug, provisionTenant } from '../../lib/tenant-provisioning';
 import { buildTenantHandoffUrl } from '../../lib/tenant-url';
 import type { AppInstance } from '../../types';
@@ -18,7 +21,7 @@ const ipAttempts = new Map<string, { count: number; resetAt: number }>();
 const emailAttempts = new Map<string, { count: number; resetAt: number }>();
 
 const registerSchema = z.object({
-  draftToken: z.string().trim().min(20).max(200),
+  draftToken: z.string().trim().min(20).max(200).optional(),
   name: z.string().trim().min(2).max(120),
   slug: z.string().trim().min(3).max(63),
   consent: z.literal(true),
@@ -65,13 +68,21 @@ export async function googleRegisterRoutes(app: AppInstance): Promise<void> {
     async (request, reply) => {
       if (!getEnv().SELF_SIGNUP_ENABLED) throw notFound('Pendaftaran mandiri tidak tersedia.');
       const parsed = registerSchema.safeParse(request.body);
-      if (!parsed.success) throw badRequest('Data pendaftaran tidak valid.');
+      if (!parsed.success) {
+        throw badRequest('Data pendaftaran tidak valid.', {
+          fields: Object.keys(parsed.error.flatten().fieldErrors),
+        });
+      }
       const body = parsed.data;
+      const draftToken = body.draftToken ?? readCookie(request.headers.cookie, REGISTRATION_DRAFT_COOKIE);
+      if (!draftToken || draftToken.length < 20 || draftToken.length > 200) {
+        throw badRequest('Sesi pendaftaran kedaluwarsa.', { field: 'session' });
+      }
       const slug = normalizeTenantSlug(body.slug);
       try {
         assertTenantSlug(slug);
       } catch {
-        throw badRequest('Slug tenant tidak valid.');
+        throw badRequest('Slug tenant tidak valid.', { field: 'slug' });
       }
 
       assertRateLimit(ipAttempts, request.ip);
@@ -82,10 +93,10 @@ export async function googleRegisterRoutes(app: AppInstance): Promise<void> {
       } catch {
         captchaValid = false;
       }
-      if (!captchaValid) throw badRequest('CAPTCHA tidak valid.');
+      if (!captchaValid) throw badRequest('CAPTCHA tidak valid.', { field: 'captchaToken' });
 
-      const tokenHash = createHash('sha256').update(body.draftToken).digest('hex');
-      const handoffCode = registrationHandoff(body.draftToken, env.JWT_SECRET);
+      const tokenHash = createHash('sha256').update(draftToken).digest('hex');
+      const handoffCode = registrationHandoff(draftToken, env.JWT_SECRET);
       const codeHash = createHash('sha256').update(handoffCode).digest('hex');
       const redirectToTenant = (tenantSlug: string) => {
         const handoffUrl = buildTenantHandoffUrl({
@@ -96,6 +107,13 @@ export async function googleRegisterRoutes(app: AppInstance): Promise<void> {
         });
         reply.header('cache-control', 'no-store');
         reply.header('referrer-policy', 'no-referrer');
+        if (readCookie(request.headers.cookie, REGISTRATION_DRAFT_COOKIE) !== null) {
+          reply.header('set-cookie', serializeCentralCookie(REGISTRATION_DRAFT_COOKIE, '', 0, cookiesAreSecure()));
+        }
+        // Formulir browser memakai fetch JSON agar galat per kolom tampil; ia lalu membuka redirectUrl.
+        if (/\bapplication\/json\b/i.test(request.headers.accept ?? '')) {
+          return success({ redirectUrl: handoffUrl.toString() });
+        }
         return reply.redirect(handoffUrl.toString(), 302);
       };
 
@@ -119,7 +137,7 @@ export async function googleRegisterRoutes(app: AppInstance): Promise<void> {
       if (draft.expiresAt <= new Date()) throw badRequest('Sesi pendaftaran kedaluwarsa.');
 
       const existing = await prismaAdmin.tenant.findUnique({ where: { slug } });
-      if (existing) throw conflict('Slug tenant sudah digunakan.');
+      if (existing) throw conflict('Slug tenant sudah digunakan.', { field: 'slug' });
       const pinHash = await hashPin(body.pin);
 
       try {
@@ -203,7 +221,7 @@ export async function googleRegisterRoutes(app: AppInstance): Promise<void> {
         });
         return redirectToTenant(result.slug);
       } catch (error) {
-        if (isTenantSlugConflict(error)) throw conflict('Slug tenant sudah digunakan.');
+        if (isTenantSlugConflict(error)) throw conflict('Slug tenant sudah digunakan.', { field: 'slug' });
         throw error;
       }
     },
