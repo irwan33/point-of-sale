@@ -300,3 +300,14 @@
 - Tes `apps/web/app/auth/error/page.test.tsx` 9 lulus: lima pesan, tiga kode tak dikenal (termasuk `<script>`) -> pesan umum tanpa pantulan, atribut tombol dan warna logo.
 - Pagar root: lint 7/7, typecheck 7/7, build 6/6, test 7/7; Web 65.
 - Penyimpangan: API callback/handoff belum mengarahkan ke `/auth/error`; pemetaan alasan API ke kode halaman bagian dari alur browser Tugas 11.
+
+## Penutup 6 — Tugas 11 E2E (belum dikerjakan)
+- Tidak dikerjakan: alur browser Google belum ada (callback/registrasi membalas JSON; belum ada halaman formulir usaha, pemilih tenant, penerimaan undangan), sehingga E2E Playwright memerlukan pembangunan UI tersebut lebih dulu; sesi dihentikan karena konteks hampir habis.
+
+## Penutup 7 — Daftar periksa peluncuran
+- `docs/launch-checklist.md`: daftar "ditunda sebelum peluncuran umum" dengan alasan, lalu langkah pemilik (Google Cloud, layar persetujuan, domain dan DNS wildcard, variabel lingkungan, teks privasi/syarat, penyedia email, uji login sungguhan di localhost).
+- Penyimpangan: butir 7 dikerjakan sebelum butir 6 selesai karena butir 6 tertunda.
+
+## Penutup 8 — Pagar root terakhir
+- Hasil gerbang setelah butir 5 (butir 7 hanya dokumen): lint 7/7, typecheck 7/7, build 6/6, test 7/7; API 327, Shared 103, Web 65, Admin 5, UI 5; total 505.
+- Catatan proses: skrip gerbang sesi sempat tidak menghentikan commit saat typecheck gagal di butir 4; galat diperbaiki dan commit butir 4 di-amend sebelum dilanjutkan, skrip diperbaiki agar keluar non-nol.
