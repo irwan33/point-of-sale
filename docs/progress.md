@@ -286,3 +286,10 @@
 - Tes `apps/api/test/owner-safety.test.ts` 6 lulus: tolak turun peran OWNER terakhir (409, sv tetap 1), tolak nonaktifkan OWNER terakhir (409), tolak lepas tautan Google terakhir OWNER terakhir (409), kontrol positif turunkan satu dari dua OWNER (200), balapan turun peran dan balapan nonaktifkan (5 putaran, tepat satu 200, OWNER aktif = 1).
 - Bukti tes balapan: dengan `staff/routes.ts` versi sebelumnya kedua tes balapan merah (`2 failed | 4 passed`), sumber dipulihkan.
 - Pagar root: lint 7/7, typecheck 7/7, build 6/6, test 7/7; API 327.
+
+## Penutup 4 — NEXT_PUBLIC_BASE_DOMAIN kosong (2026-11-30)
+- `scripts/assert-base-domain.mjs` dipanggil dari `next.config.mjs` web, admin-web, landing: `NODE_ENV=production` tanpa nilai -> galat `[app] NEXT_PUBLIC_BASE_DOMAIN wajib diisi untuk build produksi; pemeriksaan Host hanya boleh dilewati di dev.`
+- Landing kini memuat `.env` root lewat `process.loadEnvFile` (sama seperti web/admin dengan dotenv) agar build root tetap mendapat nilai dev.
+- Middleware web/admin/landing: tanpa base domain di produksi -> 404; di dev dilewati.
+- Tes `apps/web/lib/base-domain-build.test.ts` 15 lulus: impor `next.config.mjs` sungguhan tiap app di proses terpisah (produksi kosong gagal dengan galat, produksi terisi lolos, dev kosong lolos) dan middleware produksi 404 / dev diteruskan.
+- Pagar root: lint 7/7, typecheck 7/7, build 6/6, test 7/7; Web 56.
