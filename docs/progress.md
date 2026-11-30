@@ -220,3 +220,10 @@
 - Putuskan apakah Host berakhiran titik ditolak global di `resolveHost` (saat ini hanya ditolak di handoff).
 - Staf tidak memiliki kolom email; tautan email (Tugas 9a) memerlukan kolom email terverifikasi staf.
 - `staff/refresh` tidak mencocokkan tenant Host dengan staf (cookie host-only membatasi; belum diubah).
+
+### Status B (Tugas 7, 8, 9a)
+- Belum dimulai; dihentikan setelah bagian A karena sisa konteks sesi dan keputusan produk berikut tidak ada di dokumen.
+- Tugas 7: cara undangan sampai ke staf sebelum penyedia email (Tugas 9a) ada; token ditampilkan ke OWNER untuk dibagikan manual, atau Tugas 7 menunggu 9a.
+- Tugas 7: apakah PIN dihitung sebagai "metode login lain yang aktif" saat melepas tautan Google.
+- Tugas 7: pencabutan sesi LOKA saat tautan diputus hanya mencabut refresh token kecuali ditambah versi sesi pada staf; access JWT tetap berlaku hingga `JWT_EXPIRES_IN` (12h). Butuh keputusan: kolom versi sesi staf (migrasi baru) atau umur access token lebih pendek.
+- Tugas 9a: tabel staf tidak memiliki kolom email terverifikasi.
