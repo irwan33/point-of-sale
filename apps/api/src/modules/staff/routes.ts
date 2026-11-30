@@ -19,6 +19,13 @@ import { getStoreContext } from '../../lib/store';
 import { withTenantLimitLock } from '../../lib/transaction';
 import type { AppInstance } from '../../types';
 
+async function revokeStaffRefreshTokens(staffId: string): Promise<void> {
+  await prisma.refreshToken.updateMany({
+    where: { type: 'STAFF', userId: staffId, revokedAt: null },
+    data: { revokedAt: new Date() },
+  });
+}
+
 async function assertOwnerSafety(
   staffId: string,
   storeId: string,
@@ -161,10 +168,11 @@ export async function staffRoutes(app: AppInstance): Promise<void> {
         request.body.isActive,
       );
 
+      let revokeSessions = false;
       const staff = await withTenantLimitLock(store.tenantId, async (tx) => {
         const current = await tx.staff.findFirst({
           where: { id: request.params.id, storeId: store.id },
-          select: { isActive: true },
+          select: { isActive: true, role: true },
         });
 
         if (!current) {
@@ -175,12 +183,19 @@ export async function staffRoutes(app: AppInstance): Promise<void> {
           await assertUsageLimitTx(tx, store.tenantId, 'staff', 1, 'reactivate');
         }
 
+        const roleChanged = request.body.role !== undefined && request.body.role !== current.role;
+        const deactivated = request.body.isActive === false && current.isActive;
+        revokeSessions = roleChanged || deactivated;
         return tx.staff.update({
           where: { id: request.params.id },
-          data: request.body,
+          data: {
+            ...request.body,
+            ...(roleChanged || deactivated ? { sessionVersion: { increment: 1 } } : {}),
+          },
         });
       });
 
+      if (revokeSessions) await revokeStaffRefreshTokens(staff.id);
       await writeAudit(
         actorFromUser(request.user),
         `Data staf ${staff.name} diubah`,
@@ -214,6 +229,7 @@ export async function staffRoutes(app: AppInstance): Promise<void> {
         request.body.isActive,
       );
 
+      let revokeSessions = false;
       const staff = await withTenantLimitLock(store.tenantId, async (tx) => {
         const current = await tx.staff.findFirst({
           where: { id: request.params.id, storeId: store.id },
@@ -228,12 +244,18 @@ export async function staffRoutes(app: AppInstance): Promise<void> {
           await assertUsageLimitTx(tx, store.tenantId, 'staff', 1, 'reactivate');
         }
 
+        const deactivated = !request.body.isActive && current.isActive;
+        revokeSessions = deactivated;
         return tx.staff.update({
           where: { id: request.params.id },
-          data: { isActive: request.body.isActive },
+          data: {
+            isActive: request.body.isActive,
+            ...(deactivated ? { sessionVersion: { increment: 1 } } : {}),
+          },
         });
       });
 
+      if (revokeSessions) await revokeStaffRefreshTokens(staff.id);
       await writeAudit(
         actorFromUser(request.user),
         `Staf ${staff.name} ${staff.isActive ? 'diaktifkan' : 'dinonaktifkan'}`,
@@ -270,8 +292,9 @@ export async function staffRoutes(app: AppInstance): Promise<void> {
       const pinHash = await hashPin(request.body.pin);
       const updated = await prisma.staff.update({
         where: { id: staff.id },
-        data: { pinHash },
+        data: { pinHash, sessionVersion: { increment: 1 } },
       });
+      await revokeStaffRefreshTokens(staff.id);
 
       await writeAudit(
         actorFromUser(request.user),

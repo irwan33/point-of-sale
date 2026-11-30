@@ -9,19 +9,31 @@ function normalizeDomain(value: string): string {
   return value.trim().toLowerCase().replace(/^\.+/, '').replace(/\.+$/, '');
 }
 
-function stripPort(host: string): string {
-  const trimmed = host.trim().toLowerCase().replace(/\.+$/, '');
-  const lastColon = trimmed.lastIndexOf(':');
-  if (lastColon === -1) {
-    return trimmed;
-  }
+const HOST_LABEL_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 
-  const portPart = trimmed.slice(lastColon + 1);
-  if (/^\d+$/.test(portPart)) {
-    return trimmed.slice(0, lastColon).replace(/\.+$/, '');
-  }
+export interface ParsedHost {
+  hostname: string;
+  port: string | null;
+}
 
-  return trimmed;
+/**
+ * Satu-satunya parser Host (D5): huruf kecil, buang port, tiap label wajib cocok pola DNS,
+ * tolak IP literal, userinfo, titik di akhir, dan label kosong.
+ */
+export function parseHost(host: string | null | undefined): ParsedHost | null {
+  if (typeof host !== 'string') return null;
+  const value = host.trim().toLowerCase();
+  if (!value || value.length > 260) return null;
+  const match = /^([a-z0-9.-]+)(?::(\d{1,5}))?$/.exec(value);
+  if (!match) return null;
+  const hostname = match[1]!;
+  const port = match[2] ?? null;
+  if (port !== null && (Number(port) < 1 || Number(port) > 65_535)) return null;
+  if (hostname.length > 253) return null;
+  const labels = hostname.split('.');
+  if (labels.some((label) => !HOST_LABEL_PATTERN.test(label))) return null;
+  if (/^\d+$/.test(labels[labels.length - 1]!)) return null;
+  return { hostname, port };
 }
 
 function isValidTenantSlug(slug: string): boolean {
@@ -53,12 +65,13 @@ export function resolveHost(
     return { kind: 'invalid' };
   }
 
-  const hostname = stripPort(host);
+  const parsed = parseHost(host);
   const base = normalizeDomain(baseDomain);
 
-  if (!hostname || !base || hostname.includes(' ') || hostname.startsWith('.')) {
+  if (!parsed || !base) {
     return { kind: 'invalid' };
   }
+  const hostname = parsed.hostname;
 
   if (hostname === base) {
     return { kind: 'root' };

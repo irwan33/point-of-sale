@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { parseHost } from '@pos/shared';
 import { z } from 'zod';
 
 import { getEnv } from '../../env';
@@ -34,8 +35,7 @@ export async function googleHandoffRoutes(app: AppInstance): Promise<void> {
       reply.header('cache-control', 'no-store');
       reply.header('referrer-policy', 'no-referrer');
       const tenant = getTenantContext();
-      const hostname = request.host.replace(/:\d+$/, '');
-      if (!tenant?.tenantId || !tenant.tenantSlug || hostname.endsWith('.')) {
+      if (!tenant?.tenantId || !tenant.tenantSlug || !parseHost(request.host)) {
         throw badRequest('Handoff harus melalui subdomain tenant.');
       }
       const tenantId = tenant.tenantId;

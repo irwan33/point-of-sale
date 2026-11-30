@@ -14,7 +14,7 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
 
   if (resolved.kind === 'invalid') {
     return new NextResponse('Host tidak valid.', {
-      status: 400,
+      status: 404,
       headers: { 'content-type': 'text/plain; charset=utf-8' },
     });
   }

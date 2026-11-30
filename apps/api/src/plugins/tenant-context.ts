@@ -1,4 +1,4 @@
-import { resolveHost } from '@pos/shared';
+import { parseHost, resolveHost } from '@pos/shared';
 import type { FastifyInstance } from 'fastify';
 
 import { getEnv } from '../env';
@@ -22,8 +22,21 @@ export async function registerTenantContext(app: FastifyInstance): Promise<void>
   const domain = getEnv().domain;
 
   app.addHook('onRequest', (request, _reply, done) => {
+    if (request.url === '/health' || request.url.startsWith('/docs') || request.url.startsWith('/documentation')) {
+      done();
+      return;
+    }
+
+    const rawHost =
+      (domain.trustProxy ? firstHeader(request.headers['x-forwarded-host']) : undefined) ??
+      request.headers.host ??
+      '';
+    if (!parseHost(rawHost)) {
+      done(notFound('Host tidak dikenali.'));
+      return;
+    }
+
     if (
-      request.url === '/health' ||
       request.url.startsWith('/api/v1/public/newsletter') ||
       request.url.startsWith('/api/v1/public/register/google') ||
       request.url.startsWith('/api/v1/auth/google/start') ||
@@ -43,7 +56,7 @@ export async function registerTenantContext(app: FastifyInstance): Promise<void>
     const resolved = resolveHost(host, domain.baseDomain, domain.adminSubdomain);
 
     if (resolved.kind === 'invalid') {
-      done(badRequest('Host tidak dikenali. Gunakan subdomain tenant atau admin yang valid.'));
+      done(notFound('Host tidak dikenali. Gunakan subdomain tenant atau admin yang valid.'));
       return;
     }
 

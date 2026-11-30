@@ -255,7 +255,7 @@ async function purgeExpiredTenants(now: Date): Promise<number> {
       await tx.tenantNotification.deleteMany({ where: { tenantId: tenant.id } });
       await tx.staff.updateMany({
         where: { tenantId: tenant.id },
-        data: { isActive: false, name: 'Staf dihapus' },
+        data: { isActive: false, name: 'Staf dihapus', sessionVersion: { increment: 1 } },
       });
       await tx.store.updateMany({
         where: { tenantId: tenant.id },

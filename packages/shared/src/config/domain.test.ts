@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { parseDomainConfig, resolveHost } from './domain';
+import { parseDomainConfig, parseHost, resolveHost } from './domain';
 
 const BASE = 'localhost';
 const ADMIN = 'admin';
@@ -9,7 +9,12 @@ describe('resolveHost', () => {
   it.each([
     ['kopisore.localhost:3000', { kind: 'tenant', slug: 'kopisore' }],
     ['KOPISORE.LOCALHOST', { kind: 'tenant', slug: 'kopisore' }],
-    ['kopisore.localhost.', { kind: 'tenant', slug: 'kopisore' }],
+    ['kopisore.localhost.', { kind: 'invalid' }],
+    ['kopisore.localhost.:3000', { kind: 'invalid' }],
+    ['kopisore..localhost', { kind: 'invalid' }],
+    ['user@kopisore.localhost', { kind: 'invalid' }],
+    ['127.0.0.1', { kind: 'invalid' }],
+    ['[::1]:3000', { kind: 'invalid' }],
     ['admin.localhost:3000', { kind: 'admin' }],
     ['admin.localhost', { kind: 'admin' }],
     ['localhost', { kind: 'root' }],
@@ -73,5 +78,35 @@ describe('parseDomainConfig', () => {
   it('rejects a base domain with scheme or port', () => {
     expect(() => parseDomainConfig({ BASE_DOMAIN: 'https://localhost' })).toThrow();
     expect(() => parseDomainConfig({ BASE_DOMAIN: 'localhost:3000' })).toThrow();
+  });
+});
+
+describe('parseHost', () => {
+  it.each([
+    ['KopiSore.Example.COM:8443', { hostname: 'kopisore.example.com', port: '8443' }],
+    ['localhost', { hostname: 'localhost', port: null }],
+  ])('menerima %s', (host, expected) => {
+    expect(parseHost(host)).toEqual(expected);
+  });
+
+  it.each([
+    'kopisore.example.com.',
+    'kopisore.example.com.:443',
+    'kopisore.example.com..',
+    '.kopisore.example.com',
+    'kopisore..example.com',
+    'user@kopisore.example.com',
+    'user:pass@kopisore.example.com',
+    '127.0.0.1',
+    '127.0.0.1:3000',
+    '[::1]',
+    '-bad.example.com',
+    'bad_.example.com',
+    'kopisore.example.com:0',
+    'kopisore.example.com:99999',
+    'kopisore.example.com/path',
+    '',
+  ])('menolak %s', (host) => {
+    expect(parseHost(host)).toBeNull();
   });
 });
