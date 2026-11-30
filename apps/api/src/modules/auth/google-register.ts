@@ -5,7 +5,7 @@ import { z } from 'zod';
 
 import { getEnv } from '../../env';
 import { createCaptchaVerifier } from '../../lib/captcha';
-import { badRequest, conflict, rateLimited } from '../../lib/errors';
+import { badRequest, conflict, notFound, rateLimited } from '../../lib/errors';
 import { hashPin } from '../../lib/password';
 import { Prisma, prismaAdmin } from '../../lib/prisma';
 import { assertTenantSlug, normalizeTenantSlug, provisionTenant } from '../../lib/tenant-provisioning';
@@ -63,6 +63,7 @@ export async function googleRegisterRoutes(app: AppInstance): Promise<void> {
     '/public/register/google',
     { schema: { tags: ['Public'], summary: 'Daftar tenant dengan Google' }, bodyLimit: 16 * 1024 },
     async (request, reply) => {
+      if (!getEnv().SELF_SIGNUP_ENABLED) throw notFound('Pendaftaran mandiri tidak tersedia.');
       const parsed = registerSchema.safeParse(request.body);
       if (!parsed.success) throw badRequest('Data pendaftaran tidak valid.');
       const body = parsed.data;

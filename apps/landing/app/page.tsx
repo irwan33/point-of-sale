@@ -12,7 +12,16 @@ import styles from './hero.module.css';
 
 const plans = PLAN_CATALOG as readonly PlanCatalogEntry[];
 
+// Flag pendaftaran mandiri dibaca per request agar tombol mengikuti env runtime.
+export const dynamic = 'force-dynamic';
+
+function signupHref(): string | null {
+  if (process.env.SELF_SIGNUP_ENABLED !== 'true') return null;
+  return new URL('/daftar', process.env.AUTH_CENTRAL_URL ?? 'http://localhost:3000').toString();
+}
+
 export default function HeroPage() {
+  const signup = signupHref();
   return (
     <div className={styles.root}>
       <a href="#main" className={styles.skip}>
@@ -34,6 +43,11 @@ export default function HeroPage() {
           </h1>
           <p className={styles.lede}>{c.lede}</p>
           <div className={styles.actions}>
+            {signup && (
+              <a href={signup} className={styles.button} data-testid="signup-button">
+                Daftar dengan Google
+              </a>
+            )}
             <a href={c.primaryCta.href} className={styles.button}>
               {c.primaryCta.label} <span aria-hidden="true">↗</span>
             </a>

@@ -21,6 +21,7 @@ export const envSchema = z.object({
   FAKE_EMAIL_SENDER: z.enum(['true', 'false']).default('false').transform((value) => value === 'true'),
   FAKE_CAPTCHA: z.enum(['true', 'false']).default('true').transform((value) => value === 'true'),
   CAPTCHA_SECRET: z.string().default(''),
+  SELF_SIGNUP_ENABLED: z.enum(['true', 'false']).default('false').transform((value) => value === 'true'),
   PUBLIC_APP_URL: z.string().url().default('http://localhost:3000'),
   COOKIE_SECURE: z
     .enum(['true', 'false'])

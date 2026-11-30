@@ -18,7 +18,8 @@ const forbidden = [
 const files =
   process.argv.length > 2
     ? process.argv.slice(2)
-    : ['.next/server/app/index.html', '.next/server/app/index.rsc'];
+    : // Beranda dirender per request (flag SELF_SIGNUP_ENABLED), jadi periksa bundel server halaman.
+      ['.next/server/app/page.js'];
 
 let failed = false;
 for (const file of files) {

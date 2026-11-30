@@ -29,6 +29,7 @@ export default defineConfig(() => {
         CORS_ORIGIN: 'http://localhost:3000',
         PUBLIC_APP_URL: 'http://localhost:3000',
         LOG_LEVEL: 'silent',
+        SELF_SIGNUP_ENABLED: 'true',
       },
     },
   };

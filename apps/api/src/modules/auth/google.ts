@@ -12,7 +12,7 @@ import {
 } from 'openid-client';
 
 import { getEnv } from '../../env';
-import { badRequest, rateLimited } from '../../lib/errors';
+import { badRequest, notFound, rateLimited } from '../../lib/errors';
 import { success } from '../../lib/http';
 import { prismaAdmin } from '../../lib/prisma';
 import { createOAuthNonce, createOAuthState, storeOAuthTransaction } from '../../lib/oauth-transactions';
@@ -53,8 +53,11 @@ export async function googleAuthRoutes(app: AppInstance): Promise<void> {
 
     },
     async (request, reply) => {
-      assertStartRateLimit(request.ip);
       const env = getEnv();
+      if (request.query.mode === 'REGISTER' && !env.SELF_SIGNUP_ENABLED) {
+        throw notFound('Pendaftaran mandiri tidak tersedia.');
+      }
+      assertStartRateLimit(request.ip);
       if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET) {
         throw badRequest('Login Google belum dikonfigurasi.');
       }

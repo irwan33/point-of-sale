@@ -317,3 +317,11 @@
 - Mengapa callback dan registrasi membalas JSON sementara handoff 302: callback (Tugas 4) dan registrasi (Tugas 5) dibangun sebagai kontrak API yang diuji lewat `app.inject` sebelum ada halaman browser; tujuan redirect (`/daftar/usaha`, `/pilih-tenant`, `/auth/error`) belum ada sehingga 302 ke sana akan berakhir 404, dan JSON (`status: REGISTRATION | TENANTS | UNLINKED`, galat 4xx) membuat hasil tiap cabang bisa diperiksa tanpa UI.
 - Handoff sejak awal 302 karena ia langkah terakhir di subdomain tenant: menukar kode sekali pakai, memasang cookie sesi host-only, lalu harus meninggalkan URL bersih (`/app/home`) agar kode tidak tertinggal di riwayat/Referer; balasan JSON di titik itu akan membiarkan kode tetap di bilah alamat.
 - Catatan: registrasi sukses sudah 302 ke handoff; hanya galatnya yang JSON. Alur browser butir 2–3 menambahkan 302 lewat negosiasi `Accept` dan mempertahankan JSON untuk klien API/tes.
+
+## Alur browser 1 — Flag SELF_SIGNUP_ENABLED (2026-11-30)
+- API `SELF_SIGNUP_ENABLED` (default `false`): `GET /auth/google/start?mode=REGISTER` dan `POST /public/register/google` -> 404 bila mati; env tes API menyalakannya (`vitest.config.ts`), `.env.example` dan `turbo.json` diperbarui.
+- Web `/daftar` (server, `force-dynamic`) memanggil `notFound()` bila flag bukan tepat `true`; landing menampilkan tombol `Daftar dengan Google` (`data-testid=signup-button`) hanya bila flag `true`, beranda landing kini dirender per request.
+- `apps/landing/scripts/check-content.mjs` memeriksa `.next/server/app/page.js` (beranda tidak lagi diprerender); `LANDING_STRICT=1` tetap gagal pada placeholder (ISI SENDIRI, EMAIL_ANDA, NOMOR_TELEPON).
+- Tes: `self-signup-flag.test.ts` 3 (REGISTER 404 tanpa transaksi/cookie, registrasi 404, LOGIN 302 kontrol positif); `app/daftar/page.test.tsx` 5 (undefined/false/TRUE/1 -> 404, true -> tombol).
+- Mutasi: cek flag di `google.ts` dimatikan -> merah `menolak mulai OAuth mode REGISTER...`; di `google-register.ts` -> merah `menolak endpoint registrasi...`; tes lain kosong; sumber dikembalikan.
+- Pagar root: lint 7/7, typecheck 7/7, build 6/6, test 7/7; API 330, Shared 103, Web 70, Admin 5, UI 5.
