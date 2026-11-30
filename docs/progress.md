@@ -354,3 +354,10 @@
 - Temuan yang MENUNGGU KEPUTUSAN PEMILIK: tenant hasil pendaftaran mandiri dibuat TRIAL tanpa baris `subscriptions`, sehingga `POST /staff` di tenant itu 500 (`Subscription tenant ... belum tersedia.`). Paket/periode trial untuk pendaftaran mandiri tidak ada di dokumen, jadi tidak ditebak; E2E undangan memakai tenant seed `kopisore` (punya subscription) dengan identitas OWNER E2E ditautkan lewat SQL.
 - Penyedia palsu (khusus tes) mendapat opsi `port` dan `setAuthorizeOverrides({ state, error, extraParams })`; tes penyedia 10 tetap lulus.
 - Pagar root: lint 7/7, typecheck 7/7, build 6/6, test 7/7; API 371, Shared 103, Web 107, Admin 5, UI 5.
+
+## Alur browser 5 — Pagar root, routing, penjaga produksi (2026-11-30)
+- Root (kode final butir 4): lint 7/7, typecheck 7/7, build 6/6, test 7/7; API 371, Shared 103, Web 107, Admin 5, UI 5; total 591 (sebelumnya 505: API +44, Web +42).
+- `pnpm test:routing` dengan `pnpm dev` + `pnpm dev:proxy`: 15 PASS, 0 FAIL (tenant redirect 307, tenant tidak dikenal 404, suspended 403, IP literal dan titik akhir 404).
+- Catatan dev: start pertama `pnpm dev` sempat membuat API gagal `ERR_MODULE_NOT_FOUND @pos/shared/dist` karena watcher shared membersihkan dist saat API memuat; start ulang setelah dist ada -> normal. Tidak diubah (di luar daftar).
+- Penjaga produksi tetap hijau: `auth-guards.test.ts` (`menolak penyedia OIDC atau pengirim email palsu di produksi`, `menolak start aplikasi produksi dengan CAPTCHA palsu atau secret kosong`, `menolak callback sementara di produksi`) dan `oidc/production-import.test.ts` (modul palsu tidak diimpor `src`).
+- E2E Google: 13 lulus (butir 4).
