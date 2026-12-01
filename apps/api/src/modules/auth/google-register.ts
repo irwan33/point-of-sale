@@ -4,9 +4,9 @@ import { ownerPinSchema, RESERVED_TENANT_SLUGS } from '@pos/shared';
 import { z } from 'zod';
 
 import { getEnv } from '../../env';
-import { REGISTRATION_DRAFT_COOKIE, serializeCentralCookie } from '../../lib/browser-auth';
+import { REGISTRATION_DRAFT_COOKIE, hasForeignOrigin, serializeCentralCookie } from '../../lib/browser-auth';
 import { createCaptchaVerifier } from '../../lib/captcha';
-import { badRequest, conflict, notFound, rateLimited } from '../../lib/errors';
+import { badRequest, conflict, forbidden, notFound, rateLimited } from '../../lib/errors';
 import { hashPin } from '../../lib/password';
 import { success } from '../../lib/http';
 import { Prisma, prismaAdmin } from '../../lib/prisma';
@@ -116,6 +116,7 @@ export async function googleRegisterRoutes(app: AppInstance): Promise<void> {
     { schema: { tags: ['Public'], summary: 'Daftar tenant dengan Google' }, bodyLimit: 16 * 1024 },
     async (request, reply) => {
       if (!getEnv().SELF_SIGNUP_ENABLED) throw notFound('Pendaftaran mandiri tidak tersedia.');
+      if (hasForeignOrigin(request, getEnv().AUTH_CENTRAL_URL)) throw forbidden();
       const parsed = registerSchema.safeParse(request.body);
       if (!parsed.success) {
         throw badRequest('Data pendaftaran tidak valid.', {

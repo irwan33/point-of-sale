@@ -4,6 +4,7 @@ import { z } from 'zod';
 
 import { getEnv } from '../../env';
 import {
+  hasForeignOrigin,
   readTenantPicker,
   redirectToAuthError,
   serializeCentralCookie,
@@ -79,8 +80,7 @@ export async function googleTenantPickerRoutes(app: AppInstance): Promise<void> 
           if (html) return redirectToAuthError(reply, reason);
           throw reason === 'ORIGIN_INVALID' ? forbidden() : unauthorized('Pilihan tenant tidak valid.');
         };
-        const origin = request.headers.origin;
-        if (origin !== undefined && origin !== new URL(env.AUTH_CENTRAL_URL).origin) {
+        if (hasForeignOrigin(request, env.AUTH_CENTRAL_URL)) {
           return reject('ORIGIN_INVALID', null);
         }
         const identityId = await readTenantPicker(request, env.JWT_SECRET);

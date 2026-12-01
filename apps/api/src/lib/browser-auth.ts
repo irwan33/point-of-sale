@@ -9,6 +9,15 @@ export const TENANT_PICKER_TTL_SECONDS = 600;
 export const REGISTRATION_DRAFT_COOKIE_SECONDS = 24 * 60 * 60;
 
 /** Navigasi browser mengirim Accept text/html; klien API dan tes tetap menerima JSON. */
+/**
+ * Endpoint pusat yang mengubah data hanya menerima Origin domain pusat. Origin tidak ada (klien non-browser,
+ * navigasi GET) diterima; Origin lain termasuk `null` (iframe sandbox, data:, redirect lintas situs) ditolak.
+ */
+export function hasForeignOrigin(request: FastifyRequest, authCentralUrl: string): boolean {
+  const origin = request.headers.origin;
+  return origin !== undefined && origin !== new URL(authCentralUrl).origin;
+}
+
 export function wantsHtml(request: FastifyRequest): boolean {
   return /\btext\/html\b/i.test(request.headers.accept ?? '');
 }

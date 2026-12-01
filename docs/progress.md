@@ -409,3 +409,11 @@
 - Mutasi: panggilan `assertGoogleLoginConfiguration` dihapus -> 6 merah (lima variabel + verifier), sumber dipulihkan.
 - MENUNGGU PEMILIK: verifier Cloudflare Turnstile belum dipasang (`createCaptchaVerifier` produksi selalu melempar), jadi produksi dengan `GOOGLE_LOGIN_ENABLED=true` menolak start sampai Turnstile dipasang dan disetujui.
 - Pagar root: lint 7/7, typecheck 7/7, build 6/6, test 7/7; API 388, Shared 103, Web 107, Admin 5, UI 5.
+
+### Butir 6 — Pemeriksaan Origin di app pusat
+- Cara kerja: `hasForeignOrigin(request, AUTH_CENTRAL_URL)` di `apps/api/src/lib/browser-auth.ts` membandingkan header `Origin` persis dengan origin `AUTH_CENTRAL_URL`; tidak ada Origin (klien non-browser, navigasi GET biasa) diterima, nilai lain termasuk string `null` ditolak 403 (browser di `/pilih-tenant` diarahkan ke `/auth/error?alasan=login_gagal`). Pemeriksaan berjalan sebelum membaca cookie atau menulis apa pun. CORS (`plugins/security.ts`) tetap terpisah: hanya mengatur header respons, bukan penolakan permintaan.
+- Endpoint pusat yang mengubah data dan kini memeriksa Origin: `POST /public/register/google` (`/daftar/usaha`, baru), `POST /auth/google/select-tenant` (`/pilih-tenant`, sudah ada, kini memakai helper), `GET /auth/google/start` semua mode termasuk `INVITE` (tombol Konfirmasi `/undangan` adalah tautan GET ke start; baru). Callback tidak diperiksa karena datang dari redirect Google tanpa Origin.
+- Tes `apps/api/test/central-origin.test.ts` 11 lulus: `menolak Origin: null pada {register, select-tenant, start INVITE, start LOGIN, start REGISTER} tanpa efek samping` (403, tanpa Set-Cookie, jumlah `oauth_transactions` tetap), kontrol `Origin pusat lolos pemeriksaan Origin` untuk kelimanya, `browser dengan Origin: null di /pilih-tenant diarahkan ke halaman galat`.
+- Mutasi: `hasForeignOrigin` selalu false -> 6 merah, sumber dipulihkan.
+- `pnpm test:e2e:google` 14 lulus.
+- Pagar root: lint 7/7, typecheck 7/7, build 6/6, test 7/7; API 399, Shared 103, Web 107, Admin 5, UI 5.

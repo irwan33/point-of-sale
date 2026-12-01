@@ -12,8 +12,8 @@ import {
 } from 'openid-client';
 
 import { getEnv, isGoogleLoginEnabled } from '../../env';
-import { redirectToAuthError, wantsHtml } from '../../lib/browser-auth';
-import { badRequest, notFound, rateLimited } from '../../lib/errors';
+import { hasForeignOrigin, redirectToAuthError, wantsHtml } from '../../lib/browser-auth';
+import { badRequest, forbidden, notFound, rateLimited } from '../../lib/errors';
 import { success } from '../../lib/http';
 import { prismaAdmin } from '../../lib/prisma';
 import { createOAuthNonce, createOAuthState, storeOAuthTransaction } from '../../lib/oauth-transactions';
@@ -56,6 +56,7 @@ export async function googleAuthRoutes(app: AppInstance): Promise<void> {
     async (request, reply) => {
       const env = getEnv();
       if (!isGoogleLoginEnabled(env)) throw notFound('Login Google tidak tersedia.');
+      if (hasForeignOrigin(request, env.AUTH_CENTRAL_URL)) throw forbidden();
       if (request.query.mode === 'REGISTER' && !env.SELF_SIGNUP_ENABLED) {
         throw notFound('Pendaftaran mandiri tidak tersedia.');
       }
