@@ -24,3 +24,15 @@
 - Uji login sungguhan di localhost: isi `GOOGLE_CLIENT_ID` dan `GOOGLE_CLIENT_SECRET` dev di `.env` lokal (tidak di-commit), tambahkan akun sebagai test user selama status Testing, jalankan `pnpm dev` + `pnpm dev:proxy`, buka `http://localhost:3000/api/v1/auth/google/start?mode=REGISTER`, pastikan callback valid dan handoff ke `http://<tenant>.localhost:3000`.
 - Setelah semua butir "ditunda" selesai: publish aplikasi OAuth ke Production dan selesaikan verifikasi branding bila diminta Google.
 - Jadwalkan `pnpm --filter @pos/api cleanup:auth` (lihat `docs/auth-cleanup.md`) dan cadangan database (`docs/backup-restore.md`).
+
+## Syarat peluncuran: state yang hanya di memori proses API
+Semua di bawah hilang saat API di-restart dan tidak dibagi antar instance; dengan N instance, batas efektif menjadi N kali lipat dan restart mereset hitungan. Sebelum menjalankan lebih dari satu instance (atau bila restart sering), pindahkan ke penyimpanan bersama (mis. Redis untuk `@fastify/rate-limit`, atau tabel Postgres) atau jalankan satu instance saja.
+- Batas laju global `@fastify/rate-limit` (`plugins/security.ts`, `RATE_LIMIT_MAX` per `RATE_LIMIT_WINDOW`) tanpa `redis`/store bersama.
+- Batas laju per rute dengan plugin yang sama: `POST /auth/staff/login`, `POST /auth/owner/setup`, `POST /admin/auth/login` (`AUTH_RATE_LIMIT_MAX` per menit).
+- Batas PIN per IP `ipAttempts` (`lib/pin-lockout.ts`, `PIN_IP_MAX_ATTEMPTS` per 15 menit); penguncian per akun (`failedPinAttempts`, `lockedUntil`) sudah di database.
+- Batas mulai OAuth Google per IP `startAttempts` (`modules/auth/google.ts`).
+- Batas registrasi Google per IP dan per email `ipAttempts`/`emailAttempts`, serta cek slug `slugAttempts` (`modules/auth/google-register.ts`, 5 per 15 menit).
+- Batas newsletter per IP `attempts` (`modules/public/newsletter.ts`, 5 per 15 menit).
+- Cache entitlements 30 detik (`lib/entitlements.ts`); `clearEntitlementsCache` hanya membersihkan instance yang menjalankan perubahan, instance lain bisa memakai paket/status lama hingga 30 detik.
+- Job billing `setInterval` dengan penanda `running` di memori (`modules/billing/jobs.ts`); setiap instance dengan `BILLING_JOB_ENABLED=true` menjalankan siklusnya sendiri, jadi aktifkan hanya di satu instance.
+- Bukan state: cache env (`getEnv`) dibaca ulang saat start. State OAuth (`oauth_transactions`), kode handoff, draf registrasi, undangan, refresh token, dan `session_version` sudah di database.

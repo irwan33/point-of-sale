@@ -417,3 +417,9 @@
 - Mutasi: `hasForeignOrigin` selalu false -> 6 merah, sumber dipulihkan.
 - `pnpm test:e2e:google` 14 lulus.
 - Pagar root: lint 7/7, typecheck 7/7, build 6/6, test 7/7; API 399, Shared 103, Web 107, Admin 5, UI 5.
+
+### Butir 7 — Kalimat terpotong dan state di memori
+- Kalimat lengkap di "Alur browser 5": "start pertama `pnpm dev` sempat membuat API gagal `ERR_MODULE_NOT_FOUND @pos/shared/dist` karena watcher shared membersihkan dist saat API memuat; start ulang setelah dist ada -> normal. Perilaku ini tidak saya ubah."
+- Perilaku yang dimaksud: balapan khusus dev antara build watch `@pos/shared` (membersihkan `dist` sebelum menulis ulang) dan API dev yang mengimpor `@pos/shared/dist` pada saat yang sama; hanya terjadi di `pnpm dev` pertama tanpa `dist`, tidak memengaruhi build produksi, dan tidak terkait batas laju atau state. Tetap tidak diubah (di luar daftar).
+- State yang hanya di memori (hilang saat restart, tidak dibagi antar instance) didaftar lengkap di `docs/launch-checklist.md` bagian "Syarat peluncuran: state yang hanya di memori proses API": rate-limit global dan per rute (`@fastify/rate-limit` tanpa store), PIN per IP, start OAuth per IP, registrasi per IP/email/slug, newsletter per IP, cache entitlements 30 detik, job billing per instance.
+- Hanya dokumen; kode sama dengan `5f713c6` (pagar root terakhir hijau, API 399).
