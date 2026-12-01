@@ -428,3 +428,10 @@
 - `docs/launch-checklist.md` ditulis ulang: "Sebelum pengguna pertama" (status butir 1–7 + langkah pemilik, termasuk pemasangan Turnstile yang kini memblokir start produksi dengan Google aktif dan kueri pemeriksaan tenant tanpa subscription), "Ditunda sebelum peluncuran umum" (tautan email, 2FA admin, pemulihan dua admin, PIN step-up, keluar dari semua perangkat), dan bagian state di memori dari butir 7.
 - Butir lama "paket trial" dan "callback ditolak di produksi (`assertTemporaryCallbackAllowed`)" dihapus karena selesai di butir 1 dan 5.
 - Hanya dokumen; kode sama dengan `5f713c6`.
+
+### Butir 9 — Pagar akhir
+- Root: lint 7/7, typecheck 7/7, build 6/6, test 7/7; API 399 (dari 371, +28), Shared 103, Web 107, Admin 5, UI 5; total 619 (dari 591, +28).
+- `pnpm test:routing` dengan `pnpm dev` + `pnpm dev:proxy` (DB dev dimigrasi dan di-seed di klaster baru): 15 PASS, 0 FAIL. `pnpm dev` pertama kembali gagal `ERR_MODULE_NOT_FOUND @pos/shared/dist` (balapan butir 7); start ulang normal.
+- `pnpm test:e2e:google`: 14 lulus, 0 gagal (17,0 s). Penyimpangan: tidak bisa berjalan bersamaan dengan `pnpm dev` karena `next dev` menimpa `.next` yang dipakai `next start` E2E (galat "Could not find a production build"); server dev dihentikan, `pnpm build` ulang, lalu E2E dijalankan.
+- Hash per butir: 1 `32a9db7`, 2 `d8ce14f`, 3 `258665f`, 4 `e2a2224`, 5 `dd39ea4`, 6 `5f713c6`, 7 `77cb298`, 8 `67632b6`.
+- Menunggu pemilik: pemasangan Cloudflare Turnstile (memblokir start produksi dengan `GOOGLE_LOGIN_ENABLED=true`); banner dashboard menampilkan tanggal akhir trial, bukan jumlah sisa hari (D6 menyebut sisa hari, tidak diubah).
