@@ -122,3 +122,7 @@ export function subscriptionTerminated(details: unknown): AppError {
     details,
   );
 }
+
+export function subscriptionRequired(): AppError {
+  return new AppError('subscription_required', 'Tenant belum memiliki langganan. Hubungi admin.', 402);
+}

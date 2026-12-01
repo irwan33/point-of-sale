@@ -10,9 +10,9 @@ import {
 
 import {
   featureNotInPlan,
-  internalError,
   notFound,
   planLimit,
+  subscriptionRequired,
   subscriptionSuspended,
   subscriptionTerminated,
 } from './errors';
@@ -108,7 +108,7 @@ export async function getEntitlements(tenantId: string): Promise<Entitlements> {
   }
 
   if (!tenant.subscription) {
-    throw internalError(`Subscription tenant ${tenant.name} belum tersedia.`);
+    throw subscriptionRequired();
   }
 
   const plan = tenant.subscription.plan;
@@ -263,8 +263,9 @@ export async function assertUsageLimitTx(
     },
   });
 
-  if (!tenant || !tenant.subscription) {
-    throw internalError(`Subscription tenant ${tenantId} belum tersedia.`);
+  if (!tenant) throw notFound(`Tenant ${tenantId} tidak ditemukan.`);
+  if (!tenant.subscription) {
+    throw subscriptionRequired();
   }
 
   const plan = tenant.subscription.plan;

@@ -372,3 +372,15 @@
 - Perbaikan tes bertanggal: `assets.test.ts` `akrual bunga pinjaman...` merah juga di HEAD pada 1 Desember karena `from = to` (akrual periode = accrued(to) - accrued(from) = 0); periode tes kini mulai awal bulan lalu, asersi tidak diubah.
 - Penyimpangan: `scripts/provision-tenant.ts` (perbaikan tenant lama tanpa toko/OWNER) tetap memakai `provisionTenant` karena tidak membuat tenant; banner dashboard menampilkan tanggal akhir trial, bukan jumlah sisa hari (tidak diubah).
 - Pagar root: lint 7/7, typecheck 7/7, build 6/6, test 7/7; API 373, Shared 103, Web 107, Admin 5, UI 5.
+
+### Butir 2 — Tenant tanpa subscription -> 402
+- `getEntitlements` dan `assertUsageLimitTx` (`apps/api/src/lib/entitlements.ts`) kini melempar `subscriptionRequired()` -> 402 `{ code: "subscription_required" }` (sebelumnya `internalError` 500); kode ditambahkan ke `API_ERROR_CODES` shared. Kode huruf kecil sesuai permintaan (kode lain huruf besar).
+- Audit endpoint yang memeriksa entitlement (semuanya kini 402 untuk tenant tanpa subscription):
+- Staf (`assertUsageLimitTx`): `POST /staff`, `PATCH /staff/:id` (reaktivasi), `PATCH /staff/:id/status` (reaktivasi).
+- Produk: `GET /products`, `GET /products/:id`, `GET /products/:id/hpp`, `GET /products/:id/capacity`, `POST /products` (+ `assertUsageLimitTx`), `PATCH /products/:id` (reaktivasi, `assertUsageLimitTx`), `PUT /products/:id/recipe`.
+- Meja (hook `getEntitlements` + fitur `qr` di `src/routes.ts`): semua rute `tableRoutes`.
+- Publik: `GET /public/table-context/:token`, `GET /public/menu`, `POST /public/sessions`, `POST /public/orders`, `POST /public/orders/:orderNo/cancel`, `POST /public/orders/:orderNo/pay`, `POST /public/service-requests`.
+- Lain: `GET /entitlements`, `GET /billing/overview`, admin `GET /admin/tenants/:id`, `PATCH /admin/tenants/:id/plan`, `GET /admin/tenants/:id/entitlements`.
+- Tidak ada endpoint `/reports/*` yang memeriksa entitlement; "endpoint laporan" diuji dengan laporan HPP `GET /products/:id/hpp`.
+- Tes `apps/api/test/subscription-required.test.ts` 2 lulus: `POST /staff membalas 402 subscription_required, bukan 500` (jumlah staf tetap 1), `laporan HPP produk membalas 402 subscription_required, bukan 500`.
+- Pagar root: lint 7/7, typecheck 7/7, build 6/6, test 7/7; API 375, Shared 103, Web 107, Admin 5, UI 5.
