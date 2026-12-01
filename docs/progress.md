@@ -393,3 +393,11 @@
 - Sisa SQL di E2E: `SELECT status FROM tenants` (baca) dan `UPDATE staff_invitations SET expires_at` (memundurkan waktu untuk tes kedaluwarsa); keduanya bukan penautan.
 - `pnpm test:e2e:google`: 13 lulus, 0 gagal (15,6 s).
 - Pagar root: lint 7/7, typecheck 7/7, build 6/6, test 7/7; API 375, Shared 103, Web 107, Admin 5, UI 5.
+
+### Butir 4 — Tombol "Tautkan akun Google" di pengaturan akun
+- Tombol belum ada sebelumnya (tidak ada mode LINK maupun tab akun); dibuat: tab `Akun saya` di `apps/web/app/app/settings/page.tsx`, komponen `apps/web/components/staff/google-link-card.tsx` (hanya OWNER/MANAGER).
+- Penautan memakai sesi login yang sedang berjalan (PIN atau Google) untuk membuat undangan bagi diri sendiri (`POST /staff/<id-sendiri>/google-invitations`, aturan D1 tetap: email Google harus sama), lalu browser diarahkan ke `/undangan/<token>` -> Konfirmasi -> Google -> handoff. Cookie sesi tenant host-only tidak terbaca di domain pusat, jadi token undangan dipakai sebagai jembatan; tidak ada mode OAuth baru.
+- Status: `GET /auth/me/google` -> `{ linked, googleEmail, staffEmail }` (no-store); kartu menampilkan "Tertaut" + email Google atau "Belum tertaut" + isian email. Pelepasan tautan tetap lewat `DELETE /staff/:id/google-identity`.
+- Tes API `MANAGER menautkan Google ke dirinya sendiri dan GET /auth/me/google menampilkan status` (google-invitations, 13 lulus).
+- E2E `akun: OWNER seed login PIN -> tautkan Google lewat tombol -> keluar -> login dengan Google`: PIN seed dari `.env`, status awal "Belum tertaut", setelah konfirmasi "Tertaut" + email, Keluar -> `/login`, konteks baru login Google -> `/app/...`, `/auth/me` OWNER "Pemilik". `pnpm test:e2e:google` 14 lulus (16,7 s).
+- Pagar root: lint 7/7, typecheck 7/7, build 6/6, test 7/7; API 376, Shared 103, Web 107, Admin 5, UI 5.

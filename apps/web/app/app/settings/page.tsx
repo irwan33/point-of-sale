@@ -41,6 +41,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { useAuth } from '@/components/providers/auth-provider';
 import { BluetoothPrinterCard } from '@/components/staff/bluetooth-printer-card';
+import { GoogleLinkCard } from '@/components/staff/google-link-card';
 import { ProductCsvCard } from '@/components/staff/product-csv-card';
 import { apiFetch, getApiErrorMessage } from '@/lib/api';
 import { formatDateTime, initials } from '@/lib/format';
@@ -56,7 +57,7 @@ import type {
   StoreHour,
 } from '@/lib/types';
 
-type SettingsTab = 'profil' | 'jam' | 'pesanan' | 'bayar' | 'struk' | 'staf' | 'data';
+type SettingsTab = 'profil' | 'jam' | 'pesanan' | 'bayar' | 'struk' | 'staf' | 'data' | 'akun';
 
 interface ProfileDraft {
   name: string;
@@ -566,6 +567,7 @@ export default function SettingsPage() {
           { value: 'struk', label: 'Struk' },
           { value: 'staf', label: 'Staf dan peran' },
           { value: 'data', label: 'Data dan sistem' },
+          { value: 'akun', label: 'Akun saya' },
         ]}
         className="mb-3"
       />
@@ -1512,6 +1514,8 @@ export default function SettingsPage() {
           </div>
         </div>
       )}
+
+      {tab === 'akun' && <GoogleLinkCard />}
 
       {tab === 'data' && (
         <div className="grid gap-3 lg:grid-cols-2">

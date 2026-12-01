@@ -8,11 +8,15 @@ import { expect, test, type Browser, type BrowserContext, type Page } from '@pla
 import { CENTRAL, PORTS, tenantUrl } from './stack/ports';
 
 /** Database E2E sama dengan yang direset stack/api.mts: DATABASE_URL root dengan nama pos_e2e_test. */
-function e2eDatabaseUrl(): string {
+function rootEnv(name: string): string {
   const line = readFileSync(resolve(__dirname, '../../.env'), 'utf8')
     .split('\n')
-    .find((entry) => entry.startsWith('DATABASE_URL='));
-  const url = new URL((process.env.DATABASE_URL ?? line?.slice('DATABASE_URL='.length) ?? '').replace(/^["']|["']$/g, ''));
+    .find((entry) => entry.startsWith(`${name}=`));
+  return (process.env[name] ?? line?.slice(name.length + 1) ?? '').replace(/^["']|["']$/g, '');
+}
+
+function e2eDatabaseUrl(): string {
+  const url = new URL(rootEnv('DATABASE_URL'));
   url.pathname = '/pos_e2e_test';
   url.search = '';
   return url.toString();
@@ -267,6 +271,41 @@ test.describe('undangan staf', () => {
     await expectNoSession(context);
     await context.close();
   });
+});
+
+test('akun: OWNER seed login PIN -> tautkan Google lewat tombol -> keluar -> login dengan Google', async ({ browser }) => {
+  const seedOwner = { sub: `e2e-seed-owner-${randomUUID()}`, email: `pemilik-${randomUUID().slice(0, 6)}@example.com` };
+  await useIdentity(seedOwner);
+  const { context, page } = await fresh(browser);
+  await page.goto(tenantUrl('kopisore', '/login'));
+  await page.locator('b', { hasText: /^Pemilik$/ }).click();
+  for (const digit of rootEnv('SEED_OWNER_PIN')) await page.getByRole('button', { name: digit, exact: true }).click();
+  await waitForTenantHome(page, 'kopisore');
+
+  await page.goto(tenantUrl('kopisore', '/app/settings'));
+  await page.getByRole('tab', { name: 'Akun saya' }).click();
+  await expect(page.getByTestId('google-link-status')).toHaveText('Belum tertaut');
+  await page.getByTestId('google-link-input').fill(seedOwner.email);
+  await page.getByTestId('google-link-button').click();
+  await page.waitForURL((url) => url.origin === CENTRAL && url.pathname.startsWith('/undangan/'));
+  await expect(page.getByTestId('invitation-email')).toHaveText(seedOwner.email);
+  await page.getByTestId('invitation-confirm').click();
+  await waitForTenantHome(page, 'kopisore');
+
+  await page.goto(tenantUrl('kopisore', '/app/settings'));
+  await page.getByRole('tab', { name: 'Akun saya' }).click();
+  await expect(page.getByTestId('google-link-status')).toHaveText('Tertaut');
+  await expect(page.getByTestId('google-link-email')).toHaveText(seedOwner.email);
+  await page.getByRole('button', { name: 'Keluar' }).click();
+  await page.waitForURL((url) => url.pathname === '/login');
+  await context.close();
+
+  const google = await googleLoginToTenant(browser, 'kopisore');
+  expectCleanTenantUrl(google.page, 'kopisore', [seedOwner.sub]);
+  const me = await google.page.evaluate(async () => (await (await fetch('/api/v1/auth/me')).json()).data);
+  expect(me.role).toBe('OWNER');
+  expect(me.name).toBe('Pemilik');
+  await google.context.close();
 });
 
 test.describe('negatif', () => {

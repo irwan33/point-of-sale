@@ -181,6 +181,19 @@ describe('undangan dan pelepasan tautan Google', () => {
     expect(actions.map((entry) => entry.action).sort()).toEqual(['GOOGLE_INVITATION_ACCEPTED', 'GOOGLE_INVITATION_CREATED']);
   });
 
+  it('MANAGER menautkan Google ke dirinya sendiri dan GET /auth/me/google menampilkan status', async () => {
+    const email = `self-${randomUUID().slice(0, 6)}@example.com`;
+    const manager = await createStaff('MANAGER');
+    const status = () =>
+      app.inject({ method: 'GET', url: '/api/v1/auth/me/google', headers: { host: 'kopisore.localhost', authorization: bearer(manager) } });
+    expect((await status()).json().data).toEqual({ linked: false, googleEmail: null, staffEmail: null });
+    const created = await invite(manager, manager.id, email);
+    expect(created.statusCode).toBe(200);
+    expect((await status()).json().data).toEqual({ linked: false, googleEmail: null, staffEmail: email });
+    expect((await acceptWithGoogle(created.json().data.url, email)).response.statusCode).toBe(302);
+    expect((await status()).json().data).toEqual({ linked: true, googleEmail: email, staffEmail: email });
+  });
+
   it('menolak undangan dengan email Google yang tidak cocok', async () => {
     const manager = await createStaff('MANAGER');
     const email = `match-${randomUUID().slice(0, 6)}@example.com`;

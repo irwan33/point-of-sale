@@ -166,6 +166,20 @@ export async function googleInvitationRoutes(app: AppInstance): Promise<void> {
     },
   );
 
+  // Status tautan Google milik staf yang login (pengaturan akun dashboard); menautkan memakai undangan untuk diri sendiri.
+  app.get('/auth/me/google', { preHandler: [app.authenticate] }, async (request, reply) => {
+    reply.header('cache-control', 'no-store');
+    const { sub, tenantId } = request.user;
+    const [staff, link] = await Promise.all([
+      prismaAdmin.staff.findFirst({ where: { id: sub, tenantId }, select: { email: true } }),
+      prismaAdmin.staffGoogleIdentity.findFirst({ where: { staffId: sub, tenantId }, select: { identityId: true } }),
+    ]);
+    const identity = link
+      ? await prismaAdmin.googleIdentity.findUnique({ where: { id: link.identityId }, select: { email: true } })
+      : null;
+    return success({ linked: Boolean(link), googleEmail: identity?.email ?? null, staffEmail: staff?.email ?? null });
+  });
+
   app.delete(
     '/staff/:id/google-identity',
     { preHandler: [app.authenticate] },
