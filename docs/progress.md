@@ -461,3 +461,7 @@
 - `package.json` root: `"predev": "pnpm --filter @pos/shared --filter @pos/db run build"`; pnpm 9.9 menjalankan `predev` otomatis sebelum `turbo run dev`, jadi `dist` kedua paket sudah ada sebelum watcher dan API dev mulai.
 - Bukti: `packages/shared/dist` dan `packages/db/dist` dihapus, `pnpm dev` -> log diawali `> pos@0.1.0 predev`, lalu `Server listening at http://127.0.0.1:4000`, 0 baris `ERR_MODULE_NOT_FOUND`. Tanpa predev (dist shared dihapus) balapan tidak muncul pada percobaan itu karena turbo memulihkan `@pos/shared:build` dari cache; balapan hanya terjadi tanpa cache.
 - Pagar root: lint 7/7, typecheck 7/7, build 6/6, test 7/7; API 409, Shared 103, Web 109, Admin 5, UI 5.
+
+### Butir 4 — Satu instance
+- `docs/launch-checklist.md` bagian "Syarat peluncuran: state yang hanya di memori proses API": ditambah baris "Jalankan satu instance server sampai state itu dipindahkan ke database." setelah delapan butir state; baris "Bukan state" kini juga menyebut `captcha_redemptions` (butir 1).
+- Hanya dokumen; kode sama dengan `dab309f` (pagar root terakhir hijau, API 409).

@@ -43,4 +43,5 @@ Semua di bawah hilang saat API di-restart dan tidak dibagi antar instance; denga
 - Batas newsletter per IP `attempts` (`modules/public/newsletter.ts`, 5 per 15 menit).
 - Cache entitlements 30 detik (`lib/entitlements.ts`); `clearEntitlementsCache` hanya membersihkan instance yang menjalankan perubahan, instance lain bisa memakai paket/status lama hingga 30 detik.
 - Job billing `setInterval` dengan penanda `running` di memori (`modules/billing/jobs.ts`); setiap instance dengan `BILLING_JOB_ENABLED=true` menjalankan siklusnya sendiri, jadi aktifkan hanya di satu instance.
-- Bukan state: cache env (`getEnv`) dibaca ulang saat start. State OAuth (`oauth_transactions`), kode handoff, draf registrasi, undangan, refresh token, dan `session_version` sudah di database.
+- Jalankan satu instance server sampai state itu dipindahkan ke database.
+- Bukan state: cache env (`getEnv`) dibaca ulang saat start. State OAuth (`oauth_transactions`), kode handoff, draf registrasi, undangan, token CAPTCHA terpakai (`captcha_redemptions`), refresh token, dan `session_version` sudah di database.
