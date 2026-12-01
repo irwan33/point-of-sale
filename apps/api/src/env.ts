@@ -1,6 +1,8 @@
 import { parseDomainConfig, type DomainConfig } from '@pos/shared';
 import { z } from 'zod';
 
+import { createCaptchaVerifier } from './lib/captcha';
+
 export const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   API_HOST: z.string().min(1).default('0.0.0.0'),
@@ -22,6 +24,7 @@ export const envSchema = z.object({
   FAKE_CAPTCHA: z.enum(['true', 'false']).default('true').transform((value) => value === 'true'),
   CAPTCHA_SECRET: z.string().default(''),
   SELF_SIGNUP_ENABLED: z.enum(['true', 'false']).default('false').transform((value) => value === 'true'),
+  GOOGLE_LOGIN_ENABLED: z.enum(['true', 'false']).default('false').transform((value) => value === 'true'),
   PUBLIC_APP_URL: z.string().url().default('http://localhost:3000'),
   COOKIE_SECURE: z
     .enum(['true', 'false'])
@@ -70,11 +73,39 @@ export function assertCaptchaConfiguration(env: {
   }
 }
 
+export const GOOGLE_PRODUCTION_VARIABLES = [
+  'GOOGLE_CLIENT_ID',
+  'GOOGLE_CLIENT_SECRET',
+  'GOOGLE_REDIRECT_URI',
+  'AUTH_CENTRAL_URL',
+  'BASE_DOMAIN',
+] as const;
+
+/** Di produksi login Google hanya hidup bila GOOGLE_LOGIN_ENABLED=true; dev dan tes selalu hidup. */
+export function isGoogleLoginEnabled(env: { NODE_ENV: string; GOOGLE_LOGIN_ENABLED: boolean }): boolean {
+  return env.NODE_ENV !== 'production' || env.GOOGLE_LOGIN_ENABLED;
+}
+
+/** Validasi saat start: produksi dengan login Google aktif wajib punya konfigurasi lengkap dan CAPTCHA sungguhan. */
+export function assertGoogleLoginConfiguration(
+  env: { NODE_ENV: string; GOOGLE_LOGIN_ENABLED: boolean; FAKE_CAPTCHA: boolean; CAPTCHA_SECRET: string },
+  raw: Record<string, string | undefined>,
+): void {
+  if (env.NODE_ENV !== 'production' || !env.GOOGLE_LOGIN_ENABLED) return;
+  // Nilai default dev (localhost) tidak dihitung: variabel harus diisi eksplisit.
+  const missing = GOOGLE_PRODUCTION_VARIABLES.filter((name) => !raw[name]?.trim());
+  if (missing.length > 0) {
+    throw new Error(`Login Google aktif di produksi tetapi variabel kosong: ${missing.join(', ')}.`);
+  }
+  createCaptchaVerifier(env);
+}
+
 export function getEnv(): Env {
   if (!cachedEnv) {
     const parsed = envSchema.parse(process.env);
     assertNoFakeProviders(parsed);
     assertCaptchaConfiguration(parsed);
+    assertGoogleLoginConfiguration(parsed, process.env);
     cachedEnv = {
       ...parsed,
       domain: parseDomainConfig(process.env),

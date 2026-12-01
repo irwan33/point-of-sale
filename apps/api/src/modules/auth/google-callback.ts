@@ -6,7 +6,7 @@ import { allowInsecureRequests, ClientSecretBasic, discovery } from 'openid-clie
 
 import type { FastifyReply } from 'fastify';
 
-import { getEnv } from '../../env';
+import { getEnv, isGoogleLoginEnabled } from '../../env';
 import {
   REGISTRATION_DRAFT_COOKIE,
   REGISTRATION_DRAFT_COOKIE_SECONDS,
@@ -84,12 +84,6 @@ async function exchangeAuthorizationCode(input: {
     throw new GoogleTokenValidationError('ID_TOKEN_MISSING');
   }
   return body.id_token;
-}
-
-export function assertTemporaryCallbackAllowed(nodeEnv: string): void {
-  if (nodeEnv === 'production') {
-    throw notFound('Callback Google belum tersedia di produksi.');
-  }
 }
 
 async function rejectWith(reason: string, tenantSlug: string | null | undefined, browser: FastifyReply | null) {
@@ -229,7 +223,7 @@ export async function googleCallbackRoutes(app: AppInstance): Promise<void> {
       reply.header('cache-control', 'no-store');
       reply.header('referrer-policy', 'no-referrer');
       const env = getEnv();
-      assertTemporaryCallbackAllowed(env.NODE_ENV);
+      if (!isGoogleLoginEnabled(env)) throw notFound('Login Google tidak tersedia.');
       const html = wantsHtml(request);
       const rejectCallback = (reason: string, tenantSlug?: string | null) =>
         rejectWith(reason, tenantSlug, html ? reply : null);

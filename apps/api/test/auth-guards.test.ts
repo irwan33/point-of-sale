@@ -3,8 +3,7 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
-import { assertTemporaryCallbackAllowed } from '../src/modules/auth/google-callback';
-import { assertNoFakeProviders, getEnv, resetEnvCache } from '../src/env';
+import { assertNoFakeProviders, getEnv, isGoogleLoginEnabled, resetEnvCache } from '../src/env';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 
@@ -43,10 +42,79 @@ describe('guard autentikasi produksi', () => {
       resetEnvCache();
     }
   });
+});
 
-  it('menolak callback sementara di produksi', () => {
-    expect(() => assertTemporaryCallbackAllowed('production')).toThrow();
-    expect(() => assertTemporaryCallbackAllowed('test')).not.toThrow();
+describe('validasi start produksi untuk login Google', () => {
+  const google = {
+    NODE_ENV: 'production',
+    GOOGLE_LOGIN_ENABLED: 'true',
+    GOOGLE_CLIENT_ID: 'prod-client',
+    GOOGLE_CLIENT_SECRET: 'prod-secret',
+    GOOGLE_REDIRECT_URI: 'https://auth.loka.example/api/v1/auth/google/callback',
+    AUTH_CENTRAL_URL: 'https://auth.loka.example',
+    BASE_DOMAIN: 'loka.example',
+    FAKE_CAPTCHA: 'false',
+    CAPTCHA_SECRET: 'secret-turnstile',
+    FAKE_OIDC_PROVIDER: 'false',
+    FAKE_EMAIL_SENDER: 'false',
+  };
+  const saved = { ...process.env };
+  const boot = (overrides: Record<string, string | undefined>) => {
+    const next: NodeJS.ProcessEnv = { ...saved, ...google };
+    for (const [key, value] of Object.entries(overrides)) {
+      if (value === undefined) delete next[key];
+      else next[key] = value;
+    }
+    process.env = next;
+    resetEnvCache();
+    try {
+      return getEnv();
+    } finally {
+      process.env = saved;
+      resetEnvCache();
+    }
+  };
+
+  it('start produksi dengan login Google mati tetap jalan dan Google tidak aktif', () => {
+    const env = boot({ GOOGLE_LOGIN_ENABLED: undefined, GOOGLE_CLIENT_ID: '', GOOGLE_CLIENT_SECRET: '' });
+    expect(env.GOOGLE_LOGIN_ENABLED).toBe(false);
+    expect(isGoogleLoginEnabled(env)).toBe(false);
+  });
+
+  it.each(['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'GOOGLE_REDIRECT_URI', 'AUTH_CENTRAL_URL', 'BASE_DOMAIN'])(
+    'menolak start produksi dengan Google aktif tanpa %s',
+    (name) => {
+      expect(() => boot({ [name]: undefined })).toThrow(new RegExp(`variabel kosong: ${name}\\.`));
+    },
+  );
+
+  it('menolak start produksi dengan Google aktif dan CAPTCHA palsu', () => {
+    expect(() => boot({ FAKE_CAPTCHA: 'true' })).toThrow(/CAPTCHA palsu/);
+  });
+
+  it('menolak start produksi dengan Google aktif tanpa CAPTCHA_SECRET', () => {
+    expect(() => boot({ CAPTCHA_SECRET: '' })).toThrow(/CAPTCHA_SECRET/);
+  });
+
+  it('menolak start produksi dengan Google aktif selama verifier CAPTCHA sungguhan belum dipasang', () => {
+    expect(() => boot({})).toThrow(/Turnstile belum dipasang/);
+  });
+
+  it('menolak start produksi dengan penyedia OIDC palsu', () => {
+    expect(() => boot({ FAKE_OIDC_PROVIDER: 'true' })).toThrow(/Penyedia palsu/);
+  });
+
+  it('menolak start produksi dengan pengirim email palsu', () => {
+    expect(() => boot({ FAKE_EMAIL_SENDER: 'true' })).toThrow(/Penyedia palsu/);
+  });
+
+  it('SELF_SIGNUP_ENABLED default false', () => {
+    expect(boot({ GOOGLE_LOGIN_ENABLED: 'false', SELF_SIGNUP_ENABLED: undefined }).SELF_SIGNUP_ENABLED).toBe(false);
+  });
+
+  it('login Google selalu aktif di dev dan tes tanpa flag', () => {
+    expect(isGoogleLoginEnabled({ NODE_ENV: 'test', GOOGLE_LOGIN_ENABLED: false })).toBe(true);
+    expect(isGoogleLoginEnabled({ NODE_ENV: 'development', GOOGLE_LOGIN_ENABLED: false })).toBe(true);
   });
 
   it('modul OAuth tidak menulis log berisi kode, token, atau sub', () => {

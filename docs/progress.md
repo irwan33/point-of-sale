@@ -401,3 +401,11 @@
 - Tes API `MANAGER menautkan Google ke dirinya sendiri dan GET /auth/me/google menampilkan status` (google-invitations, 13 lulus).
 - E2E `akun: OWNER seed login PIN -> tautkan Google lewat tombol -> keluar -> login dengan Google`: PIN seed dari `.env`, status awal "Belum tertaut", setelah konfirmasi "Tertaut" + email, Keluar -> `/login`, konteks baru login Google -> `/app/...`, `/auth/me` OWNER "Pemilik". `pnpm test:e2e:google` 14 lulus (16,7 s).
 - Pagar root: lint 7/7, typecheck 7/7, build 6/6, test 7/7; API 376, Shared 103, Web 107, Admin 5, UI 5.
+
+### Butir 5 — Validasi konfigurasi Google saat start
+- `assertTemporaryCallbackAllowed` dihapus. Flag baru `GOOGLE_LOGIN_ENABLED` (default `false`, `.env.example`, `turbo.json`); `isGoogleLoginEnabled(env)` = bukan produksi atau flag true; start dan callback Google 404 bila mati di produksi.
+- `assertGoogleLoginConfiguration` dipanggil di `getEnv()` (start): produksi + flag true menolak start bila `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, `AUTH_CENTRAL_URL`, atau `BASE_DOMAIN` kosong (nilai default dev tidak dihitung), lalu memanggil `createCaptchaVerifier` sehingga CAPTCHA palsu, `CAPTCHA_SECRET` kosong, atau verifier sungguhan yang belum ada menolak start. Penyedia OIDC/pengirim email palsu tetap ditolak (`assertNoFakeProviders`); `SELF_SIGNUP_ENABLED` tetap default false.
+- Tes `auth-guards.test.ts` (16 lulus), satu kasus satu tes: `start produksi dengan login Google mati tetap jalan...`, `menolak start produksi dengan Google aktif tanpa {GOOGLE_CLIENT_ID|GOOGLE_CLIENT_SECRET|GOOGLE_REDIRECT_URI|AUTH_CENTRAL_URL|BASE_DOMAIN}`, `...dan CAPTCHA palsu`, `...tanpa CAPTCHA_SECRET`, `...selama verifier CAPTCHA sungguhan belum dipasang`, `...penyedia OIDC palsu`, `...pengirim email palsu`, `SELF_SIGNUP_ENABLED default false`, `login Google selalu aktif di dev dan tes tanpa flag`.
+- Mutasi: panggilan `assertGoogleLoginConfiguration` dihapus -> 6 merah (lima variabel + verifier), sumber dipulihkan.
+- MENUNGGU PEMILIK: verifier Cloudflare Turnstile belum dipasang (`createCaptchaVerifier` produksi selalu melempar), jadi produksi dengan `GOOGLE_LOGIN_ENABLED=true` menolak start sampai Turnstile dipasang dan disetujui.
+- Pagar root: lint 7/7, typecheck 7/7, build 6/6, test 7/7; API 388, Shared 103, Web 107, Admin 5, UI 5.

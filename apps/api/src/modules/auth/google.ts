@@ -11,7 +11,7 @@ import {
   randomPKCECodeVerifier,
 } from 'openid-client';
 
-import { getEnv } from '../../env';
+import { getEnv, isGoogleLoginEnabled } from '../../env';
 import { redirectToAuthError, wantsHtml } from '../../lib/browser-auth';
 import { badRequest, notFound, rateLimited } from '../../lib/errors';
 import { success } from '../../lib/http';
@@ -55,6 +55,7 @@ export async function googleAuthRoutes(app: AppInstance): Promise<void> {
     },
     async (request, reply) => {
       const env = getEnv();
+      if (!isGoogleLoginEnabled(env)) throw notFound('Login Google tidak tersedia.');
       if (request.query.mode === 'REGISTER' && !env.SELF_SIGNUP_ENABLED) {
         throw notFound('Pendaftaran mandiri tidak tersedia.');
       }
