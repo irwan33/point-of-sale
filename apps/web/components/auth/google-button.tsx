@@ -1,16 +1,17 @@
 type GoogleButtonProps = {
   href: string;
-  mode?: 'signin' | 'signup';
+  mode?: 'signin' | 'signup' | 'continue';
+  fullWidth?: boolean;
 };
 
-const LABELS = { signin: 'Masuk dengan Google', signup: 'Daftar dengan Google' } as const;
+const LABELS = { signin: 'Masuk dengan Google', signup: 'Daftar dengan Google', continue: 'Lanjutkan dengan Google' } as const;
 
 /**
  * Tombol mengikuti Google Sign-In branding guidelines (tema terang): latar #FFFFFF,
  * garis #747775 1px, teks #1F1F1F Roboto Medium 14/20, logo "G" empat warna resmi
  * tanpa perubahan warna/bentuk, tinggi 40px, sudut 4px.
  */
-export function GoogleButton({ href, mode = 'signin' }: GoogleButtonProps) {
+export function GoogleButton({ href, mode = 'signin', fullWidth = false }: GoogleButtonProps) {
   return (
     <a
       href={href}
@@ -18,6 +19,9 @@ export function GoogleButton({ href, mode = 'signin' }: GoogleButtonProps) {
       style={{
         display: 'inline-flex',
         alignItems: 'center',
+        justifyContent: 'center',
+        width: fullWidth ? '100%' : undefined,
+        boxSizing: 'border-box',
         gap: 10,
         height: 40,
         padding: '0 12px',

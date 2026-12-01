@@ -28,7 +28,8 @@ const apiEnv = {
   FAKE_CAPTCHA: 'true',
   SELF_SIGNUP_ENABLED: 'true',
   BILLING_JOB_ENABLED: 'false',
-  ENABLE_DEV_ROUTES: 'false',
+  // Rute dev hanya untuk membaca kotak keluar email palsu (tautan lupa password).
+  ENABLE_DEV_ROUTES: 'true',
   AUTH_RATE_LIMIT_MAX: '100',
   RATE_LIMIT_MAX: '2000',
   LOG_LEVEL: 'warn',

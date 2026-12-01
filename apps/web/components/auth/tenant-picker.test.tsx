@@ -89,12 +89,12 @@ describe('pemilih usaha, peran, dan PIN', () => {
     expect(screen.getByTestId('picker-error').textContent).toContain('tidak memiliki akses');
   });
 
-  it('sesi pemilih kedaluwarsa menampilkan tombol masuk dengan Google', async () => {
+  it('sesi pemilih kedaluwarsa menampilkan tautan kembali ke halaman masuk', async () => {
     fetchMock.mockReturnValue(json(401, { error: { message: 'Sesi pemilih usaha kedaluwarsa. Masuk lagi dengan Google.' } }));
     render(<TenantPicker email={null} tenants={[kopisore]} />);
     await typePin('7395');
     await waitFor(() => expect(screen.getByTestId('picker-expired')).toBeTruthy());
-    expect(screen.getByTestId('google-button').getAttribute('href')).toBe('/api/v1/auth/google/start?mode=LOGIN');
+    expect(screen.getByTestId('picker-login-again').getAttribute('href')).toBe('/masuk');
   });
 
   it('tidak menyimpan PIN ke localStorage atau sessionStorage', async () => {

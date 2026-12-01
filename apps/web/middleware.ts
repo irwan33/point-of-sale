@@ -1,7 +1,9 @@
 import { parseHost, resolveHost } from '@pos/shared';
 import { NextResponse, type NextRequest } from 'next/server';
 
-const CENTRAL_PATHS = ['/daftar', '/masuk', '/pilih-tenant', '/undangan'];
+const CENTRAL_PATHS = ['/daftar', '/masuk', '/pilih-tenant', '/undangan', '/lupa-password', '/atur-ulang-password', '/verifikasi-email'];
+// Halaman yang memuat token di path: tanpa Referer dan tanpa skrip pihak ketiga.
+const TOKEN_PATHS = ['/undangan/', '/atur-ulang-password/', '/verifikasi-email/'];
 
 function isCentralPath(pathname: string): boolean {
   return CENTRAL_PATHS.some((path) => pathname === path || pathname.startsWith(`${path}/`));
@@ -26,7 +28,7 @@ const notFoundResponse = () =>
  */
 function centralResponse(pathname: string): NextResponse {
   const response = NextResponse.next();
-  const invitation = pathname.startsWith('/undangan/');
+  const invitation = TOKEN_PATHS.some((path) => pathname.startsWith(path));
   response.headers.set('referrer-policy', invitation ? 'no-referrer' : 'same-origin');
   response.headers.set('cache-control', 'no-store');
   // /undangan tanpa skrip pihak ketiga; hanya /daftar/usaha yang boleh memuat widget Cloudflare Turnstile.

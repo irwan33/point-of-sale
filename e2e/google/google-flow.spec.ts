@@ -187,7 +187,7 @@ test('landing -> Masuk -> Google -> pilih usaha -> PIN salah lalu benar -> dashb
   await page.goto(`http://localhost:${PORTS.landing}/`);
   await page.getByTestId('login-button').click();
   await page.waitForURL(`${CENTRAL}/masuk`);
-  await expect(page.getByTestId('login-steps').locator('[aria-current="step"]')).toContainText('Google');
+  await expect(page.getByTestId('login-steps').locator('[aria-current="step"]')).toContainText('Akun');
   await page.getByTestId('google-button').click();
   await page.waitForURL(`${CENTRAL}/pilih-tenant`);
   await expect(page.getByTestId('picker-email')).toHaveText(OWNER.email);
@@ -212,6 +212,66 @@ test('landing -> Masuk -> Google -> pilih usaha -> PIN salah lalu benar -> dashb
   const me = await page.evaluate(async () => (await (await fetch('/api/v1/auth/me')).json()).data);
   expect(me.role).toBe('OWNER');
   await context.close();
+});
+
+test('password: atur di Akun saya -> keluar -> masuk dengan username -> usaha -> PIN -> lupa password -> atur ulang -> masuk dengan email', async ({ browser }) => {
+  await useIdentity(OWNER);
+  const username = `e2e-${randomUUID().slice(0, 8)}`;
+  const password = 'rahasia-kuat-2026';
+  const owner = await googleLoginToTenant(browser, SLUG_A);
+  await owner.page.goto(tenantUrl(SLUG_A, '/app/settings'));
+  await owner.page.getByRole('tab', { name: 'Akun saya' }).click();
+  await expect(owner.page.getByTestId('account-password-status')).toHaveText('Belum diatur');
+  const form = owner.page.getByTestId('account-password-form');
+  await form.locator('input[name="username"]').fill(username);
+  await form.locator('input[name="password"]').fill(password);
+  await form.locator('input[name="confirm"]').fill(password);
+  await owner.page.getByTestId('account-password-submit').click();
+  await expect(owner.page.getByTestId('account-password-notice')).toHaveText('Password tersimpan.');
+  await expect(owner.page.getByTestId('account-password-status')).toHaveText('Aktif');
+  await owner.page.getByRole('button', { name: 'Keluar' }).click();
+  await owner.page.waitForURL((url) => url.pathname === '/login');
+  await owner.context.close();
+
+  const { context, page } = await fresh(browser);
+  await page.goto(`${CENTRAL}/masuk`);
+  await page.locator('input[name="identifier"]').fill(username);
+  await page.locator('input[name="password"]').fill('password-salah-1');
+  await page.getByTestId('password-login-submit').click();
+  await expect(page.getByTestId('login-error')).toHaveText('Username/email atau password salah.');
+  await page.locator('input[name="password"]').fill(password);
+  await page.getByRole('button', { name: 'Tampilkan password' }).click();
+  await expect(page.locator('input[name="password"]')).toHaveAttribute('type', 'text');
+  await page.getByTestId('password-login-submit').click();
+  await page.waitForURL(`${CENTRAL}/pilih-tenant`);
+  await expect(page.getByTestId('tenant-list').getByRole('listitem')).toHaveCount(2);
+  await page.getByTestId(`tenant-${SLUG_A}`).click();
+  await enterPickerPin(page);
+  await waitForTenantHome(page, SLUG_A);
+  await context.close();
+
+  const forgot = await fresh(browser);
+  await forgot.page.goto(`${CENTRAL}/masuk`);
+  await forgot.page.getByRole('link', { name: 'Lupa password?' }).click();
+  await forgot.page.waitForURL(`${CENTRAL}/lupa-password`);
+  await forgot.page.locator('input[name="email"]').fill(OWNER.email);
+  await forgot.page.getByRole('button', { name: 'Kirim tautan' }).click();
+  await expect(forgot.page.getByTestId('forgot-sent')).toBeVisible();
+  const outbox = (await (await fetch(`${CENTRAL}/api/v1/dev/outbox`)).json()).data.messages as Array<{ to: string; text: string }>;
+  const link = outbox.filter((message) => message.to === OWNER.email).at(-1)!.text.match(/http\S+atur-ulang-password\/\S+/)![0];
+  const reset = await forgot.page.goto(link);
+  expect(reset?.headers()['referrer-policy']).toBe('no-referrer');
+  await forgot.page.locator('input[name="password"]').fill('password-baru-2027');
+  await forgot.page.locator('input[name="confirm"]').fill('password-baru-2027');
+  await forgot.page.getByRole('button', { name: 'Simpan password' }).click();
+  await expect(forgot.page.getByTestId('reset-done')).toBeVisible();
+
+  await forgot.page.goto(`${CENTRAL}/masuk`);
+  await forgot.page.locator('input[name="identifier"]').fill(OWNER.email);
+  await forgot.page.locator('input[name="password"]').fill('password-baru-2027');
+  await forgot.page.getByTestId('password-login-submit').click();
+  await forgot.page.waitForURL(`${CENTRAL}/pilih-tenant`);
+  await forgot.context.close();
 });
 
 async function createInvitation(owner: Page, email: string, existingStaffId?: string) {

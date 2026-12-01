@@ -41,6 +41,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { useAuth } from '@/components/providers/auth-provider';
 import { BluetoothPrinterCard } from '@/components/staff/bluetooth-printer-card';
+import { AccountPasswordCard } from '@/components/staff/account-password-card';
 import { GoogleLinkCard } from '@/components/staff/google-link-card';
 import { ProductCsvCard } from '@/components/staff/product-csv-card';
 import { apiFetch, getApiErrorMessage } from '@/lib/api';
@@ -1515,7 +1516,12 @@ export default function SettingsPage() {
         </div>
       )}
 
-      {tab === 'akun' && <GoogleLinkCard />}
+      {tab === 'akun' && (
+        <div className="space-y-4">
+          <GoogleLinkCard />
+          <AccountPasswordCard />
+        </div>
+      )}
 
       {tab === 'data' && (
         <div className="grid gap-3 lg:grid-cols-2">

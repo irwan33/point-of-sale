@@ -3,7 +3,6 @@
 import { Badge, Button } from '@pos/ui';
 import { useState } from 'react';
 
-import { GoogleButton } from '@/components/auth/google-button';
 import { LoginSteps } from '@/components/auth/login-steps';
 import { PinPad } from '@/components/auth/pin-pad';
 import { initials } from '@/lib/format';
@@ -21,8 +20,6 @@ export const ROLE_LABELS: Record<DashboardRole, { label: string; description: st
   OWNER: { label: 'Pemilik', description: 'Akses penuh: keuangan, staf, paket, dan pengaturan.' },
   MANAGER: { label: 'Manajer', description: 'Operasional harian, produk, stok, dan laporan.' },
 };
-
-const GOOGLE_LOGIN = '/api/v1/auth/google/start?mode=LOGIN';
 
 function TenantLogo({ tenant }: { tenant: PickerTenant }) {
   return (
@@ -107,15 +104,17 @@ export function TenantPicker(props: {
   return (
     <main className="flex min-h-screen items-center justify-center bg-canvas p-4 sm:p-8">
       <div className="w-full max-w-md rounded-[22px] border border-[#ececea] bg-surface p-6 shadow-sm sm:p-8">
-        <LoginSteps current={expired ? 'Google' : step} />
+        <LoginSteps current={expired ? 'Akun' : step} />
 
         {expired ? (
           <div role="alert" data-testid="picker-expired" className="text-center">
             <h1 className="mb-2 text-[19px] font-bold text-ink">Sesi berakhir</h1>
             <p className="mb-4 text-[12px] text-muted">
-              Sesi pemilihan usaha sudah kedaluwarsa. Masuk lagi dengan Google.
+              Sesi pemilihan usaha sudah kedaluwarsa. Masuk lagi.
             </p>
-            <GoogleButton href={GOOGLE_LOGIN} />
+            <a href="/masuk" className="text-[12px] font-semibold text-ink underline" data-testid="picker-login-again">
+              Kembali ke halaman masuk
+            </a>
           </div>
         ) : props.tenants.length === 0 ? (
           <div role="alert" data-testid="picker-empty" className="text-center">
