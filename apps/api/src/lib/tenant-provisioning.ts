@@ -13,6 +13,9 @@ import {
 import { hashPin } from './password';
 
 const SETUP_TOKEN_DAYS = 7;
+// Keputusan pemilik 2026-12-01: pendaftaran mandiri = Starter, TRIAL 14 hari, tanpa kartu.
+export const TRIAL_DAYS = 14;
+export const SELF_SIGNUP_PLAN_CODE = 'STARTER';
 
 export function normalizeTenantSlug(input: string): string {
   return input
@@ -128,4 +131,40 @@ export async function provisionTenant(
   });
 
   return { storeId: store.id, ...owner };
+}
+
+export interface CreateTenantInput {
+  name: string;
+  slug: string;
+  ownerName: string;
+  planId: string;
+  trialDays?: number;
+  notes?: string;
+  now?: Date;
+}
+
+/** Satu-satunya jalur pembuatan tenant (admin dan pendaftaran mandiri): tenant, subscription, toko, pengaturan, OWNER. */
+export async function createTenant(tx: Prisma.TransactionClient, input: CreateTenantInput) {
+  const now = input.now ?? new Date();
+  const trialEndsAt = new Date(now.getTime() + (input.trialDays ?? TRIAL_DAYS) * 86_400_000);
+  const tenant = await tx.tenant.create({
+    data: {
+      name: input.name,
+      slug: input.slug,
+      ownerName: input.ownerName,
+      status: 'TRIAL',
+      trialEndsAt,
+      notes: input.notes,
+    },
+  });
+  await tx.subscription.create({
+    data: { tenantId: tenant.id, planId: input.planId, currentPeriodStart: now, currentPeriodEnd: trialEndsAt },
+  });
+  const provisioning = await provisionTenant(tx, {
+    tenantId: tenant.id,
+    tenantName: tenant.name,
+    slug: tenant.slug,
+    ownerName: input.ownerName,
+  });
+  return { tenant, trialEndsAt, ...provisioning };
 }

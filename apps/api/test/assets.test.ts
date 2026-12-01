@@ -431,7 +431,11 @@ describe.runIf(dbAvailable)('fixed assets and loans', () => {
   });
 
   it('akrual bunga pinjaman menambah bunga terutang pada laporan', async () => {
-    const period = currentPeriod();
+    // Periode mulai awal bulan lalu: di tanggal 1, from = to sehingga akrual periode selalu 0.
+    const start = new Date();
+    start.setDate(1);
+    start.setMonth(start.getMonth() - 1);
+    const period = { from: dateString(start), to: currentPeriod().to };
     const before = await financial('OWNER', period.from, period.to);
     const disbursement = new Date();
     disbursement.setMonth(disbursement.getMonth() - 2);

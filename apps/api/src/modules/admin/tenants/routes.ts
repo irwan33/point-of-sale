@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { createRandomToken } from '@pos/shared';
 
 import { getEnv } from '../../../env';
-import { provisionTenant, normalizeTenantSlug, assertTenantSlug } from '../../../lib/tenant-provisioning';
+import { createTenant, normalizeTenantSlug, assertTenantSlug } from '../../../lib/tenant-provisioning';
 import {
   changeTenantPlanSchema,
   createTenantSchema,
@@ -218,32 +218,16 @@ export async function adminTenantRoutes(app: AppInstance): Promise<void> {
         const existing = await tx.tenant.findUnique({ where: { slug }, select: { id: true } });
         if (existing) throw badRequest('Slug tenant sudah digunakan.');
 
-        const created = await tx.tenant.create({
-          data: {
-            name: request.body.name,
-            slug,
-            ownerName: request.body.ownerName,
-            status: 'TRIAL',
-            trialEndsAt,
-            notes: request.body.notes,
-          },
+        const provisioning = await createTenant(tx, {
+          name: request.body.name,
+          slug,
+          ownerName: request.body.ownerName,
+          planId: plan.id,
+          trialDays: request.body.trialDays,
+          notes: request.body.notes,
+          now,
         });
-
-        await tx.subscription.create({
-          data: {
-            tenantId: created.id,
-            planId: plan.id,
-            currentPeriodStart: now,
-            currentPeriodEnd: trialEndsAt,
-          },
-        });
-
-        const provisioning = await provisionTenant(tx, {
-          tenantId: created.id,
-          tenantName: created.name,
-          slug: created.slug,
-          ownerName: created.ownerName,
-        });
+        const created = provisioning.tenant;
 
         return { created, provisioning };
       });

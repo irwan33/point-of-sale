@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app';
 import { hashPin } from '../src/lib/password';
 import { prismaAdmin } from '../src/lib/prisma';
-import { provisionTenant } from '../src/lib/tenant-provisioning';
+import { createTenant } from '../src/lib/tenant-provisioning';
 
 type TestApp = Awaited<ReturnType<typeof buildApp>>;
 type StaffRow = {
@@ -36,13 +36,12 @@ describe('minimal satu OWNER aktif per tenant', () => {
 
   async function tenantWithOwners(count: number) {
     const slug = `owner-${randomUUID().slice(0, 8)}`;
-    const tenant = await prismaAdmin.tenant.create({
-      data: { name: 'Tenant Owner', slug, ownerName: 'Owner', status: 'TRIAL' },
-    });
-    tenantIds.push(tenant.id);
+    const plan = await prismaAdmin.plan.findUniqueOrThrow({ where: { code: 'STARTER' } });
     const result = await prismaAdmin.$transaction((tx) =>
-      provisionTenant(tx, { tenantId: tenant.id, tenantName: 'Tenant Owner', slug, ownerName: 'Owner Satu' }),
+      createTenant(tx, { name: 'Tenant Owner', slug, ownerName: 'Owner Satu', planId: plan.id }),
     );
+    const tenant = result.tenant;
+    tenantIds.push(tenant.id);
     const owners = [(await prismaAdmin.staff.findUniqueOrThrow({ where: { id: result.ownerId } })) as StaffRow];
     for (let index = 1; index < count; index += 1) {
       owners.push(

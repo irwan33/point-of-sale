@@ -11,7 +11,12 @@ import { hashPin } from '../../lib/password';
 import { success } from '../../lib/http';
 import { Prisma, prismaAdmin } from '../../lib/prisma';
 import { cookiesAreSecure, readCookie } from '../../lib/session-cookies';
-import { assertTenantSlug, normalizeTenantSlug, provisionTenant } from '../../lib/tenant-provisioning';
+import {
+  SELF_SIGNUP_PLAN_CODE,
+  assertTenantSlug,
+  createTenant,
+  normalizeTenantSlug,
+} from '../../lib/tenant-provisioning';
 import { buildTenantHandoffUrl } from '../../lib/tenant-url';
 import type { AppInstance } from '../../types';
 
@@ -207,24 +212,18 @@ export async function googleRegisterRoutes(app: AppInstance): Promise<void> {
             return tenant;
           }
 
-          const tenant = await tx.tenant.create({
-            data: {
-              name: body.name,
-              slug,
-              ownerName: draft.email,
-              status: 'TRIAL',
-              trialEndsAt: new Date(claimedAt.getTime() + 14 * 86_400_000),
-            },
+          const plan = await tx.plan.findUniqueOrThrow({ where: { code: SELF_SIGNUP_PLAN_CODE } });
+          const provisioning = await createTenant(tx, {
+            name: body.name,
+            slug,
+            ownerName: draft.email,
+            planId: plan.id,
+            now: claimedAt,
           });
+          const tenant = provisioning.tenant;
           await tx.registrationDraft.update({
             where: { id: draft.id },
             data: { tenantId: tenant.id },
-          });
-          const provisioning = await provisionTenant(tx, {
-            tenantId: tenant.id,
-            tenantName: body.name,
-            slug,
-            ownerName: draft.email,
           });
           await tx.staff.update({
             where: { id: provisioning.ownerId },

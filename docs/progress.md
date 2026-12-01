@@ -361,3 +361,14 @@
 - Catatan dev: start pertama `pnpm dev` sempat membuat API gagal `ERR_MODULE_NOT_FOUND @pos/shared/dist` karena watcher shared membersihkan dist saat API memuat; start ulang setelah dist ada -> normal. Tidak diubah (di luar daftar).
 - Penjaga produksi tetap hijau: `auth-guards.test.ts` (`menolak penyedia OIDC atau pengirim email palsu di produksi`, `menolak start aplikasi produksi dengan CAPTCHA palsu atau secret kosong`, `menolak callback sementara di produksi`) dan `oidc/production-import.test.ts` (modul palsu tidak diimpor `src`).
 - E2E Google: 13 lulus (butir 4).
+
+## Tugas penutup (2026-12-01)
+- Lingkungan: Postgres tes 55432 dibuat ulang di scratchpad sesi (klaster lama tidak berjalan); pnpm 9.9.0 via corepack.
+
+### Butir 1 — Satu fungsi pembuat tenant
+- `createTenant(tx, ...)` di `apps/api/src/lib/tenant-provisioning.ts` membuat tenant TRIAL, subscription, toko, pengaturan awal, dan OWNER dalam transaksi pemanggil; dipakai `POST /admin/tenants` dan `POST /public/register/google` (Starter via `SELF_SIGNUP_PLAN_CODE`, `TRIAL_DAYS=14`); `tenant.create`/`subscription.create` ganda di kedua rute dihapus. Keputusan D6 dicatat di `docs/login-google.md`.
+- Tes: `tenant hasil pendaftaran punya subscription Starter TRIAL 14 hari dan POST /staff berhasil` (google-register), asersi subscription di `membuat slug, store, OWNER...` (admin), `membatalkan seluruh pembuatan tenant bila langkah subscription gagal` (planId tidak ada -> tenant dan toko tidak ada); `owner-safety.test.ts` kini memakai `createTenant`.
+- Mutasi: hapus `subscription.create` -> 4 merah (tiga di atas + `slug maksimal 63 karakter`), sumber dipulihkan.
+- Perbaikan tes bertanggal: `assets.test.ts` `akrual bunga pinjaman...` merah juga di HEAD pada 1 Desember karena `from = to` (akrual periode = accrued(to) - accrued(from) = 0); periode tes kini mulai awal bulan lalu, asersi tidak diubah.
+- Penyimpangan: `scripts/provision-tenant.ts` (perbaikan tenant lama tanpa toko/OWNER) tetap memakai `provisionTenant` karena tidak membuat tenant; banner dashboard menampilkan tanggal akhir trial, bukan jumlah sisa hari (tidak diubah).
+- Pagar root: lint 7/7, typecheck 7/7, build 6/6, test 7/7; API 373, Shared 103, Web 107, Admin 5, UI 5.

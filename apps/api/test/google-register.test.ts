@@ -171,6 +171,35 @@ describe('registrasi tenant dengan Google', () => {
     expect(await prismaAdmin.handoffCode.count({ where: { tenantId: tenant.id } })).toBe(1);
   });
 
+  it('tenant hasil pendaftaran punya subscription Starter TRIAL 14 hari dan POST /staff berhasil', async () => {
+    const { token } = await createDraft();
+    const slug = newSlug('sub');
+    expect((await register(validPayload(token, slug))).statusCode).toBe(302);
+    const tenant = await prismaAdmin.tenant.findUniqueOrThrow({
+      where: { slug },
+      include: { subscription: { include: { plan: true } } },
+    });
+    expect(tenant.subscription?.plan.code).toBe('STARTER');
+    expect(tenant.subscription?.currentPeriodEnd?.getTime()).toBe(tenant.trialEndsAt?.getTime());
+    expect(Math.round(((tenant.trialEndsAt?.getTime() ?? 0) - tenant.createdAt.getTime()) / 86_400_000)).toBe(14);
+    const owner = await prismaAdmin.staff.findFirstOrThrow({ where: { tenantId: tenant.id, role: 'OWNER' } });
+    const jwt = app.jwt.sign({
+      sub: owner.id,
+      tenantId: owner.tenantId,
+      storeId: owner.storeId,
+      name: owner.name,
+      role: owner.role,
+      sv: owner.sessionVersion,
+    });
+    const created = await app.inject({
+      method: 'POST',
+      url: '/api/v1/staff',
+      headers: { host: `${slug}.localhost`, authorization: `Bearer ${jwt}` },
+      payload: { name: 'Kasir Baru', role: 'CASHIER', pin: '7395' },
+    });
+    expect(created.statusCode).toBe(200);
+  });
+
   it('menolak slug tenant yang sudah digunakan tanpa efek samping', async () => {
     const { token } = await createDraft();
     const response = await register(validPayload(token, 'kopisore'));

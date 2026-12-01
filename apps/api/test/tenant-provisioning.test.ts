@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { buildApp } from '../src/app';
 import { prismaAdmin } from '../src/lib/prisma';
+import { createTenant } from '../src/lib/tenant-provisioning';
 
 type TestApp = Awaited<ReturnType<typeof buildApp>>;
 const KOPISORE = '00000000-0000-0000-0000-000000000001';
@@ -89,6 +90,7 @@ describe.runIf(dbAvailable)('provisioning tenant baru', () => {
     const owners = await prismaAdmin.staff.count({ where: { tenantId: tenant.id, role: 'OWNER' } });
     expect(stores).toBe(1);
     expect(owners).toBe(1);
+    expect((await prismaAdmin.subscription.findUnique({ where: { tenantId: tenant.id } }))?.planId).toBe(planId);
 
     const hostResponse = await app.inject({
       method: 'GET',
@@ -290,5 +292,21 @@ describe.runIf(dbAvailable)('provisioning tenant baru', () => {
       },
     });
     expect(response.statusCode).toBe(400);
+  });
+
+  it('membatalkan seluruh pembuatan tenant bila langkah subscription gagal', async () => {
+    const slug = `rollback-sub-${Date.now()}`;
+    await expect(
+      prismaAdmin.$transaction((tx) =>
+        createTenant(tx, {
+          name: 'Rollback Sub',
+          slug,
+          ownerName: 'Pemilik',
+          planId: '00000000-0000-0000-0000-00000000dead',
+        }),
+      ),
+    ).rejects.toThrow();
+    expect(await prismaAdmin.tenant.findUnique({ where: { slug } })).toBeNull();
+    expect(await prismaAdmin.store.count({ where: { slug } })).toBe(0);
   });
 });
