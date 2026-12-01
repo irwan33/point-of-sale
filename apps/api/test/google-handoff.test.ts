@@ -11,6 +11,7 @@ import { FakeOidcProvider } from './oidc/fake-provider';
 type TestApp = Awaited<ReturnType<typeof buildApp>>;
 type Owner = { id: string; tenantId: string };
 let ipCounter = 0;
+const PIN = '7395';
 
 async function startFlow(app: TestApp) {
   const started = await app.inject({
@@ -35,6 +36,7 @@ describe('handoff Google ke subdomain tenant', () => {
   let identityId = '';
   let otherIdentityId = '';
   let foreignStaffId = '';
+  let ownerPinHash = '';
 
   beforeAll(async () => {
     provider = await FakeOidcProvider.start({
@@ -54,6 +56,9 @@ describe('handoff Google ke subdomain tenant', () => {
     });
     if (!member) throw new Error('Seed OWNER handoff diperlukan.');
     owner = member;
+    // PIN seed tidak diketahui tes: pasang PIN uji selama berkas ini, dipulihkan di afterAll.
+    ownerPinHash = (await prismaAdmin.staff.findUniqueOrThrow({ where: { id: owner.id } })).pinHash;
+    await prismaAdmin.staff.update({ where: { id: owner.id }, data: { pinHash: await hashPin(PIN) } });
     const suspendedTenant = await prismaAdmin.tenant.findUniqueOrThrow({ where: { slug: 'bakmi-aceng' } });
     const existingSuspended = await prismaAdmin.staff.findFirst({
       where: { role: 'OWNER', isActive: true, tenantId: suspendedTenant.id },
@@ -122,6 +127,7 @@ describe('handoff Google ke subdomain tenant', () => {
   });
 
   afterAll(async () => {
+    await prismaAdmin.staff.update({ where: { id: owner.id }, data: { pinHash: ownerPinHash, failedPinAttempts: 0, lockedUntil: null } });
     await prismaAdmin.handoffCode.deleteMany({ where: { identityId: { in: [identityId, otherIdentityId] } } });
     await prismaAdmin.staffGoogleIdentity.deleteMany({ where: { identityId: { in: [identityId, otherIdentityId] } } });
     await prismaAdmin.googleIdentity.deleteMany({ where: { id: { in: [identityId, otherIdentityId] } } });
@@ -145,15 +151,28 @@ describe('handoff Google ke subdomain tenant', () => {
     await provider.stop();
   });
 
+  /** Callback Google -> cookie pemilih -> pilih usaha + peran + PIN -> URL handoff. */
   async function issueHandoff() {
     const flow = await startFlow(app);
-    const response = await app.inject({
+    const callback = await app.inject({
       method: 'GET',
       url: `/api/v1/auth/google/callback?code=${encodeURIComponent(flow.code)}&state=${encodeURIComponent(flow.state)}`,
       headers: { host: 'localhost', cookie: flow.cookie },
     });
-    expect(response.statusCode).toBe(302);
-    const url = new URL(response.headers.location ?? '');
+    expect(callback.statusCode).toBe(200);
+    expect(callback.json().data.status).toBe('PIN_REQUIRED');
+    const picker = ([] as string[])
+      .concat(callback.headers['set-cookie'] ?? [])
+      .find((cookie) => cookie.startsWith('tenant_picker='))!
+      .split(';')[0]!;
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/google/select-tenant',
+      headers: { host: 'localhost', cookie: picker },
+      payload: { tenant: 'kopisore', staffId: owner.id, pin: PIN },
+    });
+    expect(response.statusCode).toBe(200);
+    const url = new URL(response.json().data.redirectUrl);
     const code = url.searchParams.get('code') ?? '';
     const row = await prismaAdmin.handoffCode.findUniqueOrThrow({
       where: { codeHash: createHash('sha256').update(code).digest('hex') },
@@ -175,6 +194,7 @@ describe('handoff Google ke subdomain tenant', () => {
     tenantSlug?: string;
     identityId?: string;
     expiresAt?: Date;
+    purpose?: string;
   } = {}) {
     const code = randomBytes(32).toString('base64url');
     const createdAt = new Date();
@@ -185,6 +205,7 @@ describe('handoff Google ke subdomain tenant', () => {
         staffId: input.staffId ?? owner.id,
         tenantId: input.tenantId ?? owner.tenantId,
         tenantSlug: input.tenantSlug ?? 'kopisore',
+        purpose: input.purpose,
         createdAt,
         expiresAt: input.expiresAt ?? new Date(createdAt.getTime() + 60_000),
       },
@@ -192,7 +213,7 @@ describe('handoff Google ke subdomain tenant', () => {
     return { code, row };
   }
 
-  it('mengalihkan callback 302 ke subdomain tenant dengan header anti-bocor', async () => {
+  it('select-tenant membalas URL handoff ke subdomain tenant dengan header anti-bocor', async () => {
     const { response, url } = await issueHandoff();
     expect(url.hostname).toBe('kopisore.localhost');
     expect(url.pathname).toBe('/api/v1/auth/google/handoff');
@@ -238,6 +259,14 @@ describe('handoff Google ke subdomain tenant', () => {
     const responses = await Promise.all([exchange(code), exchange(code)]);
     expect(responses.map((response) => response.statusCode).sort()).toEqual([302, 400]);
     expect(responses.filter((response) => response.headers['set-cookie']).length).toBe(1);
+  });
+
+  it('menolak kode ganti usaha (TENANT_SWITCH) di endpoint handoff tanpa sesi', async () => {
+    const { code, row } = await createManualHandoff({ purpose: 'TENANT_SWITCH' });
+    const response = await exchange(code);
+    expect(response.statusCode).toBe(400);
+    expect(response.headers['set-cookie']).toBeUndefined();
+    expect((await prismaAdmin.handoffCode.findUniqueOrThrow({ where: { id: row.id } })).usedAt).toBeNull();
   });
 
   it('menolak kode handoff kedaluwarsa tanpa sesi', async () => {

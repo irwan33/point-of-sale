@@ -21,6 +21,7 @@ describe('halaman domain pusat di middleware web', () => {
     ['/daftar', 'same-origin'],
     ['/daftar/usaha', 'same-origin'],
     ['/pilih-tenant', 'same-origin'],
+    ['/masuk', 'same-origin'],
     ['/undangan/abc', 'no-referrer'],
   ])('melayani %s di host pusat dengan Referrer-Policy %s', async (path, policy) => {
     const response = await middleware(request(path, 'localhost:3000'));
@@ -32,6 +33,7 @@ describe('halaman domain pusat di middleware web', () => {
   it.each([
     ['/daftar', 'kopisore.localhost:3000'],
     ['/pilih-tenant', 'kopisore.localhost:3000'],
+    ['/masuk', 'kopisore.localhost:3000'],
     ['/undangan/abc', 'admin.localhost:3000'],
     ['/daftar/usaha', 'localhost:3300'],
     ['/undangan/abc', 'localhost.:3000'],
@@ -52,7 +54,7 @@ describe('halaman domain pusat di middleware web', () => {
     expect(csp).toMatch(/script-src [^;]*https:\/\/challenges\.cloudflare\.com/);
     expect(csp).toContain('frame-src https://challenges.cloudflare.com;');
     expect(csp).toContain("connect-src 'self'");
-    for (const path of ['/daftar', '/pilih-tenant', '/undangan/abc']) {
+    for (const path of ['/daftar', '/masuk', '/pilih-tenant', '/undangan/abc']) {
       const other = (await middleware(request(path, 'localhost:3000'))).headers.get('content-security-policy') ?? '';
       expect(other).not.toContain('cloudflare');
     }

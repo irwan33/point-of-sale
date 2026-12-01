@@ -20,8 +20,7 @@ const endpoints = [
     request: {
       method: 'POST',
       url: '/api/v1/auth/google/select-tenant',
-      headers: { 'content-type': 'application/x-www-form-urlencoded' },
-      payload: 'tenant=kopisore',
+      payload: { tenant: 'kopisore', staffId: '00000000-0000-4000-8000-000000000000', pin: '7395' },
     },
   },
   {
@@ -44,7 +43,7 @@ describe('pemeriksaan Origin di app pusat', () => {
     const { request } = endpoint;
     return app.inject({
       ...request,
-      headers: { host: 'localhost', origin, ...('headers' in request ? request.headers : {}) },
+      headers: { host: 'localhost', origin },
       remoteAddress: `10.97.0.${++ip}`,
     } as InjectOptions);
   }
@@ -61,19 +60,15 @@ describe('pemeriksaan Origin di app pusat', () => {
     expect((await send(endpoint, CENTRAL_ORIGIN)).statusCode).not.toBe(403);
   });
 
-  it('browser dengan Origin: null di /pilih-tenant diarahkan ke halaman galat', async () => {
+  it('Origin: null di /pilih-tenant ditolak 403 juga untuk navigasi browser, tanpa redirect sesi', async () => {
     const response = await app.inject({
       method: 'POST',
       url: '/api/v1/auth/google/select-tenant',
-      headers: {
-        host: 'localhost',
-        origin: 'null',
-        accept: 'text/html',
-        'content-type': 'application/x-www-form-urlencoded',
-      },
-      payload: 'tenant=kopisore',
+      headers: { host: 'localhost', origin: 'null', accept: 'text/html' },
+      payload: { tenant: 'kopisore', staffId: '00000000-0000-4000-8000-000000000000', pin: '7395' },
     });
-    expect(response.statusCode).toBe(302);
-    expect(response.headers.location).toMatch(/\/auth\/error\?alasan=login_gagal$/);
+    expect(response.statusCode).toBe(403);
+    expect(response.headers.location).toBeUndefined();
+    expect(response.headers['set-cookie']).toBeUndefined();
   });
 });

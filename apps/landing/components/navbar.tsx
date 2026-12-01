@@ -6,7 +6,8 @@ import { heroContent } from '@/content/hero';
 
 import styles from '../app/hero.module.css';
 
-export function Navbar() {
+/** `loginHref`: halaman /masuk di domain pusat (Google -> usaha -> peran -> PIN). */
+export function Navbar({ loginHref = heroContent.login.href }: { loginHref?: string }) {
   const [active, setActive] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const toggleRef = useRef<HTMLButtonElement>(null);
@@ -60,7 +61,7 @@ export function Navbar() {
         </nav>
 
         <div className={styles.headerActions}>
-          <a href={heroContent.login.href} className={styles.loginButton}>
+          <a href={loginHref} className={styles.loginButton} data-testid="login-button">
             {heroContent.login.label}
           </a>
           <a href={heroContent.demo.href} className={styles.demoButton}>
@@ -96,7 +97,7 @@ export function Navbar() {
                   {item.label}
                 </a>
               ))}
-              <a href={heroContent.login.href} className={styles.mobileCta} onClick={closeMenu}>
+              <a href={loginHref} className={styles.mobileCta} onClick={closeMenu}>
                 {heroContent.login.label}
               </a>
               <a href={heroContent.demo.href} className={styles.mobileDemo} onClick={closeMenu}>

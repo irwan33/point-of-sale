@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 
 import { GoogleButton } from '@/components/auth/google-button';
+import { PinPad } from '@/components/auth/pin-pad';
 import { useAuth } from '@/components/providers/auth-provider';
 import { STAFF_ROLE_HOME } from '@pos/shared';
 import { apiFetch, getApiErrorMessage } from '@/lib/api';
@@ -85,28 +86,6 @@ export function LoginClient({ googleHref }: { googleHref: string | null }) {
     router.replace(`/app/${home}`);
   }
 
-  function pressKey(key: string) {
-    if (!selectedStaff || locked) {
-      return;
-    }
-
-    if (key === '⌫') {
-      setPin((current) => current.slice(0, -1));
-      return;
-    }
-
-    if (pin.length >= 4) {
-      return;
-    }
-
-    const next = `${pin}${key}`;
-    setPin(next);
-
-    if (next.length === 4) {
-      void submit(next);
-    }
-  }
-
   return (
     <main className="flex min-h-screen items-center justify-center bg-canvas p-4 sm:p-8">
       <div className="w-full max-w-md rounded-[22px] border border-[#ececea] bg-surface p-6 shadow-sm sm:p-8">
@@ -179,38 +158,11 @@ export function LoginClient({ googleHref }: { googleHref: string | null }) {
 
         {selectedStaff && (
           <>
-            <div className="mb-3 flex justify-center gap-3">
-              {[0, 1, 2, 3].map((index) => (
-                <span
-                  key={index}
-                  className={`h-3 w-3 rounded-full border ${
-                    index < pin.length ? 'border-action bg-action' : 'border-[#bbb] bg-transparent'
-                  }`}
-                />
-              ))}
-            </div>
-
-            <p className="mb-2 min-h-4 text-center text-[10px] text-out">
+            <p className="mb-2 min-h-4 text-center text-[10px] text-out" role="alert">
               {locked ? `Coba lagi dalam ${lockSeconds} detik.` : error}
             </p>
 
-            <div className="mx-auto grid max-w-[260px] grid-cols-3 gap-2">
-              {['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫'].map((key, index) =>
-                key === '' ? (
-                  <span key={`empty-${index}`} />
-                ) : (
-                  <button
-                    key={key}
-                    type="button"
-                    onClick={() => pressKey(key)}
-                    disabled={locked || submitting}
-                    className="h-[50px] rounded-xl border border-line bg-surface text-[16px] font-semibold text-ink transition hover:border-action disabled:cursor-not-allowed disabled:opacity-40"
-                  >
-                    {key}
-                  </button>
-                ),
-              )}
-            </div>
+            <PinPad value={pin} onChange={setPin} onComplete={(next) => void submit(next)} disabled={locked || submitting} />
 
             <div className="mt-4 flex justify-center">
               <Button
@@ -225,10 +177,6 @@ export function LoginClient({ googleHref }: { googleHref: string | null }) {
                 ‹ Ganti staf
               </Button>
             </div>
-
-            <p className="mt-4 text-center text-[10px] text-faint">
-              PIN awal semua akun demo adalah 1234.
-            </p>
           </>
         )}
 

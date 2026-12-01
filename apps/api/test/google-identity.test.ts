@@ -164,13 +164,14 @@ describe('identitas Google dan pemilih tenant', () => {
     });
     const response = await callback(await startFlow(app, 'LOGIN'));
     expect(response.statusCode).toBe(200);
-    expect(response.json().data.status).toBe('TENANTS');
+    expect(response.json().data.status).toBe('PIN_REQUIRED');
     expect(response.json().data.tenants).toHaveLength(2);
-    expect(response.headers['set-cookie']).toBeUndefined();
+    const cookies = ([] as string[]).concat(response.headers['set-cookie'] ?? []);
+    expect(cookies.map((cookie) => cookie.split('=')[0])).toEqual(['tenant_picker']);
     expect(await prismaAdmin.handoffCode.count({ where: { identityId: identity.id } })).toBe(0);
   });
 
-  it('membuat handoff hanya untuk tenant yang dipilih dari state', async () => {
+  it('login dari tenant tertentu tetap meminta PIN; handoff hanya untuk usaha yang dipilih', async () => {
     const identity = await createIdentity('identity-selected');
     const second = await createSecondTenant();
     await prismaAdmin.staffGoogleIdentity.createMany({
@@ -180,11 +181,45 @@ describe('identitas Google dan pemilih tenant', () => {
       ],
     });
     const response = await callback(await startFlow(app, 'LOGIN', second.tenant.slug));
-    expect(response.statusCode).toBe(302);
-    expect(new URL(response.headers.location ?? '').hostname).toBe(`${second.tenant.slug}.localhost`);
+    expect(response.statusCode).toBe(200);
+    expect(response.json().data.status).toBe('PIN_REQUIRED');
+    expect(await prismaAdmin.handoffCode.count({ where: { identityId: identity.id } })).toBe(0);
+    const picker = ([] as string[]).concat(response.headers['set-cookie'] ?? [])[0]!.split(';')[0]!;
+    const selected = await app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/google/select-tenant',
+      headers: { host: 'localhost', cookie: picker },
+      payload: { tenant: second.tenant.slug, staffId: second.staff.id, pin: '7395' },
+    });
+    expect(selected.statusCode).toBe(200);
+    expect(new URL(selected.json().data.redirectUrl).hostname).toBe(`${second.tenant.slug}.localhost`);
     const handoff = await prismaAdmin.handoffCode.findFirstOrThrow({ where: { identityId: identity.id } });
     expect(handoff.tenantId).toBe(second.tenant.id);
     expect(handoff.staffId).toBe(second.staff.id);
+    expect(await prismaAdmin.handoffCode.count({ where: { identityId: identity.id } })).toBe(1);
+  });
+
+  it('peran OWNER dan MANAGER di tenant berbeda tampil sesuai keanggotaan masing-masing', async () => {
+    const identity = await createIdentity('identity-roles');
+    const second = await createSecondTenant();
+    await prismaAdmin.staff.update({ where: { id: second.staff.id }, data: { role: 'MANAGER' } });
+    await prismaAdmin.staffGoogleIdentity.createMany({
+      data: [
+        { tenantId: owner.tenantId, staffId: owner.id, identityId: identity.id },
+        { tenantId: second.tenant.id, staffId: second.staff.id, identityId: identity.id },
+      ],
+    });
+    const response = await callback(await startFlow(app, 'LOGIN'));
+    const picker = ([] as string[]).concat(response.headers['set-cookie'] ?? [])[0]!.split(';')[0]!;
+    const list = await app.inject({ method: 'GET', url: '/api/v1/auth/google/tenants', headers: { host: 'localhost', cookie: picker } });
+    const roles = Object.fromEntries(
+      (list.json().data.tenants as Array<{ slug: string; roles: Array<{ role: string }> }>).map((tenant) => [
+        tenant.slug,
+        tenant.roles.map((role) => role.role),
+      ]),
+    );
+    expect(roles).toEqual({ kopisore: ['OWNER'], [second.tenant.slug]: ['MANAGER'] });
+    expect(list.json().data.email).toBe('identity-roles@example.com');
   });
 
   it.each(['CASHIER', 'KITCHEN'] as const)('menolak identitas yang hanya tertaut ke %s tanpa sesi', async (role) => {

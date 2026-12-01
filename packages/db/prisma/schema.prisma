@@ -1631,6 +1631,7 @@ model HandoffCode {
   staffId    String    @map("staff_id") @db.Uuid
   tenantId   String    @map("tenant_id") @db.Uuid
   tenantSlug String    @map("tenant_slug") @db.VarChar(63)
+  purpose    String    @default("TENANT_LOGIN") @db.VarChar(20)
   expiresAt  DateTime  @map("expires_at") @db.Timestamptz(3)
   usedAt     DateTime? @map("used_at") @db.Timestamptz(3)
   createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)

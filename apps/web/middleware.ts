@@ -1,7 +1,7 @@
 import { parseHost, resolveHost } from '@pos/shared';
 import { NextResponse, type NextRequest } from 'next/server';
 
-const CENTRAL_PATHS = ['/daftar', '/pilih-tenant', '/undangan'];
+const CENTRAL_PATHS = ['/daftar', '/masuk', '/pilih-tenant', '/undangan'];
 
 function isCentralPath(pathname: string): boolean {
   return CENTRAL_PATHS.some((path) => pathname === path || pathname.startsWith(`${path}/`));

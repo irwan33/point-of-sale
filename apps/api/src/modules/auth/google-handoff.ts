@@ -47,6 +47,7 @@ export async function googleHandoffRoutes(app: AppInstance): Promise<void> {
         const claimed = await tx.handoffCode.updateMany({
           where: {
             codeHash,
+            purpose: 'TENANT_LOGIN',
             usedAt: null,
             expiresAt: { gt: now },
             tenantId,

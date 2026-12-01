@@ -396,59 +396,28 @@ export async function googleCallbackRoutes(app: AppInstance): Promise<void> {
       if (transaction.tenantSlug && !tenants.has(transaction.tenantSlug)) {
         return rejectCallback('TENANT_SELECTION_INVALID', transaction.tenantSlug);
       }
-      if (html && !transaction.tenantSlug) {
-        await prismaAdmin.authEvent.create({
-          data: { eventType: 'GOOGLE_CALLBACK', outcome: 'SUCCESS', identityId: identity.id },
-        });
-        reply.header(
-          'set-cookie',
-          serializeCentralCookie(
-            TENANT_PICKER_COOKIE,
-            await signTenantPicker(identity.id, env.JWT_SECRET),
-            TENANT_PICKER_TTL_SECONDS,
-            cookiesAreSecure(),
-          ),
-        );
-        return reply.redirect('/pilih-tenant', 302);
-      }
-      if (tenants.size > 1 && !transaction.tenantSlug) {
-        return success({
-          status: 'TENANTS',
-          identityId: identity.id,
-          tenants: eligible.map(({ slug, name }) => ({ slug, name })),
-        });
-      }
-      const slug = transaction.tenantSlug ?? [...tenants.keys()][0]!;
-      const selected = tenants.get(slug)!;
-      const code = randomBytes(32).toString('base64url');
-      const issuedAt = new Date();
-      await prismaAdmin.handoffCode.create({
-        data: {
-          codeHash: createHash('sha256').update(code).digest('hex'),
-          identityId: identity.id,
-          staffId: selected.staffId,
-          tenantId: selected.tenantId,
-          tenantSlug: slug,
-          createdAt: issuedAt,
-          expiresAt: new Date(issuedAt.getTime() + 60_000),
-        },
-      });
+      // Login pemilik/manajer selalu lewat pemilih usaha -> peran -> PIN; tidak ada sesi tenant tanpa PIN.
       await prismaAdmin.authEvent.create({
-        data: {
-          eventType: 'GOOGLE_CALLBACK',
-          outcome: 'SUCCESS',
-          identityId: identity.id,
-          staffId: selected.staffId,
-          tenantSlug: slug,
-        },
+        data: { eventType: 'GOOGLE_CALLBACK', outcome: 'SUCCESS', identityId: identity.id },
       });
-      const handoffUrl = buildTenantHandoffUrl({
-        slug,
-        baseDomain: env.domain.baseDomain,
-        centralUrl: env.AUTH_CENTRAL_URL,
-        code,
+      reply.header(
+        'set-cookie',
+        serializeCentralCookie(
+          TENANT_PICKER_COOKIE,
+          await signTenantPicker(identity.id, env.JWT_SECRET),
+          TENANT_PICKER_TTL_SECONDS,
+          cookiesAreSecure(),
+        ),
+      );
+      const pickerPath = transaction.tenantSlug
+        ? `/pilih-tenant?usaha=${encodeURIComponent(transaction.tenantSlug)}`
+        : '/pilih-tenant';
+      if (html) return reply.redirect(pickerPath, 302);
+      return success({
+        status: 'PIN_REQUIRED',
+        identityId: identity.id,
+        tenants: eligible.map(({ slug, name }) => ({ slug, name })),
       });
-      return reply.redirect(handoffUrl.toString(), 302);
     },
   );
 }

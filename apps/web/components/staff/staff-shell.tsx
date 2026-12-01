@@ -15,6 +15,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import type { ReactNode } from 'react';
 
 import { useAuth } from '@/components/providers/auth-provider';
+import { SwitchTenantButton } from '@/components/staff/switch-tenant-button';
 import { apiFetch } from '@/lib/api';
 import { useEntitlements } from '@/lib/entitlements';
 import { formatDate, initials, trialDaysLeft } from '@/lib/format';
@@ -134,6 +135,7 @@ export function StaffShell({ children }: { children: ReactNode }) {
                   : 'Tutup'
                 : '...'}
             </Badge>
+            <SwitchTenantButton />
             <Button variant="ghost" size="sm" onClick={handleLogout}>
               Keluar
             </Button>

@@ -120,12 +120,27 @@ describe('kebersihan log autentikasi', () => {
     secrets.push(await exchangeHandoff(registered.headers.location ?? ''));
 
     const login = await googleFlow('LOGIN', '10.70.0.3');
-    expect(login.response.statusCode).toBe(302);
+    expect(login.response.statusCode).toBe(200);
+    expect(login.response.json().data.status).toBe('PIN_REQUIRED');
     secrets.push(login.code, login.idToken, login.state);
-    secrets.push(await exchangeHandoff(login.response.headers.location ?? ''));
+    const picker = ([] as string[]).concat(login.response.headers['set-cookie'] ?? [])[0]!.split(';')[0]!;
+    secrets.push(picker.split('=').slice(1).join('='));
 
     const tenant = await prismaAdmin.tenant.findUniqueOrThrow({ where: { slug } });
     const owner = await prismaAdmin.staff.findFirstOrThrow({ where: { tenantId: tenant.id, role: 'OWNER' } });
+    const selectTenant = (selectedPin: string) =>
+      app.inject({
+        method: 'POST',
+        url: '/api/v1/auth/google/select-tenant',
+        headers: { host: 'localhost', cookie: picker },
+        remoteAddress: '10.70.0.3',
+        payload: { tenant: slug, staffId: owner.id, pin: selectedPin },
+      });
+    expect((await selectTenant('8406')).statusCode).toBe(401);
+    const selected = await selectTenant(pin);
+    expect(selected.statusCode).toBe(200);
+    secrets.push(await exchangeHandoff(selected.json().data.redirectUrl));
+    await prismaAdmin.staff.update({ where: { id: owner.id }, data: { failedPinAttempts: 0 } });
     const pinLogin = await app.inject({
       method: 'POST',
       url: '/api/v1/auth/staff/login',
@@ -146,7 +161,7 @@ describe('kebersihan log autentikasi', () => {
       expect(logText).not.toContain(secret);
       expect(logText).not.toContain(encodeURIComponent(secret));
     }
-    for (const pinPattern of [`"pin":"${pin}"`, `pin=${pin}`]) {
+    for (const pinPattern of [`"pin":"${pin}"`, `pin=${pin}`, '"pin":"8406"']) {
       expect(eventText).not.toContain(pinPattern);
       expect(logText).not.toContain(pinPattern);
     }

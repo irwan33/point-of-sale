@@ -5,6 +5,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { buildApp } from '../src/app';
 import { resetEnvCache } from '../src/env';
+import { hashPin } from '../src/lib/password';
 import { prismaAdmin } from '../src/lib/prisma';
 import { FakeOidcProvider } from './oidc/fake-provider';
 
@@ -13,6 +14,8 @@ type Flow = { cookie: string; state: string; code: string };
 
 const HTML = 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8';
 const SUB_PREFIX = 'browser-';
+const PIN = '7395';
+const STAFF_PREFIX = 'Browser Google ';
 let ipCounter = 0;
 
 function setCookies(response: { headers: Record<string, unknown> }): string[] {
@@ -45,6 +48,9 @@ describe('callback Google untuk navigasi browser', () => {
     await prismaAdmin.staffGoogleIdentity.deleteMany({ where: { identityId: { in: identityIds } } });
     await prismaAdmin.registrationDraft.deleteMany({ where: { googleSub: { startsWith: SUB_PREFIX } } });
     await prismaAdmin.googleIdentity.deleteMany({ where: { id: { in: identityIds } } });
+    const staff = await prismaAdmin.staff.findMany({ where: { name: { startsWith: STAFF_PREFIX } }, select: { id: true } });
+    await prismaAdmin.refreshToken.deleteMany({ where: { userId: { in: staff.map((member) => member.id) } } });
+    await prismaAdmin.staff.deleteMany({ where: { id: { in: staff.map((member) => member.id) } } });
   }
 
   beforeAll(async () => {
@@ -100,16 +106,22 @@ describe('callback Google untuk navigasi browser', () => {
     });
   }
 
+  /** Manajer khusus tes dengan PIN diketahui, tertaut ke identitas Google `sub` di kopisore. */
   async function linkToKopisore(sub: string) {
-    const owner = await prismaAdmin.staff.findFirstOrThrow({
-      where: { role: 'OWNER', isActive: true, tenant: { slug: 'kopisore' } },
+    const kopisore = await prismaAdmin.tenant.findUniqueOrThrow({ where: { slug: 'kopisore' }, include: { stores: true } });
+    const owner = await prismaAdmin.staff.create({
+      data: {
+        tenantId: kopisore.id,
+        storeId: kopisore.stores[0]!.id,
+        name: `${STAFF_PREFIX}${randomUUID().slice(0, 8)}`,
+        role: 'MANAGER',
+        pinHash: await hashPin(PIN),
+      },
     });
     const identity = await prismaAdmin.googleIdentity.create({
       data: { googleSub: sub, email: `${sub}@example.com`, emailVerified: true, name: 'Browser' },
     });
     provider.setClaims({ sub, email: `${sub}@example.com` });
-    const existing = await prismaAdmin.staffGoogleIdentity.findFirst({ where: { staffId: owner.id } });
-    if (existing) await prismaAdmin.staffGoogleIdentity.delete({ where: { id: existing.id } });
     await prismaAdmin.staffGoogleIdentity.create({
       data: { tenantId: owner.tenantId, staffId: owner.id, identityId: identity.id },
     });
@@ -133,19 +145,16 @@ describe('callback Google untuk navigasi browser', () => {
     return { cookie: cookie!.split(';')[0]!, identity, owner, flow };
   }
 
-  function selectTenant(cookie: string, tenant: string, headers: Record<string, string> = {}) {
+  function selectTenant(
+    cookie: string,
+    body: { tenant: string; staffId: string; pin?: string },
+    headers: Record<string, string> = {},
+  ) {
     return app.inject({
       method: 'POST',
       url: '/api/v1/auth/google/select-tenant',
-      headers: {
-        host: 'localhost',
-        accept: HTML,
-        cookie,
-        origin: 'http://localhost:3000',
-        'content-type': 'application/x-www-form-urlencoded',
-        ...headers,
-      },
-      payload: `tenant=${encodeURIComponent(tenant)}`,
+      headers: { host: 'localhost', cookie, origin: 'http://localhost:3000', ...headers },
+      payload: { pin: PIN, ...body },
     });
   }
 
@@ -196,7 +205,7 @@ describe('callback Google untuk navigasi browser', () => {
     expectReason(await callback(flow), 'akun_belum_terdaftar', [flow.code, flow.state]);
   });
 
-  it('mengarahkan identitas bertenant ke /pilih-tenant lalu handoff 302 setelah memilih', async () => {
+  it('mengarahkan identitas bertenant ke /pilih-tenant lalu handoff setelah memilih usaha, peran, dan PIN', async () => {
     const { cookie, owner } = await pickerCookie();
     const list = await app.inject({
       method: 'GET',
@@ -204,24 +213,66 @@ describe('callback Google untuk navigasi browser', () => {
       headers: { host: 'localhost', cookie },
     });
     expect(list.statusCode).toBe(200);
-    expect(list.json().data.tenants).toEqual([{ slug: 'kopisore', name: expect.any(String), role: 'OWNER' }]);
+    expect(list.json().data.tenants).toEqual([
+      {
+        slug: 'kopisore',
+        name: expect.any(String),
+        logoUrl: null,
+        outlets: expect.any(Number),
+        roles: [{ staffId: owner.id, role: 'MANAGER' }],
+      },
+    ]);
+    expect(list.json().data.tenants[0].outlets).toBeGreaterThanOrEqual(1);
     const before = await prismaAdmin.handoffCode.count({ where: { staffId: owner.id } });
-    const response = await selectTenant(cookie, 'kopisore');
-    expect(response.statusCode).toBe(302);
-    const location = new URL(String(response.headers.location));
+    const response = await selectTenant(cookie, { tenant: 'kopisore', staffId: owner.id });
+    expect(response.statusCode).toBe(200);
+    const location = new URL(response.json().data.redirectUrl);
     expect(location.host).toBe('kopisore.localhost:3000');
     expect(location.pathname).toBe('/api/v1/auth/google/handoff');
     expect(setCookies(response)).toContain('tenant_picker=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0');
     expect(await prismaAdmin.handoffCode.count({ where: { staffId: owner.id } })).toBe(before + 1);
   });
 
+  it('menolak PIN salah tanpa kode handoff, mencatat percobaan gagal, dan mengizinkan coba lagi', async () => {
+    const { cookie, owner } = await pickerCookie();
+    const wrong = await selectTenant(cookie, { tenant: 'kopisore', staffId: owner.id, pin: '8406' });
+    expect(wrong.statusCode).toBe(401);
+    expect(wrong.json().error.message).toBe('PIN salah. Coba lagi.');
+    expect(await prismaAdmin.handoffCode.count({ where: { staffId: owner.id } })).toBe(0);
+    expect((await prismaAdmin.staff.findUniqueOrThrow({ where: { id: owner.id } })).failedPinAttempts).toBe(1);
+    expect(setCookies(wrong).some((value) => value.startsWith('tenant_picker=;'))).toBe(false);
+    expect((await selectTenant(cookie, { tenant: 'kopisore', staffId: owner.id })).statusCode).toBe(200);
+  });
+
+  it('menolak PIN bukan 4 digit tanpa kode handoff', async () => {
+    const { cookie, owner } = await pickerCookie();
+    const response = await selectTenant(cookie, { tenant: 'kopisore', staffId: owner.id, pin: '12a4' });
+    expect(response.statusCode).toBe(400);
+    expect(await prismaAdmin.handoffCode.count({ where: { staffId: owner.id } })).toBe(0);
+  });
+
+  it('menolak peran (staf) yang tidak tertaut ke identitas walau PIN-nya benar', async () => {
+    const { cookie, owner } = await pickerCookie();
+    const other = await linkToKopisore(`${SUB_PREFIX}${randomUUID()}`);
+    const response = await selectTenant(cookie, { tenant: 'kopisore', staffId: other.owner.id });
+    expect(response.statusCode).toBe(403);
+    expect(await prismaAdmin.handoffCode.count({ where: { staffId: { in: [owner.id, other.owner.id] } } })).toBe(0);
+  });
+
+  it('menolak peran yang sudah dinonaktifkan setelah pemilih dibuka', async () => {
+    const { cookie, owner } = await pickerCookie();
+    await prismaAdmin.staff.update({ where: { id: owner.id }, data: { isActive: false } });
+    expect((await selectTenant(cookie, { tenant: 'kopisore', staffId: owner.id })).statusCode).toBe(403);
+    expect(await prismaAdmin.handoffCode.count({ where: { staffId: owner.id } })).toBe(0);
+  });
+
   it.each([
-    ['tenant asing', 'tenant-lain', {}, 'akun_belum_terdaftar'],
-    ['Origin asing', 'kopisore', { origin: 'https://evil.example' }, 'login_gagal'],
-  ] as const)('menolak pilihan tenant dengan %s tanpa membuat kode handoff', async (_label, tenant, headers, reason) => {
+    ['tenant asing', 'tenant-lain', {}],
+    ['Origin asing', 'kopisore', { origin: 'https://evil.example' }],
+  ] as const)('menolak pilihan tenant dengan %s tanpa membuat kode handoff', async (_label, tenant, headers) => {
     const { cookie, owner } = await pickerCookie();
     const before = await prismaAdmin.handoffCode.count({ where: { staffId: owner.id } });
-    expectReason(await selectTenant(cookie, tenant, headers), reason, []);
+    expect((await selectTenant(cookie, { tenant, staffId: owner.id }, headers)).statusCode).toBe(403);
     expect(await prismaAdmin.handoffCode.count({ where: { staffId: owner.id } })).toBe(before);
   });
 
@@ -242,17 +293,28 @@ describe('callback Google untuk navigasi browser', () => {
   ])('menolak pemilih tenant %s', async (_label, makeCookie) => {
     const cookie = await makeCookie();
     const before = await prismaAdmin.handoffCode.count();
-    expectReason(await selectTenant(cookie, 'kopisore'), 'sesi_kedaluwarsa', []);
+    expect((await selectTenant(cookie, { tenant: 'kopisore', staffId: randomUUID() })).statusCode).toBe(401);
     expect(await prismaAdmin.handoffCode.count()).toBe(before);
     const list = await app.inject({ method: 'GET', url: '/api/v1/auth/google/tenants', headers: { host: 'localhost', cookie } });
     expect(list.statusCode).toBe(401);
   });
 
-  it('langsung handoff bila login dimulai dari halaman tenant yang tertaut', async () => {
-    await linkToKopisore(`${SUB_PREFIX}${randomUUID()}`);
+  it('login dari halaman tenant tertaut tetap lewat pemilih dan PIN, tanpa handoff langsung', async () => {
+    const { owner } = await linkToKopisore(`${SUB_PREFIX}${randomUUID()}`);
     const response = await callback(await startFlow('LOGIN', 'kopisore'));
     expect(response.statusCode).toBe(302);
-    expect(new URL(String(response.headers.location)).host).toBe('kopisore.localhost:3000');
+    expect(response.headers.location).toBe('/pilih-tenant?usaha=kopisore');
+    expect(setCookies(response).some((value) => value.startsWith('tenant_picker=ey'))).toBe(true);
+    expect(await prismaAdmin.handoffCode.count({ where: { staffId: owner.id } })).toBe(0);
+  });
+
+  it('klien API tanpa Accept text/html menerima PIN_REQUIRED, bukan sesi', async () => {
+    const { owner } = await linkToKopisore(`${SUB_PREFIX}${randomUUID()}`);
+    const response = await callback(await startFlow('LOGIN', 'kopisore'), { accept: 'application/json' });
+    expect(response.statusCode).toBe(200);
+    expect(response.json().data.status).toBe('PIN_REQUIRED');
+    expect(setCookies(response).some((value) => /^tenant_(session|refresh)=/.test(value))).toBe(false);
+    expect(await prismaAdmin.handoffCode.count({ where: { staffId: owner.id } })).toBe(0);
   });
 
   it('mengarahkan state salah ke sesi_kedaluwarsa', async () => {
@@ -290,9 +352,9 @@ describe('callback Google untuk navigasi browser', () => {
   });
 
   it('mengarahkan kode handoff yang dipakai dua kali ke tautan_tidak_valid tanpa sesi kedua', async () => {
-    await linkToKopisore(`${SUB_PREFIX}${randomUUID()}`);
-    const response = await callback(await startFlow('LOGIN', 'kopisore'));
-    const handoff = new URL(String(response.headers.location));
+    const { cookie, owner } = await pickerCookie();
+    const selected = await selectTenant(cookie, { tenant: 'kopisore', staffId: owner.id });
+    const handoff = new URL(selected.json().data.redirectUrl);
     const consume = () =>
       app.inject({
         method: 'GET',

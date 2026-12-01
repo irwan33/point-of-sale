@@ -26,6 +26,7 @@ const DB_URL = e2eDatabaseUrl();
 test.describe.configure({ mode: 'serial' });
 
 const PIN = '7395';
+const STAFF_PIN = '8524';
 const OWNER = { sub: `e2e-owner-${randomUUID()}`, email: `owner-${randomUUID().slice(0, 8)}@example.com` };
 const SLUG_A = `usaha-${randomUUID().slice(0, 6)}`;
 const SLUG_B = `cabang-${randomUUID().slice(0, 6)}`;
@@ -94,10 +95,20 @@ async function fillRegistration(page: Page, slug: string, name: string) {
   await waitForTenantHome(page, slug);
 }
 
-async function googleLoginToTenant(browser: Browser, slug: string) {
+/** Langkah PIN di pemilih usaha pusat (usaha dan peran sudah terpilih). */
+async function enterPickerPin(page: Page, pin = PIN) {
+  await page.waitForURL((url) => url.origin === CENTRAL && url.pathname === '/pilih-tenant');
+  await expect(page.getByTestId('login-steps').locator('[aria-current="step"]')).toContainText('PIN');
+  for (const digit of pin) await page.getByRole('button', { name: digit, exact: true }).click();
+}
+
+/** Tombol Google di halaman login tenant -> pemilih pusat (usaha terpilih dari ?usaha=) -> PIN -> dashboard. */
+async function googleLoginToTenant(browser: Browser, slug: string, pin = PIN) {
   const session = await fresh(browser);
   await session.page.goto(tenantUrl(slug, '/login'));
   await session.page.getByTestId('google-button').click();
+  await session.page.waitForURL(`${CENTRAL}/pilih-tenant?usaha=${slug}`);
+  await enterPickerPin(session.page, pin);
   await waitForTenantHome(session.page, slug);
   return session;
 }
@@ -161,26 +172,63 @@ test('dua tenant -> pemilih tenant', async ({ browser }) => {
   await expect(page.getByTestId(`tenant-${SLUG_A}`)).toContainText('Pemilik');
   await expect(page.getByTestId(`tenant-${SLUG_B}`)).toContainText('Pemilik');
   await page.getByTestId(`tenant-${SLUG_B}`).click();
+  await enterPickerPin(page);
   await waitForTenantHome(page, SLUG_B);
   expectCleanTenantUrl(page, SLUG_B);
   await context.close();
 });
 
+test('landing -> Masuk -> Google -> pilih usaha -> PIN salah lalu benar -> dashboard -> ganti usaha -> PIN -> usaha lain', async ({ browser }) => {
+  await useIdentity(OWNER);
+  const { context, page } = await fresh(browser);
+  await page.goto(tenantUrl(SLUG_A, '/app/home'));
+  await page.waitForURL((url) => url.pathname === '/login');
+
+  await page.goto(`http://localhost:${PORTS.landing}/`);
+  await page.getByTestId('login-button').click();
+  await page.waitForURL(`${CENTRAL}/masuk`);
+  await expect(page.getByTestId('login-steps').locator('[aria-current="step"]')).toContainText('Google');
+  await page.getByTestId('google-button').click();
+  await page.waitForURL(`${CENTRAL}/pilih-tenant`);
+  await expect(page.getByTestId('picker-email')).toHaveText(OWNER.email);
+  await expect(page.getByTestId(`tenant-${SLUG_A}`)).toContainText('Pemilik · 1 outlet');
+  await page.getByTestId(`tenant-${SLUG_A}`).click();
+
+  await enterPickerPin(page, '8406');
+  await expect(page.getByTestId('pin-error')).toHaveText('PIN salah. Coba lagi.');
+  await expectNoSession(context);
+  for (const digit of PIN) await page.getByRole('button', { name: digit, exact: true }).click();
+  await waitForTenantHome(page, SLUG_A);
+  expectCleanTenantUrl(page, SLUG_A);
+  // Masuk lagi ke /masuk setelah pemilih dipakai: cookie pemilih sudah dihapus, jadi kembali ke langkah Google.
+  expect((await context.cookies(CENTRAL)).find((cookie) => cookie.name === 'tenant_picker')).toBeUndefined();
+
+  await page.getByTestId('switch-tenant').click();
+  await page.waitForURL(`${CENTRAL}/pilih-tenant?dari=${SLUG_A}`);
+  await expect(page.getByTestId(`tenant-${SLUG_A}`)).toContainText('Saat ini');
+  await page.getByTestId(`tenant-${SLUG_B}`).click();
+  await enterPickerPin(page);
+  await waitForTenantHome(page, SLUG_B);
+  const me = await page.evaluate(async () => (await (await fetch('/api/v1/auth/me')).json()).data);
+  expect(me.role).toBe('OWNER');
+  await context.close();
+});
+
 async function createInvitation(owner: Page, email: string, existingStaffId?: string) {
   // Panggilan dari halaman pemilik (same-origin, cookie sesi host-only), seperti dashboard.
-  const result = await owner.evaluate(async ({ inviteEmail, staffId }) => {
+  const result = await owner.evaluate(async ({ inviteEmail, staffId, staffPin }) => {
     const post = (url: string, body: unknown) =>
       fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
     let id = staffId;
     let staffStatus = 200;
     if (!id) {
-      const staff = await post('/api/v1/staff', { name: `Manajer ${Math.random().toString(36).slice(2, 6)}`, role: 'MANAGER', pin: '8524' });
+      const staff = await post('/api/v1/staff', { name: `Manajer ${Math.random().toString(36).slice(2, 6)}`, role: 'MANAGER', pin: staffPin });
       staffStatus = staff.status;
       id = (await staff.json()).data?.id;
     }
     const invitation = await post(`/api/v1/staff/${id}/google-invitations`, { email: inviteEmail });
     return { staff: staffStatus, staffId: id as string, invitation: invitation.status, body: await invitation.json() };
-  }, { inviteEmail: email, staffId: existingStaffId });
+  }, { inviteEmail: email, staffId: existingStaffId, staffPin: STAFF_PIN });
   expect(result.staff).toBe(200);
   expect(result.invitation).toBe(200);
   const url = result.body.data.url as string;
@@ -226,7 +274,7 @@ test.describe('undangan staf', () => {
     expectCleanTenantUrl(page, SLUG_A, [invitee.sub]);
     await context.close();
 
-    const login = await googleLoginToTenant(browser, SLUG_A);
+    const login = await googleLoginToTenant(browser, SLUG_A, STAFF_PIN);
     expectCleanTenantUrl(login.page, SLUG_A, [invitee.sub]);
     const me = await login.page.evaluate(async () => (await (await fetch('/api/v1/auth/me')).json()).data);
     expect(me.role).toBe('MANAGER');
@@ -300,7 +348,7 @@ test('akun: OWNER seed login PIN -> tautkan Google lewat tombol -> keluar -> log
   await page.waitForURL((url) => url.pathname === '/login');
   await context.close();
 
-  const google = await googleLoginToTenant(browser, 'kopisore');
+  const google = await googleLoginToTenant(browser, 'kopisore', rootEnv('SEED_OWNER_PIN'));
   expectCleanTenantUrl(google.page, 'kopisore', [seedOwner.sub]);
   const me = await google.page.evaluate(async () => (await (await fetch('/api/v1/auth/me')).json()).data);
   expect(me.role).toBe('OWNER');
@@ -337,6 +385,7 @@ test.describe('negatif', () => {
     });
     await first.page.goto(tenantUrl(SLUG_A, '/login'));
     await first.page.getByTestId('google-button').click();
+    await enterPickerPin(first.page);
     await waitForTenantHome(first.page, SLUG_A);
     expect(handoff).not.toBe('');
     await first.context.close();

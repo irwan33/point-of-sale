@@ -20,6 +20,10 @@ function signupHref(): string | null {
   return new URL('/daftar', process.env.AUTH_CENTRAL_URL ?? 'http://localhost:3000').toString();
 }
 
+function loginHref(): string {
+  return new URL('/masuk', process.env.AUTH_CENTRAL_URL ?? 'http://localhost:3000').toString();
+}
+
 export default function HeroPage() {
   const signup = signupHref();
   return (
@@ -28,7 +32,7 @@ export default function HeroPage() {
         Lewati ke konten utama
       </a>
 
-      <Navbar />
+      <Navbar loginHref={loginHref()} />
 
       <main id="main">
         <section className={`${styles.shell} ${styles.hero}`}>
