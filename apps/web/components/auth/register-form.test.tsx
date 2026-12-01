@@ -29,7 +29,7 @@ async function fillValid(slug = 'usaha-baru') {
     url.startsWith('/api/v1/public/register/slug') ? json(200, { data: { available: true } }) : json(200, {}),
   );
   await userEvent.type(screen.getByLabelText('Nama usaha'), 'Usaha Baru');
-  await userEvent.type(screen.getByLabelText('Alamat usaha (slug)'), slug);
+  await userEvent.type(screen.getByLabelText('Alamat URL'), slug);
   await userEvent.type(screen.getByLabelText('PIN pemilik (4 digit)'), '7395');
   await userEvent.type(screen.getByLabelText('Konfirmasi PIN'), '7395');
   await userEvent.click(screen.getByLabelText(/Saya menyetujui/));
@@ -61,14 +61,14 @@ describe('formulir data usaha', () => {
   ])('menampilkan status slug %s dari API', async (reason, text) => {
     fetchMock.mockImplementation(() => json(200, { data: { available: false, reason } }));
     renderForm();
-    await userEvent.type(screen.getByLabelText('Alamat usaha (slug)'), 'kopisore');
+    await userEvent.type(screen.getByLabelText('Alamat URL'), 'kopisore');
     await waitFor(() => expect(screen.getByTestId('slug-status').textContent).toContain(text));
     expect(screen.getByTestId('slug-status').getAttribute('data-available')).toBe('false');
   });
 
   it('menandai slug dengan huruf besar tidak valid tanpa memanggil API', async () => {
     renderForm();
-    await userEvent.type(screen.getByLabelText('Alamat usaha (slug)'), 'Kopi');
+    await userEvent.type(screen.getByLabelText('Alamat URL'), 'Kopi');
     expect(screen.getByTestId('slug-status').textContent).toContain('huruf kecil');
     expect(fetchMock).not.toHaveBeenCalled();
   });

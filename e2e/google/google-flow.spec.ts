@@ -85,7 +85,7 @@ async function fillRegistration(page: Page, slug: string, name: string) {
   await page.waitForURL(`${CENTRAL}/daftar/usaha`);
   await expect(page.getByTestId('register-email')).toHaveText(OWNER.email);
   await page.getByLabel('Nama usaha').fill(name);
-  await page.getByLabel('Alamat usaha (slug)').fill(slug);
+  await page.getByLabel('Alamat URL').fill(slug);
   await expect(page.getByTestId('slug-status')).toHaveAttribute('data-available', 'true');
   await page.getByLabel('PIN pemilik (4 digit)').fill(PIN);
   await page.getByLabel('Konfirmasi PIN').fill(PIN);

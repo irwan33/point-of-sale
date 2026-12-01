@@ -197,7 +197,7 @@ export function RegisterForm(props: {
         {fieldError('name')}
       </label>
       <label className="block text-[11px] font-semibold text-muted">
-        Alamat usaha (slug)
+        Alamat URL
         <Input
           className="mt-1"
           name="slug"
