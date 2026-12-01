@@ -78,6 +78,19 @@ export async function loadTenantMemberships(identityId: string): Promise<TenantM
   return [...tenants.values()];
 }
 
+/** Usaha milik pemilik yang sedang masuk: usaha saat ini ditambah usaha lain tempat akun yang sama (tautan identitas) menjadi OWNER aktif. */
+export async function loadOwnedTenantIds(user: { sub: string; tenantId: string; role: string }): Promise<string[]> {
+  if (user.role !== 'OWNER') return [user.tenantId];
+  const link = await prismaAdmin.staffGoogleIdentity.findFirst({
+    where: { staffId: user.sub, tenantId: user.tenantId },
+    select: { identityId: true },
+  });
+  const owned = link ? await loadTenantMemberships(link.identityId) : [];
+  return [
+    ...new Set([user.tenantId, ...owned.filter((item) => item.roles.some((entry) => entry.role === 'OWNER')).map((item) => item.tenantId)]),
+  ];
+}
+
 /** Satu entri per tenant (peran pertama) untuk pemeriksaan kelayakan di callback. */
 export async function loadEligibleTenants(identityId: string): Promise<EligibleTenant[]> {
   return (await loadTenantMemberships(identityId)).map(({ slug, name, tenantId, roles }) => ({

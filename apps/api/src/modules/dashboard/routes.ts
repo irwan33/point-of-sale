@@ -13,7 +13,7 @@ import {
 import { getStoreContext, getStoreTimezone } from '../../lib/store';
 import { addDays, startOfLocalDay, timezoneOffsetMinutes, todayRange, toTimezoneCode } from '../../lib/time';
 import type { AppInstance } from '../../types';
-import { loadTenantMemberships } from '../auth/google-tenant-picker';
+import { loadOwnedTenantIds } from '../auth/google-tenant-picker';
 
 
 function startOfLocalMonth(
@@ -60,13 +60,11 @@ export async function dashboardRoutes(app: AppInstance): Promise<void> {
     },
     async (request, reply) => {
       reply.header('cache-control', 'no-store');
-      const { sub, tenantId, role } = request.user;
+      const { tenantId, role } = request.user;
       if (role !== 'OWNER') throw forbidden('Ringkasan semua usaha hanya untuk pemilik.');
-      const link = await prismaAdmin.staffGoogleIdentity.findFirst({ where: { staffId: sub, tenantId }, select: { identityId: true } });
-      const owned = link ? await loadTenantMemberships(link.identityId) : [];
-      const tenantIds = new Set([tenantId, ...owned.filter((item) => item.roles.some((entry) => entry.role === 'OWNER')).map((item) => item.tenantId)]);
+      const tenantIds = await loadOwnedTenantIds(request.user);
       const tenants = await prismaAdmin.tenant.findMany({
-        where: { id: { in: [...tenantIds] } },
+        where: { id: { in: tenantIds } },
         select: { id: true, slug: true, name: true, stores: { where: { isActive: true }, select: { id: true, timezone: true } } },
       });
       const now = new Date();

@@ -69,6 +69,18 @@ export interface BillingOverview {
   openInvoiceTotal: number;
   oldestUnpaidInvoiceId: string | null;
   bankAccounts: BankAccountDto[];
+  /** Tagihan langganan per bulan untuk semua usaha milik pemilik (selain pemilik: usaha ini saja); Rp0 selama trial. */
+  subscriptionBill: {
+    total: number;
+    businesses: Array<{
+      slug: string;
+      name: string;
+      current: boolean;
+      planName: string;
+      trialEndsAt: string | null;
+      amount: number;
+    }>;
+  };
 }
 
 export interface TenantNotificationDto {

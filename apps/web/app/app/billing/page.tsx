@@ -228,6 +228,36 @@ export default function BillingPage() {
         </div>
       ) : null}
 
+      {overview && (
+        <Card className="mt-3 p-4" data-testid="subscription-bill">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <span className="text-[11px] font-bold text-muted">Tagihan langganan per bulan</span>
+              <p className="mt-0.5 text-[10px] text-muted">Per usaha sesuai paket; selama masa trial Rp0.</p>
+            </div>
+            <div className="text-right">
+              <span className="block text-[10px] text-muted">Total tagihan</span>
+              <b className="text-[16px]" data-testid="subscription-bill-total">{formatIDR(overview.subscriptionBill.total)}</b>
+            </div>
+          </div>
+          <ul className="mt-3 divide-y divide-line">
+            {overview.subscriptionBill.businesses.map((business) => (
+              <li key={business.slug} className="flex items-center justify-between gap-3 py-2" data-testid={`bill-${business.slug}`}>
+                <span className="min-w-0">
+                  <b className="text-[12px]">{business.name}</b>{' '}
+                  {business.current && <Badge tone="muted">Saat ini</Badge>}
+                  <span className="block text-[10px] text-muted">
+                    {business.planName}
+                    {business.trialEndsAt ? ` · Trial hingga ${formatDateTime(business.trialEndsAt)}` : ''}
+                  </span>
+                </span>
+                <b className="shrink-0 text-[12px]">{formatIDR(business.amount)}</b>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+
       {notifications.length > 0 && (
         <Card className="mt-3 p-3">
           <b className="text-[11px]">Notifikasi</b>

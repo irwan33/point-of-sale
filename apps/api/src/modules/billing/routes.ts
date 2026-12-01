@@ -11,9 +11,10 @@ import {
 import { getEntitlements } from '../../lib/entitlements';
 import { badRequest, notFound } from '../../lib/errors';
 import { success, paginationMeta } from '../../lib/http';
-import { prisma } from '../../lib/prisma';
+import { prisma, prismaAdmin } from '../../lib/prisma';
 import { readInvoiceProof, removeInvoiceProof, storeInvoiceProof } from '../../lib/storage';
 import type { AppInstance } from '../../types';
+import { loadOwnedTenantIds } from '../auth/google-tenant-picker';
 import {
   invoiceDetailInclude,
   listActiveBankAccounts,
@@ -68,6 +69,33 @@ export async function billingRoutes(app: AppInstance): Promise<void> {
         listActiveBankAccounts(),
       ]);
 
+      const now = new Date();
+      const owned = await prismaAdmin.tenant.findMany({
+        where: { id: { in: await loadOwnedTenantIds(request.user) } },
+        select: {
+          id: true,
+          slug: true,
+          name: true,
+          status: true,
+          trialEndsAt: true,
+          subscription: { select: { plan: { select: { name: true, price: true } } } },
+        },
+      });
+      const businesses = owned
+        .map((tenant) => {
+          const trial = tenant.status === 'TRIAL' && tenant.trialEndsAt !== null && tenant.trialEndsAt > now;
+          return {
+            slug: tenant.slug,
+            name: tenant.name,
+            current: tenant.id === request.user.tenantId,
+            planName: tenant.subscription?.plan.name ?? '-',
+            trialEndsAt: trial ? tenant.trialEndsAt!.toISOString() : null,
+            // Selama trial Rp0; sesudahnya harga paket per usaha (Per Usaha = Rp50.000).
+            amount: trial ? 0 : Number(tenant.subscription?.plan.price ?? 0),
+          };
+        })
+        .sort((a, b) => Number(b.current) - Number(a.current) || a.name.localeCompare(b.name, 'id'));
+
       const oldestUnpaid = openInvoices.find(
         (invoice) => invoice.dueAt.getTime() <= Date.now(),
       ) ?? openInvoices[0];
@@ -91,6 +119,7 @@ export async function billingRoutes(app: AppInstance): Promise<void> {
           isActive: account.isActive,
           sortOrder: account.sortOrder,
         })),
+        subscriptionBill: { total: businesses.reduce((sum, item) => sum + item.amount, 0), businesses },
       };
 
       return success(overview);

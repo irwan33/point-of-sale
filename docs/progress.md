@@ -537,3 +537,10 @@
 - Tes: `order-number-per-store.test.ts` 1 (dua usaha baru sama-sama POS-1, pesanan berikutnya juga berhasil, GET /orders/POS-1 membuka pesanan usaha masing-masing); merah 409 sebelum perbaikan, hijau sesudahnya.
 - Pagar root: lint 7/7, typecheck 7/7, build 6/6, test 7/7; API 453, Web 147, Shared 103, Admin 5, UI 5; total 713. `pnpm test:e2e:google`: 16 lulus.
 - Data dev: usaha `kopibudi-bandung` (akun budi, paket Per Usaha) dengan menu/bahan/modifier/meja sama seperti kopibudi, staf Sinta Kasir 6173 dan Dedi Dapur 7284, PIN pemilik 3816; 172 pesanan 14 hari (165 selesai Rp8.756.600, 7 batal), berbeda dari kopibudi. `GET /dashboard/businesses` untuk budi: 2 usaha, hari ini Rp1.410.900.
+
+## Tagihan langganan per usaha di Tagihan & Langganan (2026-12-01)
+
+- Aturan pemilik: total tagihan = jumlah per usaha; usaha yang masih trial (status TRIAL dan `trialEndsAt` belum lewat) Rp0, selain itu harga paket usaha itu (Per Usaha = Rp50.000). `GET /billing/overview` kini berisi `subscriptionBill { total, businesses[] }` untuk semua usaha milik pemilik (akun yang sama, OWNER aktif); kartu "Tagihan langganan per bulan" di `/app/billing` menampilkan baris per usaha (paket, trial hingga, nominal) dan total. Halaman tagihan tetap khusus pemilik (`view_billing`). Logika "usaha milik pemilik" disatukan di `loadOwnedTenantIds` (dipakai beranda dan tagihan).
+- Penafsiran: nominal memakai harga paket tiap usaha (Rp50.000 untuk Per Usaha); usaha lama di paket Starter/Growth/Pro memakai harga paketnya, sesuai tagihan yang benar-benar diterbitkan.
+- Tes: `billing-subscription-bill.test.ts` 2 (trial Rp0, aktif dan trial habis Rp50.000, usaha tempat ia manajer tidak dihitung, total Rp100.000; manajer 403).
+- Pagar root: lint 7/7, typecheck 7/7, build 6/6, test 7/7; API 455, Web 147, Shared 103, Admin 5, UI 5; total 715. `pnpm test:e2e:google`: 16 lulus. Bukti browser dev: budi di kopibudi-bandung (PIN 3816) -> Tagihan: 2 usaha trial, total Rp0.
