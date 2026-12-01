@@ -531,25 +531,24 @@ export async function financialReportRoutes(app: AppInstance): Promise<void> {
 
       const activeLoans = loans.filter((loan) => loan.status !== 'VOID');
 
-      function accruedInterestAt(date: Date): number {
+      /** Bunga angsuran SCHEDULED yang diakru (accrueInterest) dengan jatuh tempo memenuhi `due`. */
+      function accruedInterest(due: (dueDate: Date) => boolean): number {
         return activeLoans.reduce((total, loan) => {
           if (!loan.accrueInterest) return total;
           return (
             total +
             loan.installments
-              .filter(
-                (installment) =>
-                  installment.status === 'SCHEDULED' && installment.dueDate <= date,
-              )
+              .filter((installment) => installment.status === 'SCHEDULED' && due(installment.dueDate))
               .reduce((sum, installment) => sum + numberValue(installment.interestAmount), 0)
           );
         }, 0);
       }
+      const accruedInterestAt = (date: Date) => accruedInterest((dueDate) => dueDate <= date);
 
+      // Periode inklusif [from, to] seperti kueri lain: angsuran yang jatuh tempo tepat di `from` ikut dihitung.
       const interestExpense =
         cashInterestExpense +
-        accruedInterestAt(dateOnly(to)) -
-        accruedInterestAt(dateOnly(from));
+        accruedInterest((dueDate) => dueDate >= dateOnly(from) && dueDate <= dateOnly(to));
       const netProfit = grossProfit - totalOperatingExpenses - interestExpense;
       const grossMargin = periodRevenueWithOther > 0 ? (grossProfit / periodRevenueWithOther) * 100 : 0;
       const netMargin = periodRevenueWithOther > 0 ? (netProfit / periodRevenueWithOther) * 100 : 0;

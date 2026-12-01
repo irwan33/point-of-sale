@@ -3,6 +3,12 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app';
 import { prismaAdmin } from '../src/lib/prisma';
 
+import { useRealClock, useTestClock } from './clock';
+
+// Tanggal bisnis dihitung dari "hari ini": jam uji tetap agar hasil tidak bergantung pada tanggal menjalankan tes.
+useTestClock('2025-06-15T05:00:00.000Z');
+afterAll(() => useRealClock());
+
 type TestApp = Awaited<ReturnType<typeof buildApp>>;
 
 const KOPISORE = '00000000-0000-0000-0000-000000000001';

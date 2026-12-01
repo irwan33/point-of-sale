@@ -1,7 +1,11 @@
+import { randomUUID } from 'node:crypto';
+
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import { buildApp } from '../src/app';
 import { prismaAdmin } from '../src/lib/prisma';
+
+import { useRealClock, useTestClock } from './clock';
 
 type TestApp = Awaited<ReturnType<typeof buildApp>>;
 const KOPISORE = '00000000-0000-0000-0000-000000000001';
@@ -430,38 +434,46 @@ describe.runIf(dbAvailable)('fixed assets and loans', () => {
     expect(locked.statusCode).toBe(409);
   });
 
-  it('akrual bunga pinjaman menambah bunga terutang pada laporan', async () => {
-    // Periode mulai awal bulan lalu: di tanggal 1, from = to sehingga akrual periode selalu 0.
-    const start = new Date();
-    start.setDate(1);
-    start.setMonth(start.getMonth() - 1);
-    const period = { from: dateString(start), to: currentPeriod().to };
-    const before = await financial('OWNER', period.from, period.to);
-    const disbursement = new Date();
-    disbursement.setMonth(disbursement.getMonth() - 2);
-    disbursement.setDate(15);
+  describe('akrual bunga pada tanggal tetap', () => {
+    // Tanggal 1: laporan "bulan ini" adalah periode satu hari (from = to).
+    beforeAll(() => useTestClock('2025-04-01T03:00:00.000Z'));
+    afterAll(() => useRealClock());
 
-    const created = await request('OWNER', {
-      method: 'POST',
-      url: '/api/v1/loans',
-      payload: {
-        lender: `E2E-TEST-ACCRUAL-${Date.now()}`,
-        principal: 1_200_000,
-        disbursementDate: dateString(disbursement),
-        annualRatePercent: 12,
-        tenorMonths: 6,
-        installmentMethod: 'POKOK_TETAP',
-        accrueInterest: true,
-      },
+    async function accrualLoan() {
+      const created = await request('OWNER', {
+        method: 'POST',
+        url: '/api/v1/loans',
+        payload: {
+          lender: `E2E-TEST-ACCRUAL-${randomUUID()}`,
+          principal: 1_200_000,
+          disbursementDate: '2025-01-01',
+          annualRatePercent: 12,
+          tenorMonths: 6,
+          installmentMethod: 'POKOK_TETAP',
+          accrueInterest: true,
+        },
+      });
+      expect(created.statusCode).toBe(200);
+      return created.json().data as { installments: Array<{ dueDate: string; interestAmount: number | string }> };
+    }
+
+    it('akrual bunga pinjaman menambah bunga terutang pada laporan', async () => {
+      const before = await financial('OWNER', '2025-03-01', '2025-04-01');
+      await accrualLoan();
+      const after = await financial('OWNER', '2025-03-01', '2025-04-01');
+      expect(after.income.interestExpense).toBeGreaterThan(before.income.interestExpense);
+      expect(after.balance.liabilities.interestPayable).toBeGreaterThan(before.balance.liabilities.interestPayable);
+      expect(after.income.netProfit).toBeLessThan(before.income.netProfit);
     });
-    expect(created.statusCode).toBe(200);
 
-    const after = await financial('OWNER', period.from, period.to);
-    expect(after.income.interestExpense).toBeGreaterThan(before.income.interestExpense);
-    expect(after.balance.liabilities.interestPayable).toBeGreaterThan(
-      before.balance.liabilities.interestPayable,
-    );
-    expect(after.income.netProfit).toBeLessThan(before.income.netProfit);
+    it('periode satu hari (from = to) menghitung angsuran yang jatuh tempo hari itu', async () => {
+      const before = await financial('OWNER', '2025-04-01', '2025-04-01');
+      const loan = await accrualLoan();
+      const due = loan.installments.find((installment) => installment.dueDate === '2025-04-01');
+      expect(Number(due?.interestAmount)).toBeGreaterThan(0);
+      const after = await financial('OWNER', '2025-04-01', '2025-04-01');
+      expect(after.income.interestExpense - before.income.interestExpense).toBeCloseTo(Number(due?.interestAmount), 2);
+    });
   });
 
   it('pembayaran angsuran mencatat variance terhadap jadwal', async () => {
