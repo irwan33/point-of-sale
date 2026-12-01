@@ -39,6 +39,7 @@ export function TenantPicker(props: {
   preselect?: string;
   current?: string;
   expired?: boolean;
+  canAddTenant?: boolean;
 }) {
   const initialTenant =
     props.tenants.find((tenant) => tenant.slug === props.preselect) ??
@@ -52,6 +53,27 @@ export function TenantPicker(props: {
   const [submitting, setSubmitting] = useState(false);
   const [done, setDone] = useState(false);
   const [expired, setExpired] = useState(Boolean(props.expired));
+
+  const [adding, setAdding] = useState(false);
+  const [addError, setAddError] = useState('');
+
+  async function addTenant() {
+    setAdding(true);
+    setAddError('');
+    try {
+      const response = await fetch('/api/v1/public/register/add-tenant', { method: 'POST', headers: { accept: 'application/json' } });
+      const body = (await response.json().catch(() => ({}))) as { data?: { redirectUrl?: string }; error?: { message?: string } };
+      if (response.ok && body.data?.redirectUrl) {
+        window.location.assign(body.data.redirectUrl);
+        return;
+      }
+      if (response.status === 401) setExpired(true);
+      else setAddError(body.error?.message ?? 'Tidak dapat menambah usaha. Coba lagi.');
+    } catch {
+      setAddError('Tidak dapat menghubungi server. Coba lagi.');
+    }
+    setAdding(false);
+  }
 
   const role = tenant?.roles.find((item) => item.staffId === staffId);
   const step = !tenant ? 'Usaha' : !role ? 'Peran' : 'PIN';
@@ -120,8 +142,8 @@ export function TenantPicker(props: {
           <div role="alert" data-testid="picker-empty" className="text-center">
             <h1 className="mb-2 text-[19px] font-bold text-ink">Belum ada akses usaha</h1>
             <p className="text-[12px] text-muted">
-              Akun Google {props.email ?? 'ini'} belum memiliki akses pemilik atau manajer ke usaha aktif mana pun. Minta
-              undangan dari pemilik usaha.
+              Akun {props.email ?? 'ini'} belum memiliki akses pemilik atau manajer ke usaha aktif mana pun. Minta
+              undangan dari pemilik usaha{props.canAddTenant ? ', atau tambah usaha Anda sendiri' : ''}.
             </p>
           </div>
         ) : step === 'Usaha' ? (
@@ -230,6 +252,19 @@ export function TenantPicker(props: {
               </>
             )}
           </>
+        )}
+
+        {!expired && props.canAddTenant && (
+          <div className="mt-6 border-t border-[#ececea] pt-4 text-center">
+            {addError && (
+              <p role="alert" className="mb-2 text-[11px] text-out" data-testid="add-tenant-error">
+                {addError}
+              </p>
+            )}
+            <Button variant="ghost" className="w-full" onClick={addTenant} disabled={adding} data-testid="add-tenant">
+              {adding ? 'Membuka…' : '+ Tambah usaha'}
+            </Button>
+          </div>
         )}
       </div>
     </main>

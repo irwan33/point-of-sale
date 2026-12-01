@@ -9,10 +9,11 @@ import {
   REGISTRATION_DRAFT_COOKIE,
   REGISTRATION_DRAFT_COOKIE_SECONDS,
   hasForeignOrigin,
+  readTenantPicker,
   serializeCentralCookie,
 } from '../../lib/browser-auth';
 import { createCaptchaVerifier } from '../../lib/captcha';
-import { badRequest, conflict, forbidden, notFound, rateLimited } from '../../lib/errors';
+import { badRequest, conflict, forbidden, notFound, rateLimited, unauthorized } from '../../lib/errors';
 import { hashPin } from '../../lib/password';
 import { success } from '../../lib/http';
 import { Prisma, prismaAdmin } from '../../lib/prisma';
@@ -155,6 +156,42 @@ export async function googleRegisterRoutes(app: AppInstance): Promise<void> {
           tokenHash: createHash('sha256').update(draftToken).digest('hex'),
           email,
           data: { account },
+          createdAt: issuedAt,
+          expiresAt: new Date(issuedAt.getTime() + REGISTRATION_DRAFT_COOKIE_SECONDS * 1000),
+        },
+      });
+      reply.header(
+        'set-cookie',
+        serializeCentralCookie(REGISTRATION_DRAFT_COOKIE, draftToken, REGISTRATION_DRAFT_COOKIE_SECONDS, cookiesAreSecure()),
+      );
+      return success({ redirectUrl: '/daftar/usaha' });
+    },
+  );
+
+  // Tambah usaha dari pemilih usaha: akun yang sudah masuk (Google atau password) langsung ke langkah data usaha.
+  app.post(
+    '/public/register/add-tenant',
+    {
+      schema: { tags: ['Public'], summary: 'Tambah usaha untuk akun yang sedang masuk' },
+      bodyLimit: 1024,
+      config: { rateLimit: { max: getEnv().AUTH_RATE_LIMIT_MAX, timeWindow: '1 minute' } },
+    },
+    async (request, reply) => {
+      const env = getEnv();
+      if (!env.SELF_SIGNUP_ENABLED) throw notFound('Pendaftaran mandiri tidak tersedia.');
+      if (hasForeignOrigin(request, env.AUTH_CENTRAL_URL)) throw forbidden();
+      reply.header('cache-control', 'no-store');
+      const identityId = await readTenantPicker(request, env.JWT_SECRET);
+      const identity = identityId ? await prismaAdmin.googleIdentity.findUnique({ where: { id: identityId } }) : null;
+      if (!identity) throw unauthorized('Sesi berakhir. Masuk lagi untuk menambah usaha.');
+      const draftToken = randomBytes(32).toString('base64url');
+      const issuedAt = new Date();
+      await prismaAdmin.registrationDraft.create({
+        data: {
+          tokenHash: createHash('sha256').update(draftToken).digest('hex'),
+          email: identity.email,
+          googleSub: identity.googleSub,
+          data: { identityId: identity.id },
           createdAt: issuedAt,
           expiresAt: new Date(issuedAt.getTime() + REGISTRATION_DRAFT_COOKIE_SECONDS * 1000),
         },

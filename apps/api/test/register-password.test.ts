@@ -3,7 +3,8 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { buildApp } from '../src/app';
-import { resetEnvCache } from '../src/env';
+import { getEnv, resetEnvCache } from '../src/env';
+import { signTenantPicker, TENANT_PICKER_COOKIE } from '../src/lib/browser-auth';
 import { fakeOutbox } from '../src/lib/email';
 import { prismaAdmin } from '../src/lib/prisma';
 
@@ -150,5 +151,34 @@ describe('pendaftaran usaha dengan username/email + password', () => {
       expect((await post('/api/v1/public/register/password', account(), { ip })).statusCode).toBe(200);
     }
     expect((await post('/api/v1/public/register/password', account(), { ip })).statusCode).toBe(429);
+  });
+
+  it('tambah usaha: akun yang masuk membuat usaha kedua yang tertaut ke akun yang sama', async () => {
+    const data = account();
+    const step1 = await post('/api/v1/public/register/password', data);
+    const first = `${PREFIX}-${randomUUID().slice(0, 8)}`;
+    await post('/api/v1/public/register/google', business(first), { cookie: (step1.headers['set-cookie'] as string).split(';')[0]! });
+    const identity = await prismaAdmin.googleIdentity.findUniqueOrThrow({ where: { username: data.username } });
+    const picker = `${TENANT_PICKER_COOKIE}=${await signTenantPicker(identity.id, getEnv().JWT_SECRET)}`;
+
+    const added = await post('/api/v1/public/register/add-tenant', {}, { cookie: picker });
+    expect(added.statusCode).toBe(200);
+    expect(added.json().data.redirectUrl).toBe('/daftar/usaha');
+    const draftCookie = (added.headers['set-cookie'] as string).split(';')[0]!;
+    const second = `${PREFIX}-${randomUUID().slice(0, 8)}`;
+    const created = await post('/api/v1/public/register/google', business(second), { cookie: draftCookie });
+    expect(created.statusCode).toBe(200);
+    expect(created.json().data.redirectUrl).toContain(second);
+
+    expect(await prismaAdmin.googleIdentity.count({ where: { email: data.email } })).toBe(1);
+    const list = await app.inject({ method: 'GET', url: '/api/v1/auth/google/tenants', headers: { host: 'localhost', cookie: picker } });
+    expect(list.json().data.tenants.map((tenant: { slug: string }) => tenant.slug).sort()).toEqual([first, second].sort());
+  });
+
+  it('tambah usaha tanpa sesi pemilih -> 401, origin asing -> 403', async () => {
+    expect((await post('/api/v1/public/register/add-tenant', {})).statusCode).toBe(401);
+    const forged = `${TENANT_PICKER_COOKIE}=${await signTenantPicker(randomUUID(), getEnv().JWT_SECRET)}`;
+    expect((await post('/api/v1/public/register/add-tenant', {}, { cookie: forged })).statusCode).toBe(401);
+    expect((await post('/api/v1/public/register/add-tenant', {}, { origin: 'https://evil.example' })).statusCode).toBe(403);
   });
 });

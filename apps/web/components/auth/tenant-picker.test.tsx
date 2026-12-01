@@ -105,4 +105,26 @@ describe('pemilih usaha, peran, dan PIN', () => {
     const stored = JSON.stringify({ ...window.localStorage }) + JSON.stringify({ ...window.sessionStorage });
     expect(stored).not.toContain('7395');
   });
+
+  it('tombol Tambah usaha hanya muncul bila pendaftaran mandiri aktif, juga di langkah PIN', () => {
+    render(<TenantPicker email="pemilik@example.com" tenants={[kopisore]} />);
+    expect(screen.queryByTestId('add-tenant')).toBeNull();
+    cleanup();
+    render(<TenantPicker email="pemilik@example.com" tenants={[kopisore]} canAddTenant />);
+    expect(step()).toContain('PIN');
+    expect(screen.getByTestId('add-tenant').textContent).toBe('+ Tambah usaha');
+  });
+
+  it('Tambah usaha membuka langkah data usaha; sesi berakhir menampilkan masuk lagi', async () => {
+    fetchMock.mockReturnValueOnce(json(200, { data: { redirectUrl: '/daftar/usaha' } }));
+    render(<TenantPicker email={null} tenants={[]} canAddTenant />);
+    await userEvent.click(screen.getByTestId('add-tenant'));
+    await waitFor(() => expect(assign).toHaveBeenCalledWith('/daftar/usaha'));
+    expect(fetchMock).toHaveBeenCalledWith('/api/v1/public/register/add-tenant', expect.objectContaining({ method: 'POST' }));
+    cleanup();
+    fetchMock.mockReturnValueOnce(json(401, { error: { message: 'Sesi berakhir.' } }));
+    render(<TenantPicker email={null} tenants={[kopisore, senja]} canAddTenant />);
+    await userEvent.click(screen.getByTestId('add-tenant'));
+    expect(await screen.findByTestId('picker-expired')).toBeTruthy();
+  });
 });
