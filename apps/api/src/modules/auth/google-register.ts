@@ -268,6 +268,11 @@ export async function googleRegisterRoutes(app: AppInstance): Promise<void> {
       const identityId = draftData?.identityId;
       const account = identityId ? undefined : draftData?.account;
       if (!identityId && !account) throw badRequest('Identitas pendaftaran tidak ditemukan.');
+      // Nama staf pemilik = nama akun (nama Google atau username), bukan email; kolom staf maksimal 60 karakter.
+      const identityName = identityId
+        ? (await prismaAdmin.googleIdentity.findUnique({ where: { id: identityId }, select: { name: true } }))?.name.trim()
+        : undefined;
+      const ownerName = (account?.username ?? (identityName || draft.email)).slice(0, 60);
 
       if (draft.consumedAt) {
         if (!draft.tenantId) throw conflict('Registrasi sebelumnya tidak dapat dipulihkan.');
@@ -315,7 +320,7 @@ export async function googleRegisterRoutes(app: AppInstance): Promise<void> {
           const provisioning = await createTenant(tx, {
             name: body.name,
             slug,
-            ownerName: account?.username ?? draft.email,
+            ownerName,
             planId: plan.id,
             trialPlanId: trialPlan.id,
             now: claimedAt,

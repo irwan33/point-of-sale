@@ -171,6 +171,11 @@ describe('pendaftaran usaha dengan username/email + password', () => {
     expect(created.json().data.redirectUrl).toContain(second);
 
     expect(await prismaAdmin.googleIdentity.count({ where: { email: data.email } })).toBe(1);
+    // Nama staf pemilik di kedua usaha = nama akun (username), bukan email.
+    for (const slug of [first, second]) {
+      const tenant = await prismaAdmin.tenant.findUniqueOrThrow({ where: { slug } });
+      expect((await prismaAdmin.staff.findFirstOrThrow({ where: { tenantId: tenant.id, role: 'OWNER' } })).name).toBe(data.username);
+    }
     const list = await app.inject({ method: 'GET', url: '/api/v1/auth/google/tenants', headers: { host: 'localhost', cookie: picker } });
     expect(list.json().data.tenants.map((tenant: { slug: string }) => tenant.slug).sort()).toEqual([first, second].sort());
   });

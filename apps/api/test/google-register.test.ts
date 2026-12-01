@@ -154,6 +154,8 @@ describe('registrasi tenant dengan Google', () => {
 
   it('membuat tenant TRIAL, OWNER, consent, PIN kuat, dan handoff sebagai kontrol valid', async () => {
     const { token, identityId } = await createDraft();
+    // Nama akun Google (klaim name) yang tersimpan di identitas menjadi nama staf pemilik.
+    await prismaAdmin.googleIdentity.update({ where: { id: identityId }, data: { name: 'Sari Pemilik' } });
     const slug = newSlug();
     const response = await register(validPayload(token, slug));
     expect(response.statusCode).toBe(302);
@@ -167,6 +169,7 @@ describe('registrasi tenant dengan Google', () => {
     expect(tenant.status).toBe('TRIAL');
     const owner = await prismaAdmin.staff.findFirstOrThrow({ where: { tenantId: tenant.id, role: 'OWNER' } });
     expect(await verifyPin('7395', owner.pinHash)).toBe(true);
+    expect(owner.name).toBe('Sari Pemilik');
     expect(await prismaAdmin.staffGoogleIdentity.count({ where: { tenantId: tenant.id, identityId } })).toBe(1);
     expect(await prismaAdmin.consentRecord.count({ where: { tenantId: tenant.id, consentVersion: '2026-11' } })).toBe(1);
     expect(await prismaAdmin.handoffCode.count({ where: { tenantId: tenant.id } })).toBe(1);
