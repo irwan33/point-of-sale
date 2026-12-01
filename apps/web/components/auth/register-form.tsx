@@ -1,6 +1,7 @@
 'use client';
 
 import { ownerPinSchema } from '@pos/shared';
+import { Button, Input } from '@pos/ui';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 
 type Field = 'name' | 'slug' | 'pin' | 'pinConfirm' | 'consent' | 'captchaToken';
@@ -180,24 +181,25 @@ export function RegisterForm(props: {
 
   const fieldError = (field: Field) =>
     errors[field] ? (
-      <p role="alert" data-testid={`error-${field}`} id={`error-${field}`} style={{ color: '#B3261E', margin: '4px 0 0' }}>
+      <p role="alert" data-testid={`error-${field}`} id={`error-${field}`} className="mt-1 text-[11px] text-out">
         {errors[field]}
       </p>
     ) : null;
 
   return (
-    <form onSubmit={onSubmit} noValidate data-testid="register-form" style={{ display: 'grid', gap: 16 }}>
-      <p>
-        Akun Google: <strong data-testid="register-email">{props.email}</strong> akan menjadi pemilik usaha.
+    <form onSubmit={onSubmit} noValidate data-testid="register-form" className="space-y-4">
+      <p className="rounded-xl bg-canvas px-3 py-2 text-[12px] text-muted">
+        Akun <strong className="text-ink" data-testid="register-email">{props.email}</strong> akan menjadi pemilik usaha.
       </p>
-      <label>
+      <label className="block text-[11px] font-semibold text-muted">
         Nama usaha
-        <input name="name" value={name} onChange={(event) => setName(event.target.value)} aria-invalid={Boolean(errors.name)} />
+        <Input className="mt-1" name="name" value={name} onChange={(event) => setName(event.target.value)} aria-invalid={Boolean(errors.name)} />
         {fieldError('name')}
       </label>
-      <label>
+      <label className="block text-[11px] font-semibold text-muted">
         Alamat usaha (slug)
-        <input
+        <Input
+          className="mt-1"
           name="slug"
           value={slug}
           onChange={(event) => setSlug(event.target.value.trim())}
@@ -205,20 +207,25 @@ export function RegisterForm(props: {
           autoCapitalize="none"
         />
         {slugState && !errors.slug && (
-          <p data-testid="slug-status" data-available={slugState.available ? 'true' : 'false'} style={{ margin: '4px 0 0' }}>
+          <p
+            data-testid="slug-status"
+            data-available={slugState.available ? 'true' : 'false'}
+            className={`mt-1 text-[11px] font-normal ${slugState.available ? 'text-ink' : 'text-out'}`}
+          >
             {slugState.message}
           </p>
         )}
         {fieldError('slug')}
       </label>
-      <label>
+      <label className="block text-[11px] font-semibold text-muted">
         PIN pemilik (4 digit)
-        <input name="pin" type="password" inputMode="numeric" maxLength={4} value={pin} onChange={(event) => setPin(event.target.value)} aria-invalid={Boolean(errors.pin)} />
+        <Input className="mt-1" name="pin" type="password" inputMode="numeric" maxLength={4} value={pin} onChange={(event) => setPin(event.target.value)} aria-invalid={Boolean(errors.pin)} />
         {fieldError('pin')}
       </label>
-      <label>
+      <label className="block text-[11px] font-semibold text-muted">
         Konfirmasi PIN
-        <input
+        <Input
+          className="mt-1"
           name="pinConfirm"
           type="password"
           inputMode="numeric"
@@ -229,14 +236,14 @@ export function RegisterForm(props: {
         />
         {fieldError('pinConfirm')}
       </label>
-      <label>
+      <label className="block text-[12px] text-muted">
         <input name="consent" type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} /> Saya menyetujui{' '}
-        <a href="/legal/terms" target="_blank" rel="noreferrer">Syarat Layanan</a> dan{' '}
-        <a href="/legal/privacy" target="_blank" rel="noreferrer">Kebijakan Privasi</a> versi{' '}
+        <a className="font-semibold text-ink underline" href="/legal/terms" target="_blank" rel="noreferrer">Syarat Layanan</a> dan{' '}
+        <a className="font-semibold text-ink underline" href="/legal/privacy" target="_blank" rel="noreferrer">Kebijakan Privasi</a> versi{' '}
         <span data-testid="consent-version">{props.consentVersion}</span>.
         {fieldError('consent')}
       </label>
-      <div data-testid="captcha-widget">
+      <div data-testid="captcha-widget" className="text-[12px] text-muted">
         {props.fakeCaptcha ? (
           <label>
             <input
@@ -255,13 +262,13 @@ export function RegisterForm(props: {
         {fieldError('captchaToken')}
       </div>
       {errors.form && (
-        <p role="alert" data-testid="error-form" style={{ color: '#B3261E' }}>
+        <p role="alert" data-testid="error-form" className="text-center text-[11px] text-out">
           {errors.form}
         </p>
       )}
-      <button type="submit" disabled={submitting || !captchaReady}>
+      <Button type="submit" variant="dark" className="w-full" disabled={submitting || !captchaReady}>
         {submitting ? 'Membuat usaha…' : 'Buat usaha'}
-      </button>
+      </Button>
     </form>
   );
 }
