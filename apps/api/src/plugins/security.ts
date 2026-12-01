@@ -5,6 +5,7 @@ import { resolveHost } from '@pos/shared';
 import type { FastifyInstance } from 'fastify';
 
 import { getCorsOrigins, getEnv } from '../env';
+import { rateLimited } from '../lib/errors';
 import { prismaAdmin } from '../lib/prisma';
 
 export async function registerSecurity(app: FastifyInstance): Promise<void> {
@@ -71,12 +72,7 @@ export async function registerSecurity(app: FastifyInstance): Promise<void> {
   await app.register(rateLimit, {
     max: env.RATE_LIMIT_MAX,
     timeWindow: env.RATE_LIMIT_WINDOW,
-    errorResponseBuilder: (_request, context) => ({
-      success: false,
-      error: {
-        code: 'RATE_LIMITED',
-        message: `Terlalu banyak permintaan. Coba lagi dalam ${context.after}.`,
-      },
-    }),
+    // Plugin melempar hasil builder; AppError (429) agar error handler membalas RATE_LIMITED, bukan 500.
+    errorResponseBuilder: (_request, context) => rateLimited(`Terlalu banyak permintaan. Coba lagi dalam ${context.after}.`),
   });
 }

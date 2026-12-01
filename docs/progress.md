@@ -522,3 +522,10 @@
 - Bukti dev: landing memuat `data-plan-code="USAHA"` dan "Rp50.000"; browser: daftar -> usaha A -> masuk -> Tambah usaha -> usaha B -> beranda B menampilkan "Omset semua usaha" dengan 2 usaha; DB: kedua tenant `USAHA` 50000.00 TRIAL (data uji dihapus).
 - Penyimpangan: `apps/landing` `pnpm test:e2e` tidak dapat berjalan (webServer `next start` dengan `output: standalone` timeout 60 s), sudah ada sebelum tugas ini, tidak diperbaiki.
 - MENUNGGU PEMILIK: penafsiran "paket Rp50.000 sesudah trial juga semua fitur tanpa batas" perlu dikonfirmasi; nasib paket Starter/Growth/Pro di landing (masih tampil bersama Per Usaha).
+
+## Perbaikan: batas laju global membalas 500 (2026-12-01)
+
+- Gejala: melebihi batas laju global/per rute (`@fastify/rate-limit`) membalas 500 INTERNAL_ERROR dan log "Unhandled request error" berisi RATE_LIMITED; ditemukan saat membuat contoh penjualan kopibudi lewat API.
+- Akar: `errorResponseBuilder` di `apps/api/src/plugins/security.ts` mengembalikan objek biasa; plugin melemparnya dan error handler tidak mengenalinya (tanpa statusCode). Kini mengembalikan `rateLimited(...)` (AppError 429, kode RATE_LIMITED, header Retry-After tetap dari plugin).
+- Tes: `global-rate-limit.test.ts` 1 (RATE_LIMIT_MAX=2: dua 200, ketiga 429 RATE_LIMITED + Retry-After, IP lain tetap 200); merah 500 sebelum perbaikan, hijau sesudahnya.
+- Pagar root: lint 7/7, typecheck 7/7, build 6/6, test 7/7; API 452, Web 147, Shared 103, Admin 5, UI 5; total 712. `pnpm test:e2e:google`: 16 lulus.
