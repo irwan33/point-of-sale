@@ -384,3 +384,12 @@
 - Tidak ada endpoint `/reports/*` yang memeriksa entitlement; "endpoint laporan" diuji dengan laporan HPP `GET /products/:id/hpp`.
 - Tes `apps/api/test/subscription-required.test.ts` 2 lulus: `POST /staff membalas 402 subscription_required, bukan 500` (jumlah staf tetap 1), `laporan HPP produk membalas 402 subscription_required, bukan 500`.
 - Pagar root: lint 7/7, typecheck 7/7, build 6/6, test 7/7; API 375, Shared 103, Web 107, Admin 5, UI 5.
+
+### Butir 3 — E2E undangan tanpa jalan pintas SQL
+- `INSERT INTO staff_google_identities` dihapus dari `e2e/google/google-flow.spec.ts` (satu-satunya penautan lewat SQL di E2E); nama tenant tidak lagi dibaca lewat SQL.
+- Undangan kini di tenant hasil `/daftar/usaha` (`SLUG_A`, `SLUG_B`, Starter: OWNER + 1 staf); OWNER login dengan Google dari halaman tenant.
+- Tes baru `undangan: tenant baru -> tambah staf -> undangan -> terima dengan Google lain -> staf login dengan Google`: POST /staff 200, undangan 200, terima dengan identitas lain, lalu konteks baru login Google -> `/app/...` dan `GET /auth/me` peran `MANAGER`.
+- Tes negatif undangan memakai satu staf cadangan di `SLUG_B` (batas Starter); undangan ulang memakai email yang sama karena email undangan pertama tersimpan sebagai email staf (409 bila berbeda).
+- Sisa SQL di E2E: `SELECT status FROM tenants` (baca) dan `UPDATE staff_invitations SET expires_at` (memundurkan waktu untuk tes kedaluwarsa); keduanya bukan penautan.
+- `pnpm test:e2e:google`: 13 lulus, 0 gagal (15,6 s).
+- Pagar root: lint 7/7, typecheck 7/7, build 6/6, test 7/7; API 375, Shared 103, Web 107, Admin 5, UI 5.

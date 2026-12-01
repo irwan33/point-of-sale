@@ -162,46 +162,49 @@ test('dua tenant -> pemilih tenant', async ({ browser }) => {
   await context.close();
 });
 
-async function createInvitation(owner: Page, email: string): Promise<string> {
+async function createInvitation(owner: Page, email: string, existingStaffId?: string) {
   // Panggilan dari halaman pemilik (same-origin, cookie sesi host-only), seperti dashboard.
-  const result = await owner.evaluate(async (inviteEmail) => {
+  const result = await owner.evaluate(async ({ inviteEmail, staffId }) => {
     const post = (url: string, body: unknown) =>
       fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
-    const staff = await post('/api/v1/staff', { name: `Manajer ${Math.random().toString(36).slice(2, 6)}`, role: 'MANAGER', pin: '8524' });
-    const staffBody = await staff.json();
-    const invitation = await post(`/api/v1/staff/${staffBody.data?.id}/google-invitations`, { email: inviteEmail });
-    return { staff: staff.status, invitation: invitation.status, body: await invitation.json() };
-  }, email);
+    let id = staffId;
+    let staffStatus = 200;
+    if (!id) {
+      const staff = await post('/api/v1/staff', { name: `Manajer ${Math.random().toString(36).slice(2, 6)}`, role: 'MANAGER', pin: '8524' });
+      staffStatus = staff.status;
+      id = (await staff.json()).data?.id;
+    }
+    const invitation = await post(`/api/v1/staff/${id}/google-invitations`, { email: inviteEmail });
+    return { staff: staffStatus, staffId: id as string, invitation: invitation.status, body: await invitation.json() };
+  }, { inviteEmail: email, staffId: existingStaffId });
   expect(result.staff).toBe(200);
   expect(result.invitation).toBe(200);
   const url = result.body.data.url as string;
   expect(url.startsWith(`${CENTRAL}/undangan/`)).toBe(true);
-  return url;
+  return { url, staffId: result.staffId };
 }
 
-// Tenant hasil pendaftaran mandiri belum punya subscription (paket trial belum diputuskan pemilik produk),
-// sehingga menambah staf di sana gagal; undangan diuji di tenant seed `kopisore` yang punya subscription.
-const INVITE_TENANT = 'kopisore';
-
+// Undangan memakai tenant hasil pendaftaran mandiri (Starter: OWNER + 1 staf); tanpa penautan lewat SQL.
 test.describe('undangan staf', () => {
-  let owner: { context: BrowserContext; page: Page };
+  let ownerA: { context: BrowserContext; page: Page };
+  let ownerB: { context: BrowserContext; page: Page };
+  let spareStaffB = '';
+  let spareEmailB = '';
   let usedUrl = '';
-  let tenantName = '';
 
   test.beforeAll(async ({ browser }) => {
-    tenantName = sql(`SELECT name FROM tenants WHERE slug = '${INVITE_TENANT}'`);
-    sql(`INSERT INTO staff_google_identities (id, tenant_id, staff_id, identity_id)
-      SELECT gen_random_uuid(), s.tenant_id, s.id, g.id FROM staff s JOIN tenants t ON t.id = s.tenant_id
-      JOIN google_identities g ON g.google_sub = '${OWNER.sub}'
-      WHERE t.slug = '${INVITE_TENANT}' AND s.role = 'OWNER' AND s.is_active ORDER BY s.created_at LIMIT 1`);
     await useIdentity(OWNER);
-    owner = await googleLoginToTenant(browser, INVITE_TENANT);
+    ownerA = await googleLoginToTenant(browser, SLUG_A);
+    ownerB = await googleLoginToTenant(browser, SLUG_B);
   });
-  test.afterAll(async () => owner.context.close());
+  test.afterAll(async () => {
+    await ownerA.context.close();
+    await ownerB.context.close();
+  });
 
-  test('undangan: email cocok berhasil', async ({ browser }) => {
+  test('undangan: tenant baru -> tambah staf -> undangan -> terima dengan Google lain -> staf login dengan Google', async ({ browser }) => {
     const invitee = { sub: `e2e-invitee-${randomUUID()}`, email: `rina-${randomUUID().slice(0, 6)}@example.com` };
-    usedUrl = await createInvitation(owner.page, invitee.email);
+    usedUrl = (await createInvitation(ownerA.page, invitee.email)).url;
     await useIdentity(invitee);
     const { context, page } = await fresh(browser);
     const response = await page.goto(usedUrl);
@@ -211,17 +214,26 @@ test.describe('undangan staf', () => {
     expect(await page.locator('script[src]').evaluateAll((nodes) =>
       nodes.map((node) => (node as HTMLScriptElement).src).filter((src) => !src.startsWith(location.origin)),
     )).toEqual([]);
-    await expect(page.getByTestId('invitation-tenant')).toHaveText(tenantName);
+    await expect(page.getByTestId('invitation-tenant')).toHaveText('Usaha E2E');
     await expect(page.getByTestId('invitation-email')).toHaveText(invitee.email);
     await expect(page.getByTestId('invitation-staff')).toContainText('Manajer');
     await page.getByTestId('invitation-confirm').click();
-    await waitForTenantHome(page, INVITE_TENANT);
-    expectCleanTenantUrl(page, INVITE_TENANT, [invitee.sub]);
+    await waitForTenantHome(page, SLUG_A);
+    expectCleanTenantUrl(page, SLUG_A, [invitee.sub]);
     await context.close();
+
+    const login = await googleLoginToTenant(browser, SLUG_A);
+    expectCleanTenantUrl(login.page, SLUG_A, [invitee.sub]);
+    const me = await login.page.evaluate(async () => (await (await fetch('/api/v1/auth/me')).json()).data);
+    expect(me.role).toBe('MANAGER');
+    await login.context.close();
   });
 
   test('undangan: email tidak cocok menampilkan galat', async ({ browser }) => {
-    const url = await createInvitation(owner.page, `diundang-${randomUUID().slice(0, 6)}@example.com`);
+    spareEmailB = `diundang-${randomUUID().slice(0, 6)}@example.com`;
+    const created = await createInvitation(ownerB.page, spareEmailB);
+    spareStaffB = created.staffId;
+    const url = created.url;
     await useIdentity({ sub: `e2e-other-${randomUUID()}`, email: `lain-${randomUUID().slice(0, 6)}@example.com` });
     const { context, page } = await fresh(browser);
     await page.goto(url);
@@ -232,7 +244,8 @@ test.describe('undangan staf', () => {
   });
 
   test('undangan: kedaluwarsa menampilkan galat', async ({ browser }) => {
-    const url = await createInvitation(owner.page, `kedaluwarsa-${randomUUID().slice(0, 6)}@example.com`);
+    // Staf cadangan B (batas Starter) diundang ulang dengan email yang sama; undangan baru membatalkan yang lama.
+    const { url } = await createInvitation(ownerB.page, spareEmailB, spareStaffB);
     const token = new URL(url).pathname.split('/').pop() ?? '';
     const hash = createHash('sha256').update(token).digest('hex');
     expect(sql(`WITH updated AS (UPDATE staff_invitations SET expires_at = now() - interval '1 minute' WHERE token_hash = '${hash}' RETURNING 1) SELECT count(*) FROM updated`)).toBe('1');
