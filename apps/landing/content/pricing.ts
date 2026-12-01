@@ -6,6 +6,14 @@ export const pricingContent = {
   popularPlanCode: 'GROWTH',
   popularLabel: 'Paling populer',
   plans: {
+    USAHA: {
+      priceAmount: 50_000,
+      pricePlaceholder: 'Rp50.000',
+      period: '/bulan per usaha',
+      target: 'Daftar sendiri: trial 14 hari, semua fitur, tanpa batas. Tiap usaha tambahan Rp50.000/bulan.',
+      cta: 'Daftar',
+      coreFeatures: ['Kasir / POS', 'Inventori', 'Laporan dasar'],
+    },
     STARTER: {
       priceAmount: null,
       pricePlaceholder: 'ISI SENDIRI',

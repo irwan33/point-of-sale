@@ -833,6 +833,20 @@ export interface RevenuePoint {
   orderCount: number;
 }
 
+export interface BusinessesRevenue {
+  totalToday: number;
+  totalMonth: number;
+  businesses: Array<{
+    slug: string;
+    name: string;
+    current: boolean;
+    outlets: number;
+    revenueToday: number;
+    revenueMonth: number;
+    paidToday: number;
+  }>;
+}
+
 export interface RevenueSeries {
   daily: RevenuePoint[];
   monthly: RevenuePoint[];

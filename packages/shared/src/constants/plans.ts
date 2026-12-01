@@ -11,6 +11,17 @@ export interface PlanCatalogEntry {
 }
 
 export const PLAN_CATALOG = [
+  // Paket pendaftaran mandiri (keputusan pemilik 2026-12-01): Rp50.000 per usaha, semua fitur, tanpa batas.
+  // shortcut: maxOutlets 100 = batas tertinggi editor paket admin (kolom wajib angka); naikkan bila perlu.
+  {
+    code: 'USAHA',
+    name: 'Per Usaha',
+    price: 50_000,
+    maxOutlets: 100,
+    maxStaff: null,
+    maxProducts: null,
+    features: ['hpp', 'qr', 'kds', 'web', 'crm', 'exp'],
+  },
   {
     code: 'STARTER',
     name: 'Starter',

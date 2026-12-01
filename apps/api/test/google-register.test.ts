@@ -4,7 +4,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import { buildApp } from '../src/app';
 import { resetEnvCache } from '../src/env';
-import { clearEntitlementsCache } from '../src/lib/entitlements';
+import { clearEntitlementsCache, getEntitlements } from '../src/lib/entitlements';
 import { verifyPin } from '../src/lib/password';
 import { prismaAdmin } from '../src/lib/prisma';
 import { FakeOidcProvider } from './oidc/fake-provider';
@@ -172,7 +172,7 @@ describe('registrasi tenant dengan Google', () => {
     expect(await prismaAdmin.handoffCode.count({ where: { tenantId: tenant.id } })).toBe(1);
   });
 
-  it('tenant hasil pendaftaran punya subscription Starter TRIAL 14 hari dan POST /staff berhasil', async () => {
+  it('tenant hasil pendaftaran punya subscription Per Usaha TRIAL 14 hari dan POST /staff berhasil', async () => {
     const { token } = await createDraft();
     const slug = newSlug('sub');
     expect((await register(validPayload(token, slug))).statusCode).toBe(302);
@@ -180,7 +180,7 @@ describe('registrasi tenant dengan Google', () => {
       where: { slug },
       include: { subscription: { include: { plan: true } } },
     });
-    expect(tenant.subscription?.plan.code).toBe('STARTER');
+    expect(tenant.subscription?.plan.code).toBe('USAHA');
     expect(tenant.subscription?.currentPeriodEnd?.getTime()).toBe(tenant.trialEndsAt?.getTime());
     expect(Math.round(((tenant.trialEndsAt?.getTime() ?? 0) - tenant.createdAt.getTime()) / 86_400_000)).toBe(14);
     const owner = await prismaAdmin.staff.findFirstOrThrow({ where: { tenantId: tenant.id, role: 'OWNER' } });
@@ -201,18 +201,16 @@ describe('registrasi tenant dengan Google', () => {
     expect(created.statusCode).toBe(200);
   });
 
-  it('tenant trial memakai batas staf Growth: menambah dan mengundang staf sampai batas, lalu ditolak', async () => {
+  it('paket Per Usaha Rp50.000: trial dan sesudahnya semua fitur aktif, staf dan produk tanpa batas', async () => {
     const { token } = await createDraft();
-    const slug = newSlug('growth');
+    const slug = newSlug('usaha');
     expect((await register(validPayload(token, slug))).statusCode).toBe(302);
     const tenant = await prismaAdmin.tenant.findUniqueOrThrow({
       where: { slug },
-      include: { subscription: { include: { plan: true, trialPlan: true } } },
+      include: { subscription: { include: { plan: true } } },
     });
-    expect(tenant.subscription?.plan.code).toBe('STARTER');
-    expect(tenant.subscription?.trialPlan?.code).toBe('GROWTH');
-    const limit = tenant.subscription?.trialPlan?.maxStaff ?? 0;
-    expect(limit).toBeGreaterThan(tenant.subscription?.plan.maxStaff ?? 0);
+    expect(tenant.status).toBe('TRIAL');
+    expect(Number(tenant.subscription?.plan.price)).toBe(50_000);
     const owner = await prismaAdmin.staff.findFirstOrThrow({ where: { tenantId: tenant.id, role: 'OWNER' } });
     const headers = {
       host: `${slug}.localhost`,
@@ -225,38 +223,23 @@ describe('registrasi tenant dengan Google', () => {
         sv: owner.sessionVersion,
       })}`,
     };
-    const pins = ['7395', '8406', '9517', '6284', '5173', '4062', '3951', '2840'];
-    const addStaff = (index: number) =>
-      app.inject({
-        method: 'POST',
-        url: '/api/v1/staff',
-        headers,
-        payload: { name: `Manajer ${index}`, role: 'MANAGER', pin: pins[index] },
-      });
-
-    for (let index = 0; index < limit - 1; index += 1) {
-      const created = await addStaff(index);
+    const check = async () => {
+      clearEntitlementsCache(tenant.id);
+      const entitlements = await getEntitlements(tenant.id);
+      expect(Object.values(entitlements.features).every(Boolean)).toBe(true);
+      expect(entitlements.limits).toMatchObject({ staff: null, products: null });
+    };
+    await check();
+    // Lebih banyak dari batas Growth lama (6 staf) tetap diterima.
+    const pins = ['7395', '8406', '9517', '6284', '5173', '4062', '3951'];
+    for (const [index, pin] of pins.entries()) {
+      const created = await app.inject({ method: 'POST', url: '/api/v1/staff', headers, payload: { name: `Manajer ${index}`, role: 'MANAGER', pin } });
       expect(created.statusCode).toBe(200);
-      const invited = await app.inject({
-        method: 'POST',
-        url: `/api/v1/staff/${created.json().data.id}/google-invitations`,
-        headers,
-        payload: { email: `manajer${index}-${slug}@example.com` },
-      });
-      expect(invited.statusCode).toBe(200);
     }
-    expect(await prismaAdmin.staff.count({ where: { tenantId: tenant.id, isActive: true } })).toBe(limit);
-    const over = await addStaff(limit - 1);
-    expect(over.statusCode).toBe(403);
-    expect(over.json().error.code).toBe('PLAN_LIMIT');
-    expect(over.json().error.details.limit).toBe(limit);
-
-    // Setelah trial berakhir batas kembali ke paket langganan (Starter).
+    expect(await prismaAdmin.staff.count({ where: { tenantId: tenant.id, isActive: true } })).toBe(8);
+    // Setelah trial berakhir tetap paket yang sama (Rp50.000 per usaha, tanpa batas).
     await prismaAdmin.tenant.update({ where: { id: tenant.id }, data: { trialEndsAt: new Date(Date.now() - 1_000) } });
-    clearEntitlementsCache(tenant.id);
-    const afterTrial = await addStaff(limit);
-    expect(afterTrial.statusCode).toBe(403);
-    expect(afterTrial.json().error.details.limit).toBe(tenant.subscription?.plan.maxStaff);
+    await check();
   });
 
   it('menolak slug tenant yang sudah digunakan tanpa efek samping', async () => {

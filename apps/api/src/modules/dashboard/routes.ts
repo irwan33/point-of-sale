@@ -1,8 +1,9 @@
 import { ACTIVE_ORDER_STATUSES, TIMEZONE_IANA } from '@pos/shared';
 
 import { whyProductNotReady } from '../../lib/catalog';
+import { forbidden } from '../../lib/errors';
 import { success } from '../../lib/http';
-import { prisma } from '../../lib/prisma';
+import { prisma, prismaAdmin } from '../../lib/prisma';
 import { orderInclude, productInclude } from '../../lib/query-types';
 import {
   serializeIngredient,
@@ -10,8 +11,9 @@ import {
   serializeOrderSummary,
 } from '../../lib/serialization';
 import { getStoreContext, getStoreTimezone } from '../../lib/store';
-import { addDays, startOfLocalDay, timezoneOffsetMinutes, todayRange } from '../../lib/time';
+import { addDays, startOfLocalDay, timezoneOffsetMinutes, todayRange, toTimezoneCode } from '../../lib/time';
 import type { AppInstance } from '../../types';
+import { loadTenantMemberships } from '../auth/google-tenant-picker';
 
 
 function startOfLocalMonth(
@@ -49,6 +51,56 @@ function monthlyLabel(year: number, monthIndex: number): string {
 }
 
 export async function dashboardRoutes(app: AppInstance): Promise<void> {
+  // Omset hari ini dan bulan ini untuk semua usaha milik pemilik: usaha tempat akun yang sama (tautan identitas) menjadi OWNER aktif.
+  app.get(
+    '/dashboard/businesses',
+    {
+      preHandler: [app.authenticate],
+      schema: { tags: ['Dashboard'], summary: 'Omset semua usaha milik pemilik', security: [{ bearerAuth: [] }] },
+    },
+    async (request, reply) => {
+      reply.header('cache-control', 'no-store');
+      const { sub, tenantId, role } = request.user;
+      if (role !== 'OWNER') throw forbidden('Ringkasan semua usaha hanya untuk pemilik.');
+      const link = await prismaAdmin.staffGoogleIdentity.findFirst({ where: { staffId: sub, tenantId }, select: { identityId: true } });
+      const owned = link ? await loadTenantMemberships(link.identityId) : [];
+      const tenantIds = new Set([tenantId, ...owned.filter((item) => item.roles.some((entry) => entry.role === 'OWNER')).map((item) => item.tenantId)]);
+      const tenants = await prismaAdmin.tenant.findMany({
+        where: { id: { in: [...tenantIds] } },
+        select: { id: true, slug: true, name: true, stores: { where: { isActive: true }, select: { id: true, timezone: true } } },
+      });
+      const now = new Date();
+      const businesses = await Promise.all(
+        tenants.map(async (tenant) => {
+          let revenueToday = 0;
+          let revenueMonth = 0;
+          let paidToday = 0;
+          for (const store of tenant.stores) {
+            const timezone = toTimezoneCode(store.timezone);
+            const today = todayRange(timezone, now);
+            const shifted = new Date(now.getTime() + timezoneOffsetMinutes(timezone) * 60_000);
+            const monthStart = startOfLocalMonth(shifted.getUTCFullYear(), shifted.getUTCMonth(), timezone);
+            const paid = { storeId: store.id, paymentStatus: 'PAID', status: { not: 'CANCELLED' } } as const;
+            const [day, month] = await Promise.all([
+              prismaAdmin.order.aggregate({ where: { ...paid, createdAt: today }, _sum: { total: true }, _count: true }),
+              prismaAdmin.order.aggregate({ where: { ...paid, createdAt: { gte: monthStart, lt: today.lt } }, _sum: { total: true } }),
+            ]);
+            revenueToday += Number(day._sum.total ?? 0);
+            paidToday += day._count;
+            revenueMonth += Number(month._sum.total ?? 0);
+          }
+          return { slug: tenant.slug, name: tenant.name, current: tenant.id === tenantId, outlets: tenant.stores.length, revenueToday, revenueMonth, paidToday };
+        }),
+      );
+      businesses.sort((a, b) => Number(b.current) - Number(a.current) || a.name.localeCompare(b.name, 'id'));
+      return success({
+        totalToday: businesses.reduce((sum, item) => sum + item.revenueToday, 0),
+        totalMonth: businesses.reduce((sum, item) => sum + item.revenueMonth, 0),
+        businesses,
+      });
+    },
+  );
+
   app.get(
     '/dashboard',
     {

@@ -21,6 +21,7 @@ import { FeatureNotice } from '@/components/staff/feature-notice';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import { useAuth } from '@/components/providers/auth-provider';
+import { BusinessesOverview } from '@/components/staff/businesses-overview';
 import { OrderDetailModal } from '@/components/staff/order-detail-modal';
 import { apiFetch, getApiErrorMessage } from '@/lib/api';
 import { hasFeature, useEntitlements } from '@/lib/entitlements';
@@ -268,6 +269,7 @@ export default function HomePage() {
         ))}
       </div>
 
+      {staff?.role === 'OWNER' && <BusinessesOverview />}
       <RevenueOverview />
 
       {variant === 'FOKUS' && (

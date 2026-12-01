@@ -16,8 +16,9 @@ const SETUP_TOKEN_DAYS = 7;
 // Keputusan pemilik 2026-12-01: pendaftaran mandiri = Starter, TRIAL 14 hari, tanpa kartu,
 // dengan batas setara Growth selama trial.
 export const TRIAL_DAYS = 14;
-export const SELF_SIGNUP_PLAN_CODE = 'STARTER';
-export const SELF_SIGNUP_TRIAL_PLAN_CODE = 'GROWTH';
+// Pendaftaran mandiri dan tambah usaha: paket Per Usaha (Rp50.000/usaha); trial 14 hari memakai paket yang sama (tanpa batas, semua fitur).
+export const SELF_SIGNUP_PLAN_CODE = 'USAHA';
+export const SELF_SIGNUP_TRIAL_PLAN_CODE = 'USAHA';
 
 export function normalizeTenantSlug(input: string): string {
   return input

@@ -33,7 +33,7 @@ for (const width of [360, 1280]) {
     await expect(
       page.getByRole('heading', { level: 2, name: 'Pilih paket sesuai tahap operasional kafe.' }),
     ).toBeVisible();
-    await expect(page.locator('article[data-plan-code]')).toHaveCount(3);
+    await expect(page.locator('article[data-plan-code]')).toHaveCount(plans.length);
     await expect(page.getByRole('table', { name: 'Perbandingan fitur' })).toBeVisible();
     await expect(page.getByText('Paling populer')).toBeVisible();
 
