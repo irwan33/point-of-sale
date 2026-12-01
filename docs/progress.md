@@ -423,3 +423,8 @@
 - Perilaku yang dimaksud: balapan khusus dev antara build watch `@pos/shared` (membersihkan `dist` sebelum menulis ulang) dan API dev yang mengimpor `@pos/shared/dist` pada saat yang sama; hanya terjadi di `pnpm dev` pertama tanpa `dist`, tidak memengaruhi build produksi, dan tidak terkait batas laju atau state. Tetap tidak diubah (di luar daftar).
 - State yang hanya di memori (hilang saat restart, tidak dibagi antar instance) didaftar lengkap di `docs/launch-checklist.md` bagian "Syarat peluncuran: state yang hanya di memori proses API": rate-limit global dan per rute (`@fastify/rate-limit` tanpa store), PIN per IP, start OAuth per IP, registrasi per IP/email/slug, newsletter per IP, cache entitlements 30 detik, job billing per instance.
 - Hanya dokumen; kode sama dengan `5f713c6` (pagar root terakhir hijau, API 399).
+
+### Butir 8 — Daftar periksa peluncuran
+- `docs/launch-checklist.md` ditulis ulang: "Sebelum pengguna pertama" (status butir 1–7 + langkah pemilik, termasuk pemasangan Turnstile yang kini memblokir start produksi dengan Google aktif dan kueri pemeriksaan tenant tanpa subscription), "Ditunda sebelum peluncuran umum" (tautan email, 2FA admin, pemulihan dua admin, PIN step-up, keluar dari semua perangkat), dan bagian state di memori dari butir 7.
+- Butir lama "paket trial" dan "callback ditolak di produksi (`assertTemporaryCallbackAllowed`)" dihapus karena selesai di butir 1 dan 5.
+- Hanya dokumen; kode sama dengan `5f713c6`.

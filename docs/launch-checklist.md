@@ -1,29 +1,37 @@
 # Daftar Periksa Peluncuran
 
-## Ditunda sebelum peluncuran umum (wajib selesai, dengan alasan)
-- Paket trial untuk pendaftaran mandiri (keputusan pemilik): tenant hasil `/daftar/usaha` belum mendapat baris `subscriptions`, sehingga menambah staf di tenant itu gagal 500; tentukan paket dan lama trial, lalu registrasi membuat subscription seperti pembuatan tenant oleh admin.
-- Callback Google masih ditolak di produksi (`assertTemporaryCallbackAllowed`); alur browser dan E2E (`pnpm test:e2e:google`, 13 lulus) sudah ada, pembukaan di produksi menunggu butir paket trial di atas dan persetujuan pemilik.
-- Tautan email (Tugas 9a): tabel `email_login_tokens`, antarmuka pengirim email, dan pengiriman undangan lewat email belum dibuat; saat ini undangan hanya disalin manual (D1).
-- 2FA admin (Tugas 9b) dan pemulihan OWNER dua admin (Tugas 9c) belum dibuat; tindakan admin sensitif belum dilindungi step-up.
-- Penyedia CAPTCHA nyata (Cloudflare Turnstile) belum dipasang; produksi menolak start tanpa `CAPTCHA_SECRET` dan menolak CAPTCHA palsu.
-- Tutup periode dan kas fisik belum meminta PIN (hanya buka ulang periode); dokumen §5 mewajibkannya.
-- Endpoint "keluar dari semua perangkat" belum ada (D3 menyebutnya).
-- Advisory dependensi dari audit Fase A (jspdf, xlsx, zod, postcss, glob, Prisma tooling) belum diputuskan.
-- Konten landing masih berisi placeholder (`ISI SENDIRI`, `EMAIL_ANDA`, `NOMOR_TELEPON`); `LANDING_STRICT=1` gagal sampai diisi.
+## Sebelum pengguna pertama
+Sudah selesai di kode (tugas penutup 2026-12-01), tinggal diverifikasi di lingkungan produksi:
+- Butir 1: tenant dari `/daftar/usaha` dan dari admin dibuat lewat satu fungsi `createTenant` dan selalu punya subscription (pendaftaran mandiri: Starter, TRIAL 14 hari, keputusan D6); `POST /staff` di tenant hasil pendaftaran berhasil.
+- Butir 2: tenant lama tanpa subscription membalas 402 `subscription_required`, bukan 500. Sebelum peluncuran, periksa data produksi: `SELECT id, slug FROM tenants t WHERE NOT EXISTS (SELECT 1 FROM subscriptions s WHERE s.tenant_id = t.id)` harus kosong, atau buat subscription lewat admin.
+- Butir 3: E2E `pnpm test:e2e:google` (14 tes) tanpa penautan lewat SQL; jalankan ulang terhadap build rilis.
+- Butir 4: OWNER/MANAGER yang login dengan PIN dapat menautkan Google di Pengaturan > Akun saya; minta OWNER tenant lama menautkan Google sebelum PIN dianggap cadangan.
+- Butir 5: produksi dengan `GOOGLE_LOGIN_ENABLED=true` menolak start tanpa `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, `AUTH_CENTRAL_URL`, `BASE_DOMAIN`, dan verifier CAPTCHA sungguhan; penyedia/pengirim palsu ditolak; `SELF_SIGNUP_ENABLED` default `false`.
+- Butir 6: endpoint pusat yang mengubah data menolak Origin asing dan `Origin: null`; `AUTH_CENTRAL_URL` produksi harus sama persis dengan origin yang dilihat browser (skema + host, tanpa garis miring).
+- Butir 7: lihat "Syarat peluncuran: state yang hanya di memori proses API" di bawah; jalankan satu instance API atau pindahkan batas laju ke penyimpanan bersama.
 
-## Yang harus pemilik lakukan sebelum pengguna pertama
+Yang harus pemilik lakukan:
+- Pasang verifier CAPTCHA sungguhan (Cloudflare Turnstile): saat ini `createCaptchaVerifier` produksi selalu galat, sehingga API dengan `GOOGLE_LOGIN_ENABLED=true` tidak mau start (butir 5); butuh persetujuan pemilik dan `CAPTCHA_SECRET`.
 - Google Cloud: buat project khusus LOKA, pisahkan kredensial dev dan produksi, tetapkan pemilik akun dan siapa yang boleh mengubah kredensial.
 - Layar persetujuan OAuth: tipe External, nama aplikasi, logo, email dukungan, homepage, URL kebijakan privasi dan syarat layanan; scope hanya `openid`, `email`, `profile`.
 - Domain: verifikasi domain pusat di Google Search Console dan daftarkan sebagai authorized domain; subdomain tenant tidak perlu didaftarkan.
 - Redirect URI: dev `http://localhost:<port>/api/v1/auth/google/callback`; produksi `https://auth.<BASE_DOMAIN>/api/v1/auth/google/callback`; tanpa wildcard.
 - DNS: rekam A/AAAA untuk apex, `auth.`, `admin.`, dan wildcard `*.<BASE_DOMAIN>` ke reverse proxy; sertifikat TLS wildcard (DNS-01) untuk subdomain tenant.
-- Variabel lingkungan produksi lewat secret manager: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, `AUTH_CENTRAL_URL`, `BASE_DOMAIN`, `NEXT_PUBLIC_BASE_DOMAIN` (build web/admin/landing gagal bila kosong), `JWT_SECRET`, `ADMIN_JWT_SECRET`, `CAPTCHA_SECRET`, `FAKE_CAPTCHA=false`, `FAKE_OIDC_PROVIDER=false`, `FAKE_EMAIL_SENDER=false`.
-- Teks kebijakan privasi dan syarat layanan final (UU PDP: retensi `auth_events` 180 hari, log email 30 hari, draf registrasi 24 jam) dan nomor versinya untuk `consent_records`.
-- Penyedia email transaksional (Amazon SES atau Resend): alamat pengirim, SPF/DKIM/DMARC, batas laju; diperlukan untuk Tugas 9a.
-- `SELF_SIGNUP_ENABLED` default `false`; nyalakan di produksi hanya setelah butir paket trial selesai.
+- Variabel lingkungan produksi lewat secret manager: `GOOGLE_LOGIN_ENABLED=true`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, `AUTH_CENTRAL_URL`, `BASE_DOMAIN`, `NEXT_PUBLIC_BASE_DOMAIN` (build web/admin/landing gagal bila kosong), `JWT_SECRET`, `ADMIN_JWT_SECRET`, `CAPTCHA_SECRET`, `FAKE_CAPTCHA=false`, `FAKE_OIDC_PROVIDER=false`, `FAKE_EMAIL_SENDER=false`.
+- `SELF_SIGNUP_ENABLED`: biarkan `false` sampai Turnstile terpasang dan pemilik menyetujui pendaftaran mandiri.
+- Teks kebijakan privasi dan syarat layanan final (UU PDP: retensi `auth_events` 180 hari, log email 30 hari, draf registrasi 24 jam) dan nomor versinya untuk `consent_records` (`apps/web/lib/legal.ts`).
+- Konten landing masih berisi placeholder (`ISI SENDIRI`, `EMAIL_ANDA`, `NOMOR_TELEPON`); `LANDING_STRICT=1` gagal sampai diisi.
 - Uji login sungguhan di localhost: isi `GOOGLE_CLIENT_ID` dan `GOOGLE_CLIENT_SECRET` dev di `.env` lokal (tidak di-commit), tambahkan akun sebagai test user selama status Testing, jalankan `pnpm dev` + `pnpm dev:proxy`, buka `http://localhost:3000/api/v1/auth/google/start?mode=REGISTER`, pastikan callback valid dan handoff ke `http://<tenant>.localhost:3000`.
-- Setelah semua butir "ditunda" selesai: publish aplikasi OAuth ke Production dan selesaikan verifikasi branding bila diminta Google.
 - Jadwalkan `pnpm --filter @pos/api cleanup:auth` (lihat `docs/auth-cleanup.md`) dan cadangan database (`docs/backup-restore.md`).
+- Putuskan advisory dependensi dari audit Fase A (jspdf, xlsx, zod, postcss, glob, Prisma tooling).
+- Setelah semua butir di atas: publish aplikasi OAuth ke Production dan selesaikan verifikasi branding bila diminta Google.
+
+## Ditunda sebelum peluncuran umum
+- Tautan email (Tugas 9a): tabel `email_login_tokens`, antarmuka pengirim email, login lewat tautan email, perubahan email staf (D4), dan pengiriman undangan lewat email belum dibuat; undangan saat ini disalin manual (D1). Butuh penyedia email transaksional (Amazon SES atau Resend) dengan SPF/DKIM/DMARC.
+- 2FA admin (Tugas 9b): `admin_mfa_credentials` belum dibuat; tindakan admin sensitif belum dilindungi step-up.
+- Pemulihan OWNER dengan dua admin (Tugas 9c): belum ada alur pemulihan bila OWNER kehilangan semua metode login.
+- PIN step-up: tutup periode dan kas fisik belum meminta PIN (hanya buka ulang periode); dokumen §5 mewajibkannya.
+- Keluar dari semua perangkat: endpoint belum ada; D3 menyebut kenaikan `session_version` untuk ini.
 
 ## Syarat peluncuran: state yang hanya di memori proses API
 Semua di bawah hilang saat API di-restart dan tidak dibagi antar instance; dengan N instance, batas efektif menjadi N kali lipat dan restart mereset hitungan. Sebelum menjalankan lebih dari satu instance (atau bila restart sering), pindahkan ke penyimpanan bersama (mis. Redis untuk `@fastify/rate-limit`, atau tabel Postgres) atau jalankan satu instance saja.
