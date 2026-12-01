@@ -1,10 +1,16 @@
-import { createHash, createHmac } from 'node:crypto';
+import { createHash, createHmac, randomBytes } from 'node:crypto';
 
-import { ownerPinSchema, RESERVED_TENANT_SLUGS } from '@pos/shared';
+import { ownerPinSchema, registerAccountSchema, RESERVED_TENANT_SLUGS } from '@pos/shared';
 import { z } from 'zod';
 
 import { getEnv } from '../../env';
-import { REGISTRATION_DRAFT_COOKIE, hasForeignOrigin, serializeCentralCookie } from '../../lib/browser-auth';
+import { hashPassword } from '../../lib/account-password';
+import {
+  REGISTRATION_DRAFT_COOKIE,
+  REGISTRATION_DRAFT_COOKIE_SECONDS,
+  hasForeignOrigin,
+  serializeCentralCookie,
+} from '../../lib/browser-auth';
 import { createCaptchaVerifier } from '../../lib/captcha';
 import { badRequest, conflict, forbidden, notFound, rateLimited } from '../../lib/errors';
 import { hashPin } from '../../lib/password';
@@ -21,10 +27,16 @@ import {
 import { buildTenantHandoffUrl } from '../../lib/tenant-url';
 import type { AppInstance } from '../../types';
 
+import { sendVerification } from './password';
+
 const REGISTRATION_WINDOW_MS = 15 * 60_000;
 const REGISTRATION_MAX_ATTEMPTS = 5;
 const ipAttempts = new Map<string, { count: number; resetAt: number }>();
 const emailAttempts = new Map<string, { count: number; resetAt: number }>();
+const accountAttempts = new Map<string, { count: number; resetAt: number }>();
+
+/** Akun password yang belum dibuat: disimpan di draf dan baru menjadi identitas saat usaha dibuat. */
+type PendingAccount = { username: string; email: string; passwordHash: string };
 
 const registerSchema = z.object({
   draftToken: z.string().trim().min(20).max(200).optional(),
@@ -111,6 +123,49 @@ export async function googleRegisterRoutes(app: AppInstance): Promise<void> {
     return success(taken ? { available: false, reason: 'taken' } : { available: true });
   });
 
+  // Langkah 1 pendaftaran tanpa Google: username + email + password -> draf -> /daftar/usaha (langkah sama dengan Google).
+  app.post(
+    '/public/register/password',
+    { schema: { tags: ['Public'], summary: 'Daftar akun username/email + password' }, bodyLimit: 2048 },
+    async (request, reply) => {
+      const env = getEnv();
+      if (!env.SELF_SIGNUP_ENABLED) throw notFound('Pendaftaran mandiri tidak tersedia.');
+      if (hasForeignOrigin(request, env.AUTH_CENTRAL_URL)) throw forbidden();
+      reply.header('cache-control', 'no-store');
+      const parsed = registerAccountSchema.safeParse(request.body);
+      if (!parsed.success) {
+        const issue = parsed.error.issues[0];
+        throw badRequest(issue?.message ?? 'Data akun tidak valid.', { field: issue?.path[0] });
+      }
+      assertRateLimit(accountAttempts, request.ip);
+      const { username, email, password } = parsed.data;
+      // Satu orang satu akun: email yang sudah dipakai identitas mana pun (Google atau password) ditolak.
+      const [usernameTaken, emailTaken] = await Promise.all([
+        prismaAdmin.googleIdentity.count({ where: { username } }),
+        prismaAdmin.googleIdentity.count({ where: { email: { equals: email, mode: 'insensitive' } } }),
+      ]);
+      if (usernameTaken) throw conflict('Username sudah dipakai.', { field: 'username' });
+      if (emailTaken) throw conflict('Email sudah terdaftar. Silakan masuk atau gunakan Lupa password.', { field: 'email' });
+
+      const account: PendingAccount = { username, email, passwordHash: await hashPassword(password) };
+      const draftToken = randomBytes(32).toString('base64url');
+      const issuedAt = new Date();
+      await prismaAdmin.registrationDraft.create({
+        data: {
+          tokenHash: createHash('sha256').update(draftToken).digest('hex'),
+          email,
+          data: { account },
+          createdAt: issuedAt,
+          expiresAt: new Date(issuedAt.getTime() + REGISTRATION_DRAFT_COOKIE_SECONDS * 1000),
+        },
+      });
+      reply.header(
+        'set-cookie',
+        serializeCentralCookie(REGISTRATION_DRAFT_COOKIE, draftToken, REGISTRATION_DRAFT_COOKIE_SECONDS, cookiesAreSecure()),
+      );
+      return success({ redirectUrl: '/daftar/usaha' });
+    },
+  );
 
   app.post(
     '/public/register/google',
@@ -171,8 +226,11 @@ export async function googleRegisterRoutes(app: AppInstance): Promise<void> {
       const draft = await prismaAdmin.registrationDraft.findUnique({ where: { tokenHash } });
       if (!draft) throw badRequest('Sesi pendaftaran kedaluwarsa.');
       assertRateLimit(emailAttempts, draft.email.trim().toLowerCase());
-      const identityId = (draft.data as { identityId?: string } | null)?.identityId;
-      if (!identityId) throw badRequest('Identitas pendaftaran tidak ditemukan.');
+      const draftData = draft.data as { identityId?: string; account?: PendingAccount } | null;
+      // Draf akun password baru mendapat identityId saat usaha dibuat (lihat transaksi di bawah).
+      const identityId = draftData?.identityId;
+      const account = identityId ? undefined : draftData?.account;
+      if (!identityId && !account) throw badRequest('Identitas pendaftaran tidak ditemukan.');
 
       if (draft.consumedAt) {
         if (!draft.tenantId) throw conflict('Registrasi sebelumnya tidak dapat dipulihkan.');
@@ -208,10 +266,11 @@ export async function googleRegisterRoutes(app: AppInstance): Promise<void> {
               tx.tenant.findUnique({ where: { id: current.tenantId } }),
               tx.handoffCode.findUnique({ where: { codeHash } }),
             ]);
-            if (!tenant || !handoff || handoff.tenantId !== tenant.id || handoff.identityId !== identityId) {
+            const currentIdentityId = (current.data as { identityId?: string } | null)?.identityId;
+            if (!tenant || !handoff || handoff.tenantId !== tenant.id || handoff.identityId !== currentIdentityId) {
               throw conflict('Registrasi sebelumnya tidak dapat dipulihkan.');
             }
-            return tenant;
+            return { tenant, newAccount: null };
           }
 
           const plan = await tx.plan.findUniqueOrThrow({ where: { code: SELF_SIGNUP_PLAN_CODE } });
@@ -219,15 +278,29 @@ export async function googleRegisterRoutes(app: AppInstance): Promise<void> {
           const provisioning = await createTenant(tx, {
             name: body.name,
             slug,
-            ownerName: draft.email,
+            ownerName: account?.username ?? draft.email,
             planId: plan.id,
             trialPlanId: trialPlan.id,
             now: claimedAt,
           });
           const tenant = provisioning.tenant;
+          const ownerIdentity = account
+            ? await tx.googleIdentity.create({
+                data: {
+                  email: account.email,
+                  emailVerified: false,
+                  name: account.username,
+                  username: account.username,
+                  passwordHash: account.passwordHash,
+                  passwordUpdatedAt: claimedAt,
+                },
+              })
+            : null;
+          const ownerIdentityId = ownerIdentity?.id ?? identityId!;
+          // Hash password tidak disimpan lagi di draf setelah identitas dibuat.
           await tx.registrationDraft.update({
             where: { id: draft.id },
-            data: { tenantId: tenant.id },
+            data: { tenantId: tenant.id, data: { identityId: ownerIdentityId } },
           });
           await tx.staff.update({
             where: { id: provisioning.ownerId },
@@ -240,15 +313,15 @@ export async function googleRegisterRoutes(app: AppInstance): Promise<void> {
             },
           });
           await tx.staffGoogleIdentity.create({
-            data: { tenantId: tenant.id, staffId: provisioning.ownerId, identityId },
+            data: { tenantId: tenant.id, staffId: provisioning.ownerId, identityId: ownerIdentityId },
           });
           await tx.consentRecord.create({
-            data: { tenantId: tenant.id, identityId, consentVersion: body.consentVersion },
+            data: { tenantId: tenant.id, identityId: ownerIdentityId, consentVersion: body.consentVersion },
           });
           await tx.handoffCode.create({
             data: {
               codeHash,
-              identityId,
+              identityId: ownerIdentityId,
               staffId: provisioning.ownerId,
               tenantId: tenant.id,
               tenantSlug: tenant.slug,
@@ -257,18 +330,23 @@ export async function googleRegisterRoutes(app: AppInstance): Promise<void> {
           });
           await tx.authEvent.create({
             data: {
-              eventType: 'GOOGLE_REGISTRATION',
+              eventType: account ? 'PASSWORD_REGISTRATION' : 'GOOGLE_REGISTRATION',
               outcome: 'SUCCESS',
               tenantSlug: tenant.slug,
-              identityId,
+              identityId: ownerIdentityId,
               staffId: provisioning.ownerId,
             },
           });
-          return tenant;
+          return { tenant, newAccount: ownerIdentity };
         });
-        return redirectToTenant(result.slug);
+        if (result.newAccount) await sendVerification(result.newAccount).catch(() => false);
+        return redirectToTenant(result.tenant.slug);
       } catch (error) {
         if (isTenantSlugConflict(error)) throw conflict('Slug tenant sudah digunakan.', { field: 'slug' });
+        // Username/email direbut orang lain antara langkah 1 dan pembuatan usaha.
+        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+          throw conflict('Username atau email sudah dipakai akun lain. Daftar ulang dengan data lain.', { field: 'session' });
+        }
         throw error;
       }
     },

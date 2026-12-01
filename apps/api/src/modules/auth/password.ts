@@ -71,7 +71,7 @@ async function issueAccountToken(identity: { id: string; email: string }, purpos
   return token;
 }
 
-async function sendVerification(identity: { id: string; email: string }): Promise<boolean> {
+export async function sendVerification(identity: { id: string; email: string }): Promise<boolean> {
   const env = getEnv();
   let sender;
   try {

@@ -68,3 +68,12 @@ export const setAccountPasswordSchema = z
     password: passwordSchema,
   })
   .strict();
+
+/** Daftar akun baru dengan username/email + password (langkah 1 pendaftaran mandiri tanpa Google). */
+export const registerAccountSchema = z
+  .object({
+    username: usernameSchema,
+    email: z.string().trim().toLowerCase().email('Email tidak valid.').max(200),
+    password: passwordSchema,
+  })
+  .strict();

@@ -49,7 +49,7 @@ export default function HeroPage() {
           <div className={styles.actions}>
             {signup && (
               <a href={signup} className={styles.button} data-testid="signup-button">
-                Daftar dengan Google
+                Daftar sekarang
               </a>
             )}
             <a href={c.primaryCta.href} className={styles.button}>

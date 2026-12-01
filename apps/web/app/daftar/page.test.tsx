@@ -14,11 +14,12 @@ describe('halaman /daftar', () => {
     expect(() => DaftarPage()).toThrow(/NEXT_HTTP_ERROR_FALLBACK;404|NEXT_NOT_FOUND/);
   });
 
-  it('menampilkan tombol daftar Google bila flag true', () => {
+  it('menampilkan tombol daftar Google dan formulir akun bila flag true', () => {
     process.env.SELF_SIGNUP_ENABLED = 'true';
     render(DaftarPage());
     const button = screen.getByTestId('google-button');
     expect(button.textContent).toContain('Daftar dengan Google');
     expect(button.getAttribute('href')).toBe('/api/v1/auth/google/start?mode=REGISTER');
+    expect(screen.getByTestId('register-account-form')).toBeTruthy();
   });
 });

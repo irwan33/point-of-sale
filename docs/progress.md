@@ -499,3 +499,14 @@
 - Pagar root: lint 7/7, typecheck 7/7, build 6/6, test 7/7; API 443, Shared 103, Web 139, Admin 5, UI 5; total 695. `pnpm test:e2e:google`: 16 lulus (23,8 s).
 - MENUNGGU PEMILIK: penyedia email sungguhan (lupa password dan verifikasi email di produksi membalas 503 sampai dipasang); gambar referensi desain halaman masuk tidak terlampir di permintaan, tata letak mengikuti urutan dan gaya yang dijelaskan.
 - Penyimpangan: label memakai bahasa Indonesia agar konsisten dengan aplikasi (padanan label di PRD); satu PIN global tetap tidak dibuat (D7).
+
+## Daftar usaha dengan username/email + password (2026-12-01)
+
+- Alur: `/daftar` (Google ATAU username + email + password + konfirmasi) -> `/daftar/usaha` (nama, slug, PIN, persetujuan, Turnstile; sama dengan Google) -> tenant TRIAL + OWNER -> handoff ke subdomain. Setelahnya masuk di `/masuk` dengan username (email setelah diverifikasi). Keputusan D9 di `docs/login-google.md`.
+- API: `POST /public/register/password` di `google-register.ts`; identitas berpassword dibuat di transaksi pembuatan usaha, draf hanya menyimpan hash bcrypt lalu diganti `{identityId}`. Skema `registerAccountSchema` di shared. Landing: tombol "Daftar sekarang".
+- Tes: `register-password.test.ts` 4 (alur penuh + login username + klik ganda tanpa duplikat; username/email terpakai termasuk email akun Google; bentrok di antara langkah 1-2 -> 409 tanpa tenant; password lemah, Origin asing, batas laju 6/IP -> 429). Web: `register-account.test.tsx` 4, `daftar/page.test.tsx` diperbarui.
+- Mutasi: cek email terpakai dimatikan -> 1 merah; hash tidak dihapus dari draf -> 1 merah.
+- Pagar root: lint 7/7, typecheck 7/7, build 6/6, test 7/7; API 447, Shared 103, Web 143, Admin 5, UI 5; total 703. `pnpm test:e2e:google`: 16 lulus.
+- Bukti dev (curl): `POST /public/register/password` -> 200 `/daftar/usaha`; `POST /public/register/google` -> 200 handoff `smoke-usaha.localhost:3000`; `POST /auth/password/login` username -> 200 `/pilih-tenant` (data uji dihapus).
+- Penyimpangan: 409 per kolom membocorkan apakah email sudah terdaftar (dibatasi laju 5/15 menit per IP); dipilih agar pengguna diarahkan ke masuk/lupa password.
+- MENUNGGU PEMILIK: penyedia email sungguhan (verifikasi email); kunci Turnstile produksi.

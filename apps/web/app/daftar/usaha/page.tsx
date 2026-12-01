@@ -25,7 +25,7 @@ export default async function DaftarUsahaPage() {
         />
       ) : (
         <div role="alert" data-testid="draft-missing">
-          <p>Sesi pendaftaran kedaluwarsa atau sudah dipakai. Mulai lagi pendaftaran dengan Google.</p>
+          <p>Sesi pendaftaran kedaluwarsa atau sudah dipakai. Mulai lagi pendaftaran.</p>
           <Link href="/daftar">Kembali ke pendaftaran</Link>
         </div>
       )}
