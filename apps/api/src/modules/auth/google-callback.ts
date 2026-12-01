@@ -154,19 +154,41 @@ async function acceptInvitation(input: {
       });
       if (claimed.count !== 1) throw new InvitationRace();
       const name = typeof input.claims.name === 'string' ? input.claims.name : email;
-      const identity = await tx.googleIdentity.upsert({
-        where: { googleSub: input.claims.sub },
-        update: { email, emailVerified: true, name, lastLoginAt: now },
-        create: { googleSub: input.claims.sub, email, emailVerified: true, name },
-      });
-      const identityId = identity.id;
-      const sameTenantLink = await tx.staffGoogleIdentity.count({
-        where: { identityId, tenantId: staff.tenantId },
-      });
-      if (sameTenantLink > 0) throw new InvitationRace('IDENTITY_ALREADY_LINKED');
-      await tx.staffGoogleIdentity.create({
-        data: { tenantId: staff.tenantId, staffId: staff.id, identityId },
-      });
+      // Staf yang sudah punya akun password tanpa Google: Google ditambahkan ke identitas yang sama (tanpa akun ganda).
+      const existingLink = await tx.staffGoogleIdentity.findFirst({ where: { staffId: staff.id } });
+      const passwordOnly = existingLink
+        ? await tx.googleIdentity.findFirst({ where: { id: existingLink.identityId, googleSub: null } })
+        : null;
+      const googleTaken = passwordOnly
+        ? await tx.googleIdentity.count({ where: { googleSub: input.claims.sub } })
+        : 0;
+      let identityId: string;
+      if (passwordOnly && googleTaken === 0) {
+        await tx.googleIdentity.update({
+          where: { id: passwordOnly.id },
+          data: {
+            googleSub: input.claims.sub,
+            name,
+            lastLoginAt: now,
+            ...(passwordOnly.email.toLowerCase() === email ? { emailVerified: true } : {}),
+          },
+        });
+        identityId = passwordOnly.id;
+      } else {
+        const identity = await tx.googleIdentity.upsert({
+          where: { googleSub: input.claims.sub },
+          update: { email, emailVerified: true, name, lastLoginAt: now },
+          create: { googleSub: input.claims.sub, email, emailVerified: true, name },
+        });
+        identityId = identity.id;
+        const sameTenantLink = await tx.staffGoogleIdentity.count({
+          where: { identityId, tenantId: staff.tenantId },
+        });
+        if (sameTenantLink > 0) throw new InvitationRace('IDENTITY_ALREADY_LINKED');
+        await tx.staffGoogleIdentity.create({
+          data: { tenantId: staff.tenantId, staffId: staff.id, identityId },
+        });
+      }
       await tx.staff.update({
         where: { id: staff.id },
         data: { email: invitation.email, emailVerifiedAt: now },

@@ -155,6 +155,30 @@ describe('undangan dan pelepasan tautan Google', () => {
     expect(event.metadata).toEqual({ reason });
   }
 
+  it('akun password tanpa Google menerima undangan: Google ditambahkan ke identitas yang sama', async () => {
+    const email = `pwlink-${randomUUID().slice(0, 6)}@example.com`;
+    const manager = await createStaff('MANAGER');
+    const identity = await prismaAdmin.googleIdentity.create({
+      data: { email, emailVerified: false, name: 'Akun Password', username: `pwlink-${randomUUID().slice(0, 6)}`, passwordHash: 'x' },
+    });
+    await prismaAdmin.staffGoogleIdentity.create({ data: { tenantId: manager.tenantId, staffId: manager.id, identityId: identity.id } });
+    const status = () =>
+      app.inject({ method: 'GET', url: '/api/v1/auth/me/google', headers: { host: 'kopisore.localhost', authorization: bearer(manager) } });
+    expect((await status()).json().data.linked).toBe(false);
+    const created = await invite(owner, manager.id, email);
+    expect(created.statusCode).toBe(200);
+    const before = await prismaAdmin.googleIdentity.count();
+    const { response, sub } = await acceptWithGoogle(created.json().data.url, email);
+    expect(response.statusCode).toBe(302);
+    expect(await prismaAdmin.googleIdentity.count()).toBe(before);
+    const merged = await prismaAdmin.googleIdentity.findUniqueOrThrow({ where: { id: identity.id } });
+    expect(merged).toMatchObject({ googleSub: sub, emailVerified: true });
+    expect(await prismaAdmin.staffGoogleIdentity.count({ where: { staffId: manager.id } })).toBe(1);
+    expect((await status()).json().data.linked).toBe(true);
+    await prismaAdmin.staffGoogleIdentity.deleteMany({ where: { staffId: manager.id } });
+    await prismaAdmin.googleIdentity.delete({ where: { id: identity.id } });
+  });
+
   it('menautkan MANAGER lewat undangan sebagai kontrol positif', async () => {
     const email = `manager-${randomUUID().slice(0, 6)}@example.com`;
     const manager = await createStaff('MANAGER');
@@ -279,7 +303,7 @@ describe('undangan dan pelepasan tautan Google', () => {
     const identity = await prismaAdmin.googleIdentity.create({
       data: { googleSub: `unlink-${manager.id}`, email, emailVerified: true, name: 'Unlink' },
     });
-    subs.push(identity.googleSub);
+    subs.push(identity.googleSub!);
     await prismaAdmin.staffGoogleIdentity.create({
       data: { tenantId: manager.tenantId, staffId: manager.id, identityId: identity.id },
     });

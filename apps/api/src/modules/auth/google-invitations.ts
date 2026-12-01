@@ -112,7 +112,9 @@ export async function googleInvitationRoutes(app: AppInstance): Promise<void> {
       if (target.email && target.email !== email) {
         throw conflict('Email undangan berbeda dengan email staf.');
       }
-      if (await prismaAdmin.staffGoogleIdentity.count({ where: { staffId: target.id } })) {
+      // Akun password tanpa Google boleh diundang: Google ditambahkan ke identitas yang sama saat diterima.
+      const existingLink = await prismaAdmin.staffGoogleIdentity.findFirst({ where: { staffId: target.id } });
+      if (existingLink && (await prismaAdmin.googleIdentity.count({ where: { id: existingLink.identityId, googleSub: { not: null } } }))) {
         throw conflict('Staf sudah tertaut ke akun Google.');
       }
 
@@ -175,9 +177,10 @@ export async function googleInvitationRoutes(app: AppInstance): Promise<void> {
       prismaAdmin.staffGoogleIdentity.findFirst({ where: { staffId: sub, tenantId }, select: { identityId: true } }),
     ]);
     const identity = link
-      ? await prismaAdmin.googleIdentity.findUnique({ where: { id: link.identityId }, select: { email: true } })
+      ? await prismaAdmin.googleIdentity.findUnique({ where: { id: link.identityId }, select: { email: true, googleSub: true } })
       : null;
-    return success({ linked: Boolean(link), googleEmail: identity?.email ?? null, staffEmail: staff?.email ?? null });
+    const google = Boolean(identity?.googleSub);
+    return success({ linked: google, googleEmail: google ? identity!.email : null, staffEmail: staff?.email ?? null });
   });
 
   app.delete(

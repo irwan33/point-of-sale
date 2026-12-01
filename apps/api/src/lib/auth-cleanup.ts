@@ -10,11 +10,13 @@ export async function cleanupAuthData(now = new Date()) {
   const expiredDrafts = await prismaAdmin.registrationDraft.deleteMany({
     where: { expiresAt: { lt: now } },
   });
+  const expiredAccountTokens = await prismaAdmin.accountToken.deleteMany({ where: { expiresAt: { lt: now } } });
   const expiredCaptcha = await prismaAdmin.captchaRedemption.deleteMany({ where: { expiresAt: { lt: now } } });
   return {
     oauthTransactions: expiredOAuth.count,
     authEvents: oldAuthEvents.count,
     registrationDrafts: expiredDrafts.count,
     captchaRedemptions: expiredCaptcha.count,
+    accountTokens: expiredAccountTokens.count,
   };
 }

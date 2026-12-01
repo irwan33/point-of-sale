@@ -1581,16 +1581,39 @@ model ConsentRecord {
   @@map("consent_records")
 }
 
+/// Identitas akun global pemilik/manajer: Google (googleSub) dan/atau username/email + password.
 model GoogleIdentity {
-  id            String   @id @default(uuid()) @db.Uuid
-  googleSub     String   @unique @map("google_sub") @db.VarChar(255)
-  email         String   @db.VarChar(200)
-  emailVerified Boolean  @map("email_verified")
-  name          String   @db.VarChar(200)
-  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  lastLoginAt   DateTime @default(now()) @map("last_login_at") @db.Timestamptz(3)
+  id                     String         @id @default(uuid()) @db.Uuid
+  googleSub              String?        @unique @map("google_sub") @db.VarChar(255)
+  email                  String         @db.VarChar(200)
+  emailVerified          Boolean        @map("email_verified")
+  name                   String         @db.VarChar(200)
+  username               String?        @unique @db.VarChar(40)
+  passwordHash           String?        @map("password_hash") @db.VarChar(255)
+  passwordUpdatedAt      DateTime?      @map("password_updated_at") @db.Timestamptz(3)
+  failedPasswordAttempts Int            @default(0) @map("failed_password_attempts")
+  passwordLockedUntil    DateTime?      @map("password_locked_until") @db.Timestamptz(3)
+  createdAt              DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  lastLoginAt            DateTime       @default(now()) @map("last_login_at") @db.Timestamptz(3)
+  accountTokens          AccountToken[]
 
   @@map("google_identities")
+}
+
+model AccountToken {
+  id         String         @id @default(uuid()) @db.Uuid
+  identityId String         @map("identity_id") @db.Uuid
+  purpose    String         @db.VarChar(20)
+  tokenHash  String         @unique @map("token_hash") @db.VarChar(64)
+  email      String         @db.VarChar(200)
+  expiresAt  DateTime       @map("expires_at") @db.Timestamptz(3)
+  usedAt     DateTime?      @map("used_at") @db.Timestamptz(3)
+  createdAt  DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  identity   GoogleIdentity @relation(fields: [identityId], references: [id], onDelete: Cascade)
+
+  @@index([identityId])
+  @@index([expiresAt])
+  @@map("account_tokens")
 }
 
 model StaffGoogleIdentity {

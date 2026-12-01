@@ -1,6 +1,8 @@
 import { createIdempotencyKey } from '@pos/shared';
 
+import { getEnv } from '../../env';
 import { computeProductMetrics } from '../../lib/catalog';
+import { fakeOutbox } from '../../lib/email';
 import { badRequest } from '../../lib/errors';
 import { success } from '../../lib/http';
 import { createOrder } from '../../lib/order-service';
@@ -26,6 +28,12 @@ async function ensureOpenSession(tableId: string, tenantId: string) {
 }
 
 export async function devRoutes(app: AppInstance): Promise<void> {
+  // Kotak keluar pengirim email palsu (dev/E2E); kosong bila FAKE_EMAIL_SENDER mati.
+  app.get('/dev/outbox', async (_request, reply) => {
+    reply.header('cache-control', 'no-store');
+    return success({ messages: getEnv().FAKE_EMAIL_SENDER ? fakeOutbox() : [] });
+  });
+
   app.post(
     '/dev/simulate/qr-order',
     {
