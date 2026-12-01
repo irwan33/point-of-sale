@@ -483,7 +483,7 @@ export async function publicRoutes(app: AppInstance): Promise<void> {
     async (request) => {
       const store = await getStoreContext();
       const order = await prisma.order.findUnique({
-        where: { orderNo: request.params.orderNo },
+        where: { storeId_orderNo: { storeId: store.id, orderNo: request.params.orderNo } },
         include: orderInclude,
       });
 
@@ -516,7 +516,7 @@ export async function publicRoutes(app: AppInstance): Promise<void> {
       const entitlements = await getEntitlements(store.tenantId);
       assertTenantWritable(entitlements);
       const order = await prisma.order.findUnique({
-        where: { orderNo: request.params.orderNo },
+        where: { storeId_orderNo: { storeId: store.id, orderNo: request.params.orderNo } },
         include: orderInclude,
       });
 
@@ -563,7 +563,7 @@ export async function publicRoutes(app: AppInstance): Promise<void> {
       const entitlements = await getEntitlements(store.tenantId);
       assertTenantWritable(entitlements);
       const order = await prisma.order.findUnique({
-        where: { orderNo: request.params.orderNo },
+        where: { storeId_orderNo: { storeId: store.id, orderNo: request.params.orderNo } },
         include: orderInclude,
       });
 

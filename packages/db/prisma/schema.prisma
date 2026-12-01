@@ -523,7 +523,7 @@ model Order {
   id              String         @id @default(uuid()) @db.Uuid
   tenantId        String         @map("tenant_id") @db.Uuid
   storeId         String         @map("store_id") @db.Uuid
-  orderNo         String         @unique @map("order_no") @db.VarChar(32)
+  orderNo         String         @map("order_no") @db.VarChar(32)
   idempotencyKey  String         @unique @map("idempotency_key") @db.VarChar(64)
   channel         OrderChannel
   type            OrderType
@@ -558,6 +558,7 @@ model Order {
   statusHistory   OrderStatusHistory[]
   stockMovements  StockMovement[]
 
+  @@unique([storeId, orderNo])
   @@index([storeId, status])
   @@index([storeId, createdAt])
   @@index([storeId, channel])

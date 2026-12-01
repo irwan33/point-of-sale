@@ -529,3 +529,11 @@
 - Akar: `errorResponseBuilder` di `apps/api/src/plugins/security.ts` mengembalikan objek biasa; plugin melemparnya dan error handler tidak mengenalinya (tanpa statusCode). Kini mengembalikan `rateLimited(...)` (AppError 429, kode RATE_LIMITED, header Retry-After tetap dari plugin).
 - Tes: `global-rate-limit.test.ts` 1 (RATE_LIMIT_MAX=2: dua 200, ketiga 429 RATE_LIMITED + Retry-After, IP lain tetap 200); merah 500 sebelum perbaikan, hijau sesudahnya.
 - Pagar root: lint 7/7, typecheck 7/7, build 6/6, test 7/7; API 452, Web 147, Shared 103, Admin 5, UI 5; total 712. `pnpm test:e2e:google`: 16 lulus.
+
+## Perbaikan: nomor pesanan bentrok antar-usaha (2026-12-01)
+
+- Gejala: usaha baru kedua (kopibudi-bandung) gagal membuat pesanan pertama: `POST /orders` 409 CONFLICT (P2002 orders.order_no). Penghitung nomor per outlet+kanal mulai dari 1 untuk setiap usaha baru, tetapi `orders.order_no` unik global, jadi POS-1 usaha kedua selalu bentrok dan penghitungnya ikut di-rollback: kasir usaha itu macet permanen.
+- Perbaikan: migrasi `20261202140000_order_no_per_store` (drop `orders_order_no_key`, unique `(store_id, order_no)`), skema `@@unique([storeId, orderNo])`; pencarian berdasarkan nomor kini berlingkup outlet: `getOrderByNo` (semua rute /orders/:orderNo) dan 3 rute publik (lacak/bayar/batal pesanan pelanggan).
+- Tes: `order-number-per-store.test.ts` 1 (dua usaha baru sama-sama POS-1, pesanan berikutnya juga berhasil, GET /orders/POS-1 membuka pesanan usaha masing-masing); merah 409 sebelum perbaikan, hijau sesudahnya.
+- Pagar root: lint 7/7, typecheck 7/7, build 6/6, test 7/7; API 453, Web 147, Shared 103, Admin 5, UI 5; total 713. `pnpm test:e2e:google`: 16 lulus.
+- Data dev: usaha `kopibudi-bandung` (akun budi, paket Per Usaha) dengan menu/bahan/modifier/meja sama seperti kopibudi, staf Sinta Kasir 6173 dan Dedi Dapur 7284, PIN pemilik 3816; 172 pesanan 14 hari (165 selesai Rp8.756.600, 7 batal), berbeda dari kopibudi. `GET /dashboard/businesses` untuk budi: 2 usaha, hari ini Rp1.410.900.

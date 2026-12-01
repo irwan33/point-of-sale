@@ -27,6 +27,7 @@ import {
 } from './errors';
 import { prisma } from './prisma';
 import { numberValue } from './serialization';
+import { getStoreContext } from './store';
 import { lockIngredients, withSerializableRetry } from './transaction';
 import {
   orderInclude,
@@ -882,8 +883,10 @@ export async function refundOrder(
 }
 
 export async function getOrderByNo(orderNo: string): Promise<OrderWithRelations> {
+  // Nomor pesanan unik per outlet.
+  const store = await getStoreContext();
   const order = await prisma.order.findUnique({
-    where: { orderNo },
+    where: { storeId_orderNo: { storeId: store.id, orderNo } },
     include: orderInclude,
   });
 
