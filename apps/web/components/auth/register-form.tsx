@@ -1,7 +1,7 @@
 'use client';
 
 import { ownerPinSchema } from '@pos/shared';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 
 type Field = 'name' | 'slug' | 'pin' | 'pinConfirm' | 'consent' | 'captchaToken';
 type Errors = Partial<Record<Field | 'form', string>>;
@@ -21,13 +21,76 @@ const FIELD_MESSAGES: Partial<Record<Field, string>> = {
   captchaToken: 'Selesaikan CAPTCHA.',
 };
 
-export function RegisterForm(props: { email: string; baseDomain: string; consentVersion: string; fakeCaptcha: boolean }) {
+/** Harus sama dengan CAPTCHA_ACTION di API. */
+const TURNSTILE_ACTION = 'register';
+const TURNSTILE_SCRIPT = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+
+type Turnstile = {
+  render(element: HTMLElement, options: Record<string, unknown>): string;
+  reset(widgetId: string): void;
+  remove(widgetId: string): void;
+};
+
+function TurnstileWidget(props: { siteKey: string; resetKey: number; onToken: (token: string) => void }) {
+  const container = useRef<HTMLDivElement>(null);
+  const widgetId = useRef<string | null>(null);
+  const { siteKey, onToken } = props;
+
+  useEffect(() => {
+    let cancelled = false;
+    const mount = () => {
+      const turnstile = (window as { turnstile?: Turnstile }).turnstile;
+      if (cancelled || !turnstile || !container.current || widgetId.current) return;
+      widgetId.current = turnstile.render(container.current, {
+        sitekey: siteKey,
+        action: TURNSTILE_ACTION,
+        callback: onToken,
+        'expired-callback': () => onToken(''),
+        'error-callback': () => onToken(''),
+      });
+    };
+    let script = document.querySelector<HTMLScriptElement>(`script[src="${TURNSTILE_SCRIPT}"]`);
+    if (!script) {
+      script = document.createElement('script');
+      script.src = TURNSTILE_SCRIPT;
+      script.async = true;
+      document.head.appendChild(script);
+    }
+    script.addEventListener('load', mount);
+    mount();
+    return () => {
+      cancelled = true;
+      script?.removeEventListener('load', mount);
+      const turnstile = (window as { turnstile?: Turnstile }).turnstile;
+      if (turnstile && widgetId.current) turnstile.remove(widgetId.current);
+      widgetId.current = null;
+    };
+  }, [siteKey, onToken]);
+
+  useEffect(() => {
+    const turnstile = (window as { turnstile?: Turnstile }).turnstile;
+    if (props.resetKey > 0 && turnstile && widgetId.current) turnstile.reset(widgetId.current);
+  }, [props.resetKey]);
+
+  return <div ref={container} data-testid="turnstile-widget" />;
+}
+
+export function RegisterForm(props: {
+  email: string;
+  baseDomain: string;
+  consentVersion: string;
+  fakeCaptcha: boolean;
+  turnstileSiteKey?: string;
+}) {
   const [name, setName] = useState('');
   const [slug, setSlug] = useState('');
   const [pin, setPin] = useState('');
   const [pinConfirm, setPinConfirm] = useState('');
   const [consent, setConsent] = useState(false);
   const [captchaToken, setCaptchaToken] = useState('');
+  // Token Turnstile sekali pakai: setelah ditolak server, widget di-reset untuk token baru.
+  const [captchaReset, setCaptchaReset] = useState(0);
+  const captchaReady = props.fakeCaptcha || Boolean(props.turnstileSiteKey);
   const [errors, setErrors] = useState<Errors>({});
   const [slugState, setSlugState] = useState<SlugState>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -106,7 +169,8 @@ export function RegisterForm(props: { email: string; baseDomain: string; consent
       } else {
         setErrors({ form: message });
       }
-      if (details?.field === 'captchaToken') setCaptchaToken('');
+      setCaptchaToken('');
+      setCaptchaReset((value) => value + 1);
     } catch {
       setErrors({ form: 'Tidak dapat menghubungi server. Coba lagi.' });
     } finally {
@@ -183,6 +247,8 @@ export function RegisterForm(props: { email: string; baseDomain: string; consent
             />{' '}
             Saya bukan robot (CAPTCHA uji)
           </label>
+        ) : props.turnstileSiteKey ? (
+          <TurnstileWidget siteKey={props.turnstileSiteKey} resetKey={captchaReset} onToken={setCaptchaToken} />
         ) : (
           <p>CAPTCHA belum dikonfigurasi; pendaftaran belum dapat dikirim.</p>
         )}
@@ -193,7 +259,7 @@ export function RegisterForm(props: { email: string; baseDomain: string; consent
           {errors.form}
         </p>
       )}
-      <button type="submit" disabled={submitting || !props.fakeCaptcha}>
+      <button type="submit" disabled={submitting || !captchaReady}>
         {submitting ? 'Membuat usaha…' : 'Buat usaha'}
       </button>
     </form>

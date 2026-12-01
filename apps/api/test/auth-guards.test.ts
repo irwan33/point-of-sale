@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
+import { createCaptchaVerifier, TurnstileVerifier } from '../src/lib/captcha';
 import { assertNoFakeProviders, getEnv, isGoogleLoginEnabled, resetEnvCache } from '../src/env';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -96,8 +97,13 @@ describe('validasi start produksi untuk login Google', () => {
     expect(() => boot({ CAPTCHA_SECRET: '' })).toThrow(/CAPTCHA_SECRET/);
   });
 
-  it('menolak start produksi dengan Google aktif selama verifier CAPTCHA sungguhan belum dipasang', () => {
-    expect(() => boot({})).toThrow(/Turnstile belum dipasang/);
+  it('start produksi dengan Google aktif dan konfigurasi lengkap memakai verifier Turnstile', () => {
+    const env = boot({});
+    expect(createCaptchaVerifier(env)).toBeInstanceOf(TurnstileVerifier);
+  });
+
+  it('menolak start produksi dengan CAPTCHA_ACTION kosong', () => {
+    expect(() => boot({ CAPTCHA_ACTION: '' })).toThrow(/CAPTCHA_ACTION/);
   });
 
   it('menolak start produksi dengan penyedia OIDC palsu', () => {

@@ -31,7 +31,7 @@ const registerSchema = z.object({
   slug: z.string().trim().min(3).max(63),
   consent: z.literal(true),
   consentVersion: z.string().trim().min(1).max(40),
-  captchaToken: z.string().trim().min(5).max(200),
+  captchaToken: z.string().trim().min(5).max(2048),
   pin: ownerPinSchema,
 });
 

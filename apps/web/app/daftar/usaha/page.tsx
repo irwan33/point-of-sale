@@ -21,6 +21,7 @@ export default async function DaftarUsahaPage() {
           baseDomain={process.env.NEXT_PUBLIC_BASE_DOMAIN ?? ''}
           consentVersion={LEGAL_DOCUMENT_VERSION}
           fakeCaptcha={process.env.FAKE_CAPTCHA === 'true'}
+          turnstileSiteKey={process.env.TURNSTILE_SITE_KEY || undefined}
         />
       ) : (
         <div role="alert" data-testid="draft-missing">

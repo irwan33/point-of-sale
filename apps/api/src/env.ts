@@ -23,6 +23,12 @@ export const envSchema = z.object({
   FAKE_EMAIL_SENDER: z.enum(['true', 'false']).default('false').transform((value) => value === 'true'),
   FAKE_CAPTCHA: z.enum(['true', 'false']).default('true').transform((value) => value === 'true'),
   CAPTCHA_SECRET: z.string().default(''),
+  CAPTCHA_SITEVERIFY_URL: z.string().url().default('https://challenges.cloudflare.com/turnstile/v0/siteverify'),
+  // Kosong = hostname dari AUTH_CENTRAL_URL. Kunci uji Cloudflare selalu membalas hostname "example.com".
+  CAPTCHA_HOSTNAME: z.string().trim().default(''),
+  // Harus sama dengan data-action widget di /daftar/usaha. Kosong (hanya di luar produksi) melewati cek action.
+  CAPTCHA_ACTION: z.string().trim().default('register'),
+  CAPTCHA_TIMEOUT_MS: z.coerce.number().int().min(100).max(30_000).default(5_000),
   SELF_SIGNUP_ENABLED: z.enum(['true', 'false']).default('false').transform((value) => value === 'true'),
   GOOGLE_LOGIN_ENABLED: z.enum(['true', 'false']).default('false').transform((value) => value === 'true'),
   PUBLIC_APP_URL: z.string().url().default('http://localhost:3000'),
@@ -63,6 +69,7 @@ export function assertCaptchaConfiguration(env: {
   NODE_ENV: string;
   FAKE_CAPTCHA: boolean;
   CAPTCHA_SECRET: string;
+  CAPTCHA_ACTION: string;
 }): void {
   if (env.NODE_ENV !== 'production') return;
   if (env.FAKE_CAPTCHA) {
@@ -70,6 +77,9 @@ export function assertCaptchaConfiguration(env: {
   }
   if (!env.CAPTCHA_SECRET.trim()) {
     throw new Error('CAPTCHA_SECRET wajib diisi untuk Cloudflare Turnstile di produksi.');
+  }
+  if (!env.CAPTCHA_ACTION) {
+    throw new Error('CAPTCHA_ACTION wajib diisi di produksi.');
   }
 }
 
@@ -88,7 +98,7 @@ export function isGoogleLoginEnabled(env: { NODE_ENV: string; GOOGLE_LOGIN_ENABL
 
 /** Validasi saat start: produksi dengan login Google aktif wajib punya konfigurasi lengkap dan CAPTCHA sungguhan. */
 export function assertGoogleLoginConfiguration(
-  env: { NODE_ENV: string; GOOGLE_LOGIN_ENABLED: boolean; FAKE_CAPTCHA: boolean; CAPTCHA_SECRET: string },
+  env: Parameters<typeof createCaptchaVerifier>[0] & { GOOGLE_LOGIN_ENABLED: boolean },
   raw: Record<string, string | undefined>,
 ): void {
   if (env.NODE_ENV !== 'production' || !env.GOOGLE_LOGIN_ENABLED) return;

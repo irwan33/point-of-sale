@@ -29,11 +29,14 @@ function centralResponse(pathname: string): NextResponse {
   const invitation = pathname.startsWith('/undangan/');
   response.headers.set('referrer-policy', invitation ? 'no-referrer' : 'same-origin');
   response.headers.set('cache-control', 'no-store');
-  if (invitation) {
+  // /undangan tanpa skrip pihak ketiga; hanya /daftar/usaha yang boleh memuat widget Cloudflare Turnstile.
+  const turnstile = pathname === '/daftar/usaha';
+  if (invitation || turnstile) {
     const devEval = process.env.NODE_ENV === 'production' ? '' : " 'unsafe-eval'";
+    const cloudflare = turnstile ? ' https://challenges.cloudflare.com' : '';
     response.headers.set(
       'content-security-policy',
-      `default-src 'self'; script-src 'self' 'unsafe-inline'${devEval}; connect-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-src 'none'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'`,
+      `default-src 'self'; script-src 'self' 'unsafe-inline'${devEval}${cloudflare}; connect-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-src ${turnstile ? cloudflare.trim() : "'none'"}; frame-ancestors 'none'; form-action 'self'; base-uri 'none'`,
     );
   }
   return response;

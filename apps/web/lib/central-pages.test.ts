@@ -46,4 +46,15 @@ describe('halaman domain pusat di middleware web', () => {
     expect(csp).toContain("frame-src 'none'");
     expect(csp).not.toMatch(/https?:/);
   });
+
+  it('hanya /daftar/usaha yang mengizinkan Cloudflare Turnstile di CSP', async () => {
+    const csp = (await middleware(request('/daftar/usaha', 'localhost:3000'))).headers.get('content-security-policy') ?? '';
+    expect(csp).toMatch(/script-src [^;]*https:\/\/challenges\.cloudflare\.com/);
+    expect(csp).toContain('frame-src https://challenges.cloudflare.com;');
+    expect(csp).toContain("connect-src 'self'");
+    for (const path of ['/daftar', '/pilih-tenant', '/undangan/abc']) {
+      const other = (await middleware(request(path, 'localhost:3000'))).headers.get('content-security-policy') ?? '';
+      expect(other).not.toContain('cloudflare');
+    }
+  });
 });

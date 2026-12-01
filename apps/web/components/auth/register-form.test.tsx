@@ -109,4 +109,18 @@ describe('formulir data usaha', () => {
     renderForm(false);
     expect((screen.getByRole('button', { name: 'Buat usaha' }) as HTMLButtonElement).disabled).toBe(true);
   });
+
+  it('Turnstile: memuat skrip Cloudflare, merender widget dengan action register, dan token mengisi CAPTCHA', async () => {
+    const renderWidget = vi.fn((_element: HTMLElement, options: { callback: (token: string) => void }) => {
+      options.callback('XXXX.DUMMY.TOKEN.XXXX');
+      return 'w1';
+    });
+    vi.stubGlobal('turnstile', { render: renderWidget, reset: vi.fn(), remove: vi.fn() });
+    render(
+      <RegisterForm email="pemilik@example.com" baseDomain="localhost" consentVersion="2026-11-30" fakeCaptcha={false} turnstileSiteKey="1x00000000000000000000AA" />,
+    );
+    expect(document.querySelector('script[src^="https://challenges.cloudflare.com/turnstile/v0/api.js"]')).not.toBeNull();
+    expect(renderWidget.mock.calls[0]?.[1]).toMatchObject({ sitekey: '1x00000000000000000000AA', action: 'register' });
+    expect((screen.getByRole('button', { name: 'Buat usaha' }) as HTMLButtonElement).disabled).toBe(false);
+  });
 });

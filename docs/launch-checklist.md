@@ -11,14 +11,14 @@ Sudah selesai di kode (tugas penutup 2026-12-01), tinggal diverifikasi di lingku
 - Butir 7: lihat "Syarat peluncuran: state yang hanya di memori proses API" di bawah; jalankan satu instance API atau pindahkan batas laju ke penyimpanan bersama.
 
 Yang harus pemilik lakukan:
-- Pasang verifier CAPTCHA sungguhan (Cloudflare Turnstile): saat ini `createCaptchaVerifier` produksi selalu galat, sehingga API dengan `GOOGLE_LOGIN_ENABLED=true` tidak mau start (butir 5); butuh persetujuan pemilik dan `CAPTCHA_SECRET`.
+- Cloudflare Turnstile sudah terpasang di kode: buat widget untuk domain pusat di dasbor Cloudflare, lalu isi `TURNSTILE_SITE_KEY`, `CAPTCHA_SECRET`, `FAKE_CAPTCHA=false`, `CAPTCHA_ACTION=register` di produksi.
 - Google Cloud: buat project khusus LOKA, pisahkan kredensial dev dan produksi, tetapkan pemilik akun dan siapa yang boleh mengubah kredensial.
 - Layar persetujuan OAuth: tipe External, nama aplikasi, logo, email dukungan, homepage, URL kebijakan privasi dan syarat layanan; scope hanya `openid`, `email`, `profile`.
 - Domain: verifikasi domain pusat di Google Search Console dan daftarkan sebagai authorized domain; subdomain tenant tidak perlu didaftarkan.
 - Redirect URI: dev `http://localhost:<port>/api/v1/auth/google/callback`; produksi `https://auth.<BASE_DOMAIN>/api/v1/auth/google/callback`; tanpa wildcard.
 - DNS: rekam A/AAAA untuk apex, `auth.`, `admin.`, dan wildcard `*.<BASE_DOMAIN>` ke reverse proxy; sertifikat TLS wildcard (DNS-01) untuk subdomain tenant.
 - Variabel lingkungan produksi lewat secret manager: `GOOGLE_LOGIN_ENABLED=true`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, `AUTH_CENTRAL_URL`, `BASE_DOMAIN`, `NEXT_PUBLIC_BASE_DOMAIN` (build web/admin/landing gagal bila kosong), `JWT_SECRET`, `ADMIN_JWT_SECRET`, `CAPTCHA_SECRET`, `FAKE_CAPTCHA=false`, `FAKE_OIDC_PROVIDER=false`, `FAKE_EMAIL_SENDER=false`.
-- `SELF_SIGNUP_ENABLED`: biarkan `false` sampai Turnstile terpasang dan pemilik menyetujui pendaftaran mandiri.
+- `SELF_SIGNUP_ENABLED`: biarkan `false` sampai kunci Turnstile produksi terisi dan pemilik menyetujui pendaftaran mandiri.
 - Teks kebijakan privasi dan syarat layanan final (UU PDP: retensi `auth_events` 180 hari, log email 30 hari, draf registrasi 24 jam) dan nomor versinya untuk `consent_records` (`apps/web/lib/legal.ts`).
 - Konten landing masih berisi placeholder (`ISI SENDIRI`, `EMAIL_ANDA`, `NOMOR_TELEPON`); `LANDING_STRICT=1` gagal sampai diisi.
 - Uji login sungguhan di localhost: isi `GOOGLE_CLIENT_ID` dan `GOOGLE_CLIENT_SECRET` dev di `.env` lokal (tidak di-commit), tambahkan akun sebagai test user selama status Testing, jalankan `pnpm dev` + `pnpm dev:proxy`, buka `http://localhost:3000/api/v1/auth/google/start?mode=REGISTER`, pastikan callback valid dan handoff ke `http://<tenant>.localhost:3000`.
