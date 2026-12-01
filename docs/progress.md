@@ -473,3 +473,10 @@
 - Tes: `google-register.test.ts` `tenant trial memakai batas staf Growth: menambah dan mengundang staf sampai batas, lalu ditolak` (OWNER + 5 MANAGER dibuat dan masing-masing diundang Google 200; staf ke-7 403 PLAN_LIMIT limit 6; setelah `trialEndsAt` lewat limit 2); `format.test.ts` `sisa hari trial dibulatkan ke atas dan tidak negatif`.
 - Mutasi: `limitPlanFor` selalu paket langganan -> merah; trial selalu aktif -> merah (bagian setelah trial); sumber dipulihkan.
 - Pagar root: lint 7/7, typecheck 7/7, build 6/6, test 7/7; API 410, Shared 103, Web 110, Admin 5, UI 5.
+
+### Butir 6 — Pagar akhir
+- Root: lint 7/7, typecheck 7/7, build 6/6, test 7/7; API 410 (dari 399, +11), Shared 103, Web 110 (dari 107, +3), Admin 5, UI 5; total 633 (dari 619, +14).
+- `pnpm test:e2e:google` (build segar, tanpa server dev): 14 lulus, 0 gagal (16,8 s), nama tes sama dengan tugas sebelumnya.
+- `pnpm test:routing` dengan `pnpm dev` + `pnpm dev:proxy`: 15 PASS, 0 FAIL; `pnpm dev` pertama kini 0 `ERR_MODULE_NOT_FOUND` (predev). `curl -D -` di server dev: `/daftar/usaha` CSP `script-src 'self' 'unsafe-inline' 'unsafe-eval' https://challenges.cloudflare.com` (status 404 karena `SELF_SIGNUP_ENABLED` mati di `.env` dev), `/undangan/abc` 200 tanpa domain pihak ketiga dan `frame-src 'none'`.
+- Hash per butir: 1 `90b1d8c`, 2 `01392c2`, 3 `dab309f`, 4 `f779e52`, 5 `697d502`.
+- Menunggu pemilik: kunci Turnstile produksi (widget di dasbor Cloudflare untuk domain pusat, `TURNSTILE_SITE_KEY`, `CAPTCHA_SECRET`, `FAKE_CAPTCHA=false`, `CAPTCHA_ACTION=register`).
