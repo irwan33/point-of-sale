@@ -456,3 +456,8 @@
 - Jam uji: `apps/api/test/clock.ts` (`useTestClock` memalsukan hanya `Date`, tetap berjalan; `TEST_NOW` menimpa titik awal). Dipakai di `equity`, `expenses`, `cash-counts`, `audit` (tanggal bisnis dari "hari ini") dengan jam 2025-06-15T05:00Z; kelimanya juga lulus dengan `TEST_NOW=2025-06-30T18:00:00Z` (tanggal 1 dini hari WIB).
 - Pencarian tes bergantung tanggal: suite API dijalankan dengan jam palsu di lima tanggal batas. Tidak dapat dipaku tanpa mengubah kode produksi: `assets` (selain akrual), `purchases`, `financial`, `period-close`, `period-close-pending`, `timezone-refund`, `phase5-scenario`; semuanya membandingkan "hari ini" dengan stempel waktu yang dibuat database (`now()`/default Prisma) sehingga jam palsu di proses tes justru membuatnya merah. Dengan jam asli keduanya sama sumber; hari ini (tanggal 1) semua lulus.
 - Pagar root: lint 7/7, typecheck 7/7, build 6/6, test 7/7; API 409, Shared 103, Web 109, Admin 5, UI 5.
+
+### Butir 3 — Skrip predev
+- `package.json` root: `"predev": "pnpm --filter @pos/shared --filter @pos/db run build"`; pnpm 9.9 menjalankan `predev` otomatis sebelum `turbo run dev`, jadi `dist` kedua paket sudah ada sebelum watcher dan API dev mulai.
+- Bukti: `packages/shared/dist` dan `packages/db/dist` dihapus, `pnpm dev` -> log diawali `> pos@0.1.0 predev`, lalu `Server listening at http://127.0.0.1:4000`, 0 baris `ERR_MODULE_NOT_FOUND`. Tanpa predev (dist shared dihapus) balapan tidak muncul pada percobaan itu karena turbo memulihkan `@pos/shared:build` dari cache; balapan hanya terjadi tanpa cache.
+- Pagar root: lint 7/7, typecheck 7/7, build 6/6, test 7/7; API 409, Shared 103, Web 109, Admin 5, UI 5.

@@ -8,6 +8,7 @@
     "pnpm": ">=9.0.0"
   },
   "scripts": {
+    "predev": "pnpm --filter @pos/shared --filter @pos/db run build",
     "dev": "turbo run dev",
     "build": "turbo run build",
     "lint": "turbo run lint",
