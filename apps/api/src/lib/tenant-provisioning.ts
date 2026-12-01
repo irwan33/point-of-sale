@@ -13,9 +13,11 @@ import {
 import { hashPin } from './password';
 
 const SETUP_TOKEN_DAYS = 7;
-// Keputusan pemilik 2026-12-01: pendaftaran mandiri = Starter, TRIAL 14 hari, tanpa kartu.
+// Keputusan pemilik 2026-12-01: pendaftaran mandiri = Starter, TRIAL 14 hari, tanpa kartu,
+// dengan batas setara Growth selama trial.
 export const TRIAL_DAYS = 14;
 export const SELF_SIGNUP_PLAN_CODE = 'STARTER';
+export const SELF_SIGNUP_TRIAL_PLAN_CODE = 'GROWTH';
 
 export function normalizeTenantSlug(input: string): string {
   return input
@@ -138,6 +140,8 @@ export interface CreateTenantInput {
   slug: string;
   ownerName: string;
   planId: string;
+  /** Paket yang batasnya berlaku selama status TRIAL; kosong = batas `planId`. */
+  trialPlanId?: string;
   trialDays?: number;
   notes?: string;
   now?: Date;
@@ -158,7 +162,13 @@ export async function createTenant(tx: Prisma.TransactionClient, input: CreateTe
     },
   });
   await tx.subscription.create({
-    data: { tenantId: tenant.id, planId: input.planId, currentPeriodStart: now, currentPeriodEnd: trialEndsAt },
+    data: {
+      tenantId: tenant.id,
+      planId: input.planId,
+      trialPlanId: input.trialPlanId,
+      currentPeriodStart: now,
+      currentPeriodEnd: trialEndsAt,
+    },
   });
   const provisioning = await provisionTenant(tx, {
     tenantId: tenant.id,

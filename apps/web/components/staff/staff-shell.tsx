@@ -17,7 +17,7 @@ import type { ReactNode } from 'react';
 import { useAuth } from '@/components/providers/auth-provider';
 import { apiFetch } from '@/lib/api';
 import { useEntitlements } from '@/lib/entitlements';
-import { initials } from '@/lib/format';
+import { formatDate, initials, trialDaysLeft } from '@/lib/format';
 import type { StoreDto } from '@/lib/types';
 
 const TAB_FEATURES: Partial<Record<StaffTab, FeatureCode>> = {
@@ -188,7 +188,11 @@ export function StaffShell({ children }: { children: ReactNode }) {
             )}
             {entitlements.status === 'TRIAL' && (
               <span>
-                Masa trial · berakhir {entitlements.endsAt ?? '-'}. Paket {entitlements.plan.name}.
+                Masa trial ·{' '}
+                {entitlements.endsAt
+                  ? `sisa ${trialDaysLeft(entitlements.endsAt)} hari (berakhir ${formatDate(entitlements.endsAt)})`
+                  : 'tanpa tanggal akhir'}
+                . Paket {entitlements.plan.name}.
               </span>
             )}
           </div>

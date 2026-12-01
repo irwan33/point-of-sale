@@ -80,6 +80,17 @@ export function toPlanSummary(plan: {
   };
 }
 
+type PlanLimits = { maxOutlets: number; maxStaff: number | null; maxProducts: number | null };
+
+/** Batas paket trial (pendaftaran mandiri: Growth) hanya berlaku selama status TRIAL dan sebelum trialEndsAt. */
+function limitPlanFor(
+  tenant: { status: string; trialEndsAt: Date | null },
+  subscription: { plan: PlanLimits; trialPlan: PlanLimits | null },
+): PlanLimits {
+  const trialActive = tenant.status === 'TRIAL' && tenant.trialEndsAt !== null && tenant.trialEndsAt > new Date();
+  return (trialActive && subscription.trialPlan) || subscription.plan;
+}
+
 export async function getEntitlements(tenantId: string): Promise<Entitlements> {
   const cached = cache.get(tenantId);
   if (cached && cached.expiresAt > Date.now()) {
@@ -98,6 +109,7 @@ export async function getEntitlements(tenantId: string): Promise<Entitlements> {
               },
             },
           },
+          trialPlan: { select: { maxOutlets: true, maxStaff: true, maxProducts: true } },
         },
       },
     },
@@ -112,6 +124,7 @@ export async function getEntitlements(tenantId: string): Promise<Entitlements> {
   }
 
   const plan = tenant.subscription.plan;
+  const limitPlan = limitPlanFor(tenant, tenant.subscription);
   const enabledFeatures = new Set(planFeatures(plan));
   const features = Object.fromEntries(
     FEATURE_CODES.map((code) => [code, enabledFeatures.has(code)]),
@@ -133,9 +146,9 @@ export async function getEntitlements(tenantId: string): Promise<Entitlements> {
     plan: toPlanSummary(plan),
     features,
     limits: {
-      outlets: plan.maxOutlets,
-      staff: plan.maxStaff,
-      products: plan.maxProducts,
+      outlets: limitPlan.maxOutlets,
+      staff: limitPlan.maxStaff,
+      products: limitPlan.maxProducts,
     },
     usage,
     endsAt: endsAt?.toISOString() ?? null,
@@ -258,7 +271,7 @@ export async function assertUsageLimitTx(
     where: { id: tenantId },
     include: {
       subscription: {
-        include: { plan: true },
+        include: { plan: true, trialPlan: true },
       },
     },
   });
@@ -269,12 +282,13 @@ export async function assertUsageLimitTx(
   }
 
   const plan = tenant.subscription.plan;
+  const limitPlan = limitPlanFor(tenant, tenant.subscription);
   const limit =
     resource === 'outlets'
-      ? plan.maxOutlets
+      ? limitPlan.maxOutlets
       : resource === 'staff'
-        ? plan.maxStaff
-        : plan.maxProducts;
+        ? limitPlan.maxStaff
+        : limitPlan.maxProducts;
 
   const usage =
     resource === 'outlets'

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { formatCountdown, initials, orderStatusTone, paymentStatusTone } from './format';
+import { formatCountdown, initials, orderStatusTone, paymentStatusTone, trialDaysLeft } from './format';
 
 describe('format helpers', () => {
   it('maps order status to badge tones', () => {
@@ -23,5 +23,12 @@ describe('format helpers', () => {
 
   it('returns an empty string for a missing countdown target', () => {
     expect(formatCountdown(null)).toBe('');
+  });
+
+  it('sisa hari trial dibulatkan ke atas dan tidak negatif', () => {
+    const now = new Date('2026-12-01T05:00:00.000Z');
+    expect(trialDaysLeft('2026-12-15T05:00:00.000Z', now)).toBe(14);
+    expect(trialDaysLeft('2026-12-01T06:00:00.000Z', now)).toBe(1);
+    expect(trialDaysLeft('2026-11-30T05:00:00.000Z', now)).toBe(0);
   });
 });

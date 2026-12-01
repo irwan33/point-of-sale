@@ -13,6 +13,7 @@ import { Prisma, prismaAdmin } from '../../lib/prisma';
 import { cookiesAreSecure, readCookie } from '../../lib/session-cookies';
 import {
   SELF_SIGNUP_PLAN_CODE,
+  SELF_SIGNUP_TRIAL_PLAN_CODE,
   assertTenantSlug,
   createTenant,
   normalizeTenantSlug,
@@ -214,11 +215,13 @@ export async function googleRegisterRoutes(app: AppInstance): Promise<void> {
           }
 
           const plan = await tx.plan.findUniqueOrThrow({ where: { code: SELF_SIGNUP_PLAN_CODE } });
+          const trialPlan = await tx.plan.findUniqueOrThrow({ where: { code: SELF_SIGNUP_TRIAL_PLAN_CODE } });
           const provisioning = await createTenant(tx, {
             name: body.name,
             slug,
             ownerName: draft.email,
             planId: plan.id,
+            trialPlanId: trialPlan.id,
             now: claimedAt,
           });
           const tenant = provisioning.tenant;

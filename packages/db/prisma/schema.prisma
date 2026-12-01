@@ -848,7 +848,8 @@ model Plan {
   updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   features             PlanFeature[]
-  subscriptions        Subscription[]
+  subscriptions        Subscription[] @relation("SubscriptionPlan")
+  trialSubscriptions   Subscription[] @relation("SubscriptionTrialPlan")
   scheduledChangesFrom ScheduledPlanChange[] @relation("ScheduledFromPlan")
   scheduledChangesTo   ScheduledPlanChange[] @relation("ScheduledToPlan")
   invoices             Invoice[]
@@ -891,13 +892,16 @@ model Subscription {
   currentPeriodStart DateTime @map("current_period_start") @db.Timestamptz(3)
   currentPeriodEnd   DateTime @map("current_period_end") @db.Timestamptz(3)
   cancelAtPeriodEnd  Boolean  @default(false) @map("cancel_at_period_end")
+  trialPlanId        String?  @map("trial_plan_id") @db.Uuid
   createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt          DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  plan   Plan   @relation(fields: [planId], references: [id], onDelete: Restrict)
+  tenant    Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  plan      Plan   @relation("SubscriptionPlan", fields: [planId], references: [id], onDelete: Restrict)
+  trialPlan Plan?  @relation("SubscriptionTrialPlan", fields: [trialPlanId], references: [id], onDelete: Restrict)
 
   @@index([planId])
+  @@index([trialPlanId])
   @@map("subscriptions")
 }
 

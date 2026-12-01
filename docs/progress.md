@@ -465,3 +465,11 @@
 ### Butir 4 — Satu instance
 - `docs/launch-checklist.md` bagian "Syarat peluncuran: state yang hanya di memori proses API": ditambah baris "Jalankan satu instance server sampai state itu dipindahkan ke database." setelah delapan butir state; baris "Bukan state" kini juga menyebut `captcha_redemptions` (butir 1).
 - Hanya dokumen; kode sama dengan `dab309f` (pagar root terakhir hijau, API 409).
+
+### Butir 5 — Batas trial setara Growth dan sisa hari
+- Keputusan pemilik (dijawab di sesi 2026-12-01): batas setara Growth selama 14 hari. Paket langganan tetap Starter (harga dan fitur Starter); kolom baru `subscriptions.trial_plan_id` (migrasi `20261202100000_subscription_trial_plan`) diisi Growth oleh pendaftaran mandiri (`SELF_SIGNUP_TRIAL_PLAN_CODE`). Tenant buatan admin tidak berubah (`trial_plan_id` null).
+- `limitPlanFor` di `apps/api/src/lib/entitlements.ts` dipakai `getEntitlements` (limits) dan pemeriksaan batas saat membuat/mengaktifkan: batas `trial_plan_id` berlaku hanya bila status TRIAL dan `trialEndsAt` belum lewat; selain itu batas paket langganan.
+- Banner dashboard (`staff-shell.tsx`): "Masa trial · sisa N hari (berakhir <tanggal>). Paket Starter." dengan `trialDaysLeft` (dibulatkan ke atas, minimal 0).
+- Tes: `google-register.test.ts` `tenant trial memakai batas staf Growth: menambah dan mengundang staf sampai batas, lalu ditolak` (OWNER + 5 MANAGER dibuat dan masing-masing diundang Google 200; staf ke-7 403 PLAN_LIMIT limit 6; setelah `trialEndsAt` lewat limit 2); `format.test.ts` `sisa hari trial dibulatkan ke atas dan tidak negatif`.
+- Mutasi: `limitPlanFor` selalu paket langganan -> merah; trial selalu aktif -> merah (bagian setelah trial); sumber dipulihkan.
+- Pagar root: lint 7/7, typecheck 7/7, build 6/6, test 7/7; API 410, Shared 103, Web 110, Admin 5, UI 5.
