@@ -545,3 +545,9 @@
 - Tes: `billing-subscription-bill.test.ts` 2 (trial Rp0, aktif dan trial habis Rp50.000, usaha tempat ia manajer tidak dihitung, total Rp100.000; manajer 403).
 - Pagar root: lint 7/7, typecheck 7/7, build 6/6, test 7/7; API 455, Web 147, Shared 103, Admin 5, UI 5; total 715. `pnpm test:e2e:google`: 16 lulus. Bukti browser dev: budi di kopibudi-bandung (PIN 3816) -> Tagihan: 2 usaha trial, total Rp0.
 - Nama staf pemilik usaha baru (pendaftaran Google dan Tambah usaha) kini nama akun (`google_identities.name`: nama Google atau username), bukan email; maks 60 karakter; pendaftaran password tetap username. Tes: `google-register.test.ts` (nama pemilik = nama akun), `register-password.test.ts` (kedua usaha: nama pemilik = username). Data dev: pemilik kopibudi-bandung diganti dari email ke "budi". Pagar: API 455, Web 147, Shared 103, Admin 5, UI 5; E2E Google 16 lulus.
+
+## Landing hanya menjual paket Per Usaha (2026-12-02)
+
+- Starter/Growth/Pro disembunyikan dari landing (`pricingContent.publicPlanCodes = ['USAHA']`); paket itu tetap ada untuk tenant buatan admin. Judul "Satu harga untuk setiap usaha.", lencana "Trial 14 hari gratis", tombol kartu ke `/daftar` (bila pendaftaran mandiri mati: "Minta demo"), tabel perbandingan hanya tampil bila lebih dari satu paket.
+- E2E landing `hero.spec.ts` diselaraskan: judul/lencana dari konten, tidak ada kartu Starter/Growth/Pro, fitur Per Usaha tampil di kartu; tautan Masuk navbar `/masuk` (spesifikasi lama masih `/login` sejak alur login baru). Dijalankan terhadap server dev (config sementara, baseURL localhost:3300; config bawaan masih gagal karena `next start` + standalone): 13 lulus, 1 dilewati (khusus build flag newsletter mati).
+- Pagar root: lint 7/7, typecheck 7/7, build 6/6, test 7/7; API 455, Web 147, Shared 103, Admin 5, UI 5; total 715. `pnpm test:e2e:google`: 16 lulus.

@@ -1,10 +1,12 @@
 export const pricingContent = {
   label: 'Rate card',
   index: '03',
-  title: 'Pilih paket sesuai tahap operasional kafe.',
-  lede: 'Harga dan ketersediaan fitur mengikuti konfigurasi paket aplikasi. Detail final dikonfirmasi saat demo.',
-  popularPlanCode: 'GROWTH',
-  popularLabel: 'Paling populer',
+  title: 'Satu harga untuk setiap usaha.',
+  lede: 'Rp50.000 per usaha per bulan, semua fitur tanpa batas. Mulai dengan trial 14 hari gratis tanpa kartu.',
+  // Paket yang tampil di landing; Starter/Growth/Pro tetap ada untuk tenant buatan admin tetapi tidak dijual publik.
+  publicPlanCodes: ['USAHA'],
+  popularPlanCode: 'USAHA',
+  popularLabel: 'Trial 14 hari gratis',
   plans: {
     USAHA: {
       priceAmount: 50_000,

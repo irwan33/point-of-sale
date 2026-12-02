@@ -1,7 +1,11 @@
 import { expect, test } from '@playwright/test';
-import { FEATURE_CODES, PLAN_CATALOG, type PlanCatalogEntry } from '@pos/shared';
+import { FEATURE_CODES, FEATURE_LABELS, PLAN_CATALOG, type PlanCatalogEntry } from '@pos/shared';
 
-const plans = PLAN_CATALOG as readonly PlanCatalogEntry[];
+import { pricingContent } from '../content/pricing';
+
+const plans = (PLAN_CATALOG as readonly PlanCatalogEntry[]).filter((plan) =>
+  (pricingContent.publicPlanCodes as readonly string[]).includes(plan.code),
+);
 
 for (const width of [360, 1280]) {
   test(`hero, masalah, dan rate card tampil tanpa scroll horizontal pada ${width}px`, async ({ page }) => {
@@ -18,7 +22,7 @@ for (const width of [360, 1280]) {
     if (width === 1280) {
       await expect(
         page.getByRole('banner').getByRole('link', { name: 'Masuk' }),
-      ).toHaveAttribute('href', /\/login$/);
+      ).toHaveAttribute('href', /\/masuk$/);
       await expect(
         page.getByRole('banner').getByRole('link', { name: 'Minta demo' }),
       ).toHaveAttribute('href', /wa\.me\/NOMOR_TELEPON$/);
@@ -30,20 +34,24 @@ for (const width of [360, 1280]) {
         name: 'Masalah yang sering terlewat.',
       }),
     ).toBeVisible();
-    await expect(
-      page.getByRole('heading', { level: 2, name: 'Pilih paket sesuai tahap operasional kafe.' }),
-    ).toBeVisible();
+    await expect(page.getByRole('heading', { level: 2, name: pricingContent.title })).toBeVisible();
+    // Hanya paket publik (Per Usaha) yang tampil; Starter/Growth/Pro tidak dijual di landing.
     await expect(page.locator('article[data-plan-code]')).toHaveCount(plans.length);
-    await expect(page.getByRole('table', { name: 'Perbandingan fitur' })).toBeVisible();
-    await expect(page.getByText('Paling populer')).toBeVisible();
+    await expect(page.locator('article[data-plan-code="STARTER"], article[data-plan-code="GROWTH"], article[data-plan-code="PRO"]')).toHaveCount(0);
+    await expect(page.getByText(pricingContent.popularLabel, { exact: true })).toBeVisible();
 
-    for (const plan of plans) {
-      for (const feature of FEATURE_CODES) {
-        const cell = page.locator(
-          `td[data-plan-code="${plan.code}"][data-feature-code="${feature}"]`,
-        );
-        const included = plan.features.includes(feature);
-        await expect(cell).toHaveText(included ? '✓' : '—');
+    if (plans.length > 1) {
+      await expect(page.getByRole('table', { name: 'Perbandingan fitur' })).toBeVisible();
+      for (const plan of plans) {
+        for (const feature of FEATURE_CODES) {
+          const cell = page.locator(`td[data-plan-code="${plan.code}"][data-feature-code="${feature}"]`);
+          await expect(cell).toHaveText(plan.features.includes(feature) ? '✓' : '—');
+        }
+      }
+    } else {
+      await expect(page.getByRole('table', { name: 'Perbandingan fitur' })).toHaveCount(0);
+      for (const feature of plans[0]!.features) {
+        await expect(page.locator(`article[data-plan-code="${plans[0]!.code}"]`).getByText(FEATURE_LABELS[feature])).toBeVisible();
       }
     }
 
@@ -69,7 +77,7 @@ test('hamburger membuka dan menutup menu dengan Escape di 360px', async ({ page 
   await expect(page.locator('#mobile-navigation a').first()).toBeFocused();
   await expect(
     page.locator('#mobile-navigation').getByRole('link', { name: 'Masuk' }),
-  ).toHaveAttribute('href', /\/login$/);
+  ).toHaveAttribute('href', /\/masuk$/);
   await expect(
     page.locator('#mobile-navigation').getByRole('link', { name: 'Minta demo' }),
   ).toHaveAttribute('href', /wa\.me\/NOMOR_TELEPON$/);

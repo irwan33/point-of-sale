@@ -10,7 +10,9 @@ import { Masalah } from '@/components/masalah';
 
 import styles from './hero.module.css';
 
-const plans = PLAN_CATALOG as readonly PlanCatalogEntry[];
+const plans = (PLAN_CATALOG as readonly PlanCatalogEntry[]).filter((plan) =>
+  (p.publicPlanCodes as readonly string[]).includes(plan.code),
+);
 
 // Flag pendaftaran mandiri dibaca per request agar tombol mengikuti env runtime.
 export const dynamic = 'force-dynamic';
@@ -153,14 +155,16 @@ export default function HeroPage() {
                         <li key={feature}>{FEATURE_LABELS[feature]}</li>
                       ))}
                     </ul>
-                    <a href={c.secondaryCta.href} className={styles.planButton}>
-                      {copy.cta}
+                    {/* Tanpa pendaftaran mandiri tombol kembali ke minta demo. */}
+                    <a href={signup ?? c.secondaryCta.href} className={styles.planButton} data-testid="plan-cta">
+                      {signup ? copy.cta : c.secondaryCta.label}
                     </a>
                   </article>
                 );
               })}
             </div>
 
+            {plans.length > 1 && (
             <div className={styles.comparisonBlock}>
               <h3 className={styles.comparisonTitle}>{p.comparisonTitle}</h3>
               <p className={styles.comparisonNote}>{p.comparisonNote}</p>
@@ -206,6 +210,7 @@ export default function HeroPage() {
               </div>
               <p className={styles.billingNote}>{p.billingNote}</p>
             </div>
+            )}
           </div>
         </section>
       </main>
