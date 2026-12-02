@@ -34,7 +34,7 @@ export default function HeroPage() {
         Lewati ke konten utama
       </a>
 
-      <Navbar loginHref={loginHref()} />
+      <Navbar loginHref={loginHref()} signupHref={signup} />
 
       <main id="main">
         <section className={`${styles.shell} ${styles.hero}`}>

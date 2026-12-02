@@ -6,8 +6,11 @@ import { heroContent } from '@/content/hero';
 
 import styles from '../app/hero.module.css';
 
-/** `loginHref`: halaman /masuk di domain pusat (Google -> usaha -> peran -> PIN). */
-export function Navbar({ loginHref = heroContent.login.href }: { loginHref?: string }) {
+/**
+ * `loginHref`: halaman /masuk di domain pusat (Google -> usaha -> peran -> PIN).
+ * `signupHref`: halaman /daftar; null bila pendaftaran mandiri mati (tombol Daftar disembunyikan).
+ */
+export function Navbar({ loginHref = heroContent.login.href, signupHref = null }: { loginHref?: string; signupHref?: string | null }) {
   const [active, setActive] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const toggleRef = useRef<HTMLButtonElement>(null);
@@ -64,7 +67,12 @@ export function Navbar({ loginHref = heroContent.login.href }: { loginHref?: str
           <a href={loginHref} className={styles.loginButton} data-testid="login-button">
             {heroContent.login.label}
           </a>
-          <a href={heroContent.demo.href} className={styles.demoButton}>
+          {signupHref && (
+            <a href={signupHref} className={styles.demoButton} data-testid="navbar-signup">
+              {heroContent.signupLabel}
+            </a>
+          )}
+          <a href={heroContent.demo.href} className={signupHref ? styles.loginButton : styles.demoButton}>
             {heroContent.demo.label}
           </a>
           <button
@@ -100,7 +108,12 @@ export function Navbar({ loginHref = heroContent.login.href }: { loginHref?: str
               <a href={loginHref} className={styles.mobileCta} onClick={closeMenu}>
                 {heroContent.login.label}
               </a>
-              <a href={heroContent.demo.href} className={styles.mobileDemo} onClick={closeMenu}>
+              {signupHref && (
+                <a href={signupHref} className={styles.mobileDemo} onClick={closeMenu} data-testid="mobile-signup">
+                  {heroContent.signupLabel}
+                </a>
+              )}
+              <a href={heroContent.demo.href} className={signupHref ? styles.mobileCta : styles.mobileDemo} onClick={closeMenu}>
                 {heroContent.demo.label}
               </a>
             </nav>

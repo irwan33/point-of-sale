@@ -6,6 +6,7 @@ export const heroContent = {
   menuOpen: 'Buka menu',
   menuClose: 'Tutup menu',
   login: { label: 'Masuk', href: 'https://app.lokadigital.com/login' },
+  signupLabel: 'Daftar',
   demo: { label: 'Minta demo', href: 'https://wa.me/NOMOR_TELEPON' },
   nav: [
     { label: 'Fitur', href: '#fitur' },

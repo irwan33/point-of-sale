@@ -480,11 +480,13 @@ test('flag dimatikan: /daftar 404 dan tombol tidak ada di landing', async ({ bro
   await page.goto(`http://localhost:${PORTS.landingSignupOff}/`);
   await expect(page.locator('h1')).toBeVisible();
   await expect(page.getByTestId('signup-button')).toHaveCount(0);
+  await expect(page.getByTestId('navbar-signup')).toHaveCount(0);
 
   const on = await page.goto(`${CENTRAL}/daftar`);
   expect(on?.status()).toBe(200);
   await expect(page.getByTestId('google-button')).toHaveText('Daftar dengan Google');
   await page.goto(`http://localhost:${PORTS.landing}/`);
   await expect(page.getByTestId('signup-button')).toHaveAttribute('href', `${CENTRAL}/daftar`);
+  await expect(page.getByTestId('navbar-signup')).toHaveAttribute('href', `${CENTRAL}/daftar`);
   await context.close();
 });
