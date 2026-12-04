@@ -9,6 +9,7 @@ import {
   DEFAULT_STORE_HOURS,
   DEFAULT_STORE_PROFILE,
   DEFAULT_STORE_SETTINGS,
+  FEATURE_CATALOG,
   PLAN_CATALOG,
   createRandomToken,
 } from '@pos/shared';
@@ -415,14 +416,7 @@ interface SeedDemoTenant {
   notes?: string;
 }
 
-const FEATURES: readonly SeedFeature[] = [
-  { code: 'hpp', name: 'Resep & HPP', description: 'Resep, HPP, margin, dan kapasitas.' },
-  { code: 'qr', name: 'QR meja', description: 'Pemesanan pelanggan lewat QR meja.' },
-  { code: 'kds', name: 'Layar dapur (KDS)', description: 'Antrean pesanan dapur.' },
-  { code: 'web', name: 'Pesanan website', description: 'Pemesanan online lewat website.' },
-  { code: 'crm', name: 'Data pelanggan (CRM)', description: 'Data pelanggan dan riwayat pesanan.' },
-  { code: 'exp', name: 'Ekspor laporan', description: 'Ekspor data dan laporan.' },
-];
+const FEATURES: readonly SeedFeature[] = FEATURE_CATALOG;
 
 const PLANS: readonly SeedPlan[] = PLAN_CATALOG;
 

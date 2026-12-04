@@ -24,18 +24,35 @@ export const PLAN_CODES = ['USAHA', 'STARTER', 'GROWTH', 'PRO'] as const;
 
 export type PlanCode = (typeof PLAN_CODES)[number];
 
-export const FEATURE_CODES = ['hpp', 'qr', 'kds', 'web', 'crm', 'exp'] as const;
+/** Kode fitur paket. Kode setelah `exp` ditambahkan 2026-12-04 (K2) untuk mengunci modul yang tidak ada di BASIC. */
+export const FEATURE_CODES = ['hpp', 'qr', 'kds', 'web', 'crm', 'exp', 'inv', 'mod', 'bal', 'cash', 'close', 'buy', 'asset', 'loan', 'equity', 'audit', 'multi'] as const;
 
 export type FeatureCode = (typeof FEATURE_CODES)[number];
 
-export const FEATURE_LABELS: Record<FeatureCode, string> = {
-  hpp: 'Resep & HPP',
-  qr: 'QR meja',
-  kds: 'Layar dapur (KDS)',
-  web: 'Pesanan website',
-  crm: 'Data pelanggan (CRM)',
-  exp: 'Ekspor laporan',
-};
+/** Sumber tunggal nama dan deskripsi fitur (dipakai seed, landing, dan dashboard). */
+export const FEATURE_CATALOG = [
+  { code: 'hpp', name: 'Resep & HPP', description: 'Resep, HPP, margin, dan kapasitas.' },
+  { code: 'qr', name: 'QR meja', description: 'Pemesanan pelanggan lewat QR meja.' },
+  { code: 'kds', name: 'Layar dapur (KDS)', description: 'Antrean pesanan dapur.' },
+  { code: 'web', name: 'Pesanan website', description: 'Pemesanan online lewat website.' },
+  { code: 'crm', name: 'Data pelanggan (CRM)', description: 'Data pelanggan dan riwayat pesanan.' },
+  { code: 'exp', name: 'Ekspor laporan', description: 'Ekspor data dan laporan.' },
+  { code: 'inv', name: 'Inventori & stok', description: 'Bahan baku, stok masuk, opname, dan riwayat stok.' },
+  { code: 'mod', name: 'Modifier menu', description: 'Pilihan tambahan dan pengganti pada menu.' },
+  { code: 'bal', name: 'Neraca', description: 'Laporan posisi keuangan dan saldo kas.' },
+  { code: 'cash', name: 'Hitung kas', description: 'Hitung kas fisik dan penyesuaian selisih.' },
+  { code: 'close', name: 'Tutup periode', description: 'Mengunci transaksi bulan yang sudah ditutup.' },
+  { code: 'buy', name: 'Pembelian & supplier', description: 'Pembelian, utang, dan pembayaran supplier.' },
+  { code: 'asset', name: 'Aset tetap', description: 'Aset tetap dan penyusutan.' },
+  { code: 'loan', name: 'Pinjaman', description: 'Pinjaman, angsuran, dan bunga.' },
+  { code: 'equity', name: 'Modal pemilik', description: 'Setoran modal dan prive.' },
+  { code: 'audit', name: 'Jejak audit', description: 'Riwayat perubahan data oleh staf.' },
+  { code: 'multi', name: 'Multi-usaha', description: 'Omset semua usaha dan tambah usaha.' },
+] as const satisfies ReadonlyArray<{ code: FeatureCode; name: string; description: string }>;
+
+export const FEATURE_LABELS = Object.fromEntries(
+  FEATURE_CATALOG.map((feature) => [feature.code, feature.name]),
+) as Record<FeatureCode, string>;
 
 export const TENANT_LIMIT_RESOURCES = ['outlets', 'staff', 'products'] as const;
 

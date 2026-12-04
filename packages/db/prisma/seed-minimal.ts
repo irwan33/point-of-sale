@@ -8,6 +8,8 @@ import {
   DEFAULT_STORE_HOURS,
   DEFAULT_STORE_PROFILE,
   DEFAULT_STORE_SETTINGS,
+  FEATURE_CATALOG,
+  PLAN_CATALOG,
 } from '@pos/shared';
 
 config({ path: fileURLToPath(new URL('../../../.env', import.meta.url)) });
@@ -16,21 +18,9 @@ config({ path: fileURLToPath(new URL('../.env', import.meta.url)) });
 const prisma = new PrismaClient();
 const DAY_MS = 86_400_000;
 
-const FEATURES = [
-  { code: 'hpp', name: 'Resep & HPP', description: 'Resep, HPP, margin, dan kapasitas.' },
-  { code: 'qr', name: 'QR meja', description: 'Pemesanan pelanggan lewat QR meja.' },
-  { code: 'kds', name: 'Layar dapur (KDS)', description: 'Antrean pesanan dapur.' },
-  { code: 'web', name: 'Pesanan website', description: 'Pemesanan online lewat website.' },
-  { code: 'crm', name: 'Data pelanggan (CRM)', description: 'Data pelanggan dan riwayat pesanan.' },
-  { code: 'exp', name: 'Ekspor laporan', description: 'Ekspor data dan laporan.' },
-] as const;
-
-const PLANS = [
-  { code: 'USAHA', name: 'Per Usaha', price: 50_000, maxOutlets: 100, maxStaff: null, maxProducts: null, features: ['hpp', 'qr', 'kds', 'web', 'crm', 'exp'] },
-  { code: 'STARTER', name: 'Starter', price: 99_000, maxOutlets: 1, maxStaff: 2, maxProducts: 50, features: [] as string[] },
-  { code: 'GROWTH', name: 'Growth', price: 249_000, maxOutlets: 1, maxStaff: 6, maxProducts: 300, features: ['hpp', 'qr', 'kds', 'crm'] },
-  { code: 'PRO', name: 'Pro', price: 499_000, maxOutlets: 3, maxStaff: null, maxProducts: null, features: ['hpp', 'qr', 'kds', 'web', 'crm', 'exp'] },
-] as const;
+const FEATURES = FEATURE_CATALOG;
+// Sumber tunggal paket: packages/shared/src/constants/plans.ts.
+const PLANS = PLAN_CATALOG;
 
 function addDays(date: Date, days: number): Date {
   return new Date(date.getTime() + days * DAY_MS);
