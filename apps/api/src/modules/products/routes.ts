@@ -249,6 +249,7 @@ export async function productRoutes(app: AppInstance): Promise<void> {
             price: request.body.price,
             imageUrl: request.body.imageUrl,
             isTracked: request.body.isTracked,
+            costPrice: request.body.costPrice ?? null,
             isActive: true,
             ...(request.body.recipe.length > 0
               ? {

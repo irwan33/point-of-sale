@@ -8,10 +8,12 @@ import {
   expenseListQuerySchema,
   updateExpenseSchema,
   voidExpenseSchema,
+  RAW_MATERIAL_EXPENSE_CATEGORY,
 } from '@pos/shared';
 
 import { actorFromUser } from '../../lib/actor';
 import { writeAudit } from '../../lib/audit';
+import { getEntitlements } from '../../lib/entitlements';
 import { badRequest, forbidden, notFound } from '../../lib/errors';
 import { paginationMeta, success } from '../../lib/http';
 import { prisma } from '../../lib/prisma';
@@ -172,6 +174,13 @@ export async function expenseRoutes(app: AppInstance): Promise<void> {
         );
       }
 
+      if (
+        request.body.category === RAW_MATERIAL_EXPENSE_CATEGORY &&
+        (await getEntitlements(request.user.tenantId)).features.buy
+      ) {
+        throw badRequest('Belanja bahan dicatat lewat modul Pembelian pada paket ini.');
+      }
+
       const expense = await prisma.expense.create({
         data: {
           tenantId: request.user.tenantId,
@@ -238,6 +247,13 @@ export async function expenseRoutes(app: AppInstance): Promise<void> {
         throw badRequest(
           'Penyusutan dihitung otomatis dari modul Aset Tetap. Input beban penyusutan manual ditutup.',
         );
+      }
+
+      if (
+        request.body.category === RAW_MATERIAL_EXPENSE_CATEGORY &&
+        (await getEntitlements(request.user.tenantId)).features.buy
+      ) {
+        throw badRequest('Belanja bahan dicatat lewat modul Pembelian pada paket ini.');
       }
 
       if (

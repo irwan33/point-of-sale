@@ -168,6 +168,7 @@ export function serializeProduct(product: ProductWithRelations) {
     imageUrl: product.imageUrl,
     isTracked: product.isTracked,
     isActive: product.isActive,
+    costPrice: product.costPrice,
     publishedChannels: metrics.channels,
     recipe: metrics.recipe,
     modifiers: metrics.modifiers,

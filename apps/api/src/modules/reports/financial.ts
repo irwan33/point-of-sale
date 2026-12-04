@@ -1,6 +1,7 @@
 import { financialReportQuerySchema, type ExpenseCategory } from '@pos/shared';
 
 import { accumulatedDepreciation, depreciationForPeriod } from '../../lib/depreciation';
+import { getEntitlements } from '../../lib/entitlements';
 import { success } from '../../lib/http';
 import { prisma } from '../../lib/prisma';
 import { numberValue } from '../../lib/serialization';
@@ -9,7 +10,8 @@ import { endOfLocalDateExclusive, localDateString, startOfLocalDate } from '../.
 import type { AppInstance } from '../../types';
 
 const FOOD_CATEGORY_HINTS = ['makan', 'food', 'dessert', 'snack', 'pastry', 'bakery', 'cake', 'roti'];
-const CASH_EXPENSE_CATEGORIES: ExpenseCategory[] = ['GAJI', 'SEWA', 'UTILITAS', 'LAINNYA'];
+// BELANJA_BAHAN (BASIC) adalah arus kas keluar, bukan beban Laba Rugi.
+const CASH_EXPENSE_CATEGORIES: ExpenseCategory[] = ['GAJI', 'SEWA', 'UTILITAS', 'LAINNYA', 'BELANJA_BAHAN'];
 
 function isFoodCategory(name: string | null | undefined): boolean {
   const value = (name ?? '').toLowerCase();
@@ -114,6 +116,8 @@ export async function financialReportRoutes(app: AppInstance): Promise<void> {
     },
     async (request) => {
       const store = await getStoreContext();
+      // Paket tanpa Neraca (BASIC): Laba Rugi dan arus kas bersih periode saja, tanpa saldo kas awal/akhir.
+      const withBalance = (await getEntitlements(store.tenantId)).features.bal;
       const timezone = getStoreTimezone(store);
       const now = new Date();
       const today = localDateString(now, timezone);
@@ -505,6 +509,7 @@ export async function financialReportRoutes(app: AppInstance): Promise<void> {
       const rent = expenseByCategory.get('SEWA') ?? 0;
       const utilities = expenseByCategory.get('UTILITAS') ?? 0;
       const otherExpenses = expenseByCategory.get('LAINNYA') ?? 0;
+      const rawMaterials = expenseByCategory.get('BELANJA_BAHAN') ?? 0;
       const depreciation = fixedAssets.reduce(
         (total, asset) =>
           total +
@@ -766,7 +771,7 @@ export async function financialReportRoutes(app: AppInstance): Promise<void> {
       const receipts = periodRevenueWithOther - receivablesChange;
       const cashOtherOperating = rent + utilities + otherExpenses;
       const operatingTotal =
-        receipts - supplierPayments - salaries - cashOtherOperating - interestExpense;
+        receipts - supplierPayments - rawMaterials - salaries - cashOtherOperating - interestExpense;
       const investingTotal = -cashAssetsPeriod;
       const financingTotal =
         periodLoanDisbursement - periodLoanPrincipal + capitalContribution - drawings;
@@ -841,7 +846,7 @@ export async function financialReportRoutes(app: AppInstance): Promise<void> {
           netMargin,
           expenseDataAvailable: periodExpenses.length > 0 || depreciation > 0,
         },
-        balance: {
+        balance: !withBalance ? null : {
           asOf,
           assets: {
             current: { cash: cashAtAsOf, inventory, total: currentAssets },
@@ -877,6 +882,7 @@ export async function financialReportRoutes(app: AppInstance): Promise<void> {
           operating: {
             receipts,
             supplierPayments,
+            rawMaterials,
             salaries,
             other: cashOtherOperating,
             interest: interestExpense,
@@ -895,11 +901,11 @@ export async function financialReportRoutes(app: AppInstance): Promise<void> {
             total: financingTotal,
           },
           netChange,
-          openingCash,
-          closingCash,
-          balanceSheetCash: cashAtAsOf,
-          cashAtPeriodEnd,
-          isReconciled,
+          openingCash: withBalance ? openingCash : null,
+          closingCash: withBalance ? closingCash : null,
+          balanceSheetCash: withBalance ? cashAtAsOf : null,
+          cashAtPeriodEnd: withBalance ? cashAtPeriodEnd : null,
+          isReconciled: withBalance ? isReconciled : null,
           supplierPaymentsAvailable: true,
           receivablesChange,
         },

@@ -1,4 +1,4 @@
-export const EXPENSE_CATEGORIES = ['GAJI', 'SEWA', 'UTILITAS', 'PENYUSUTAN', 'LAINNYA'] as const;
+export const EXPENSE_CATEGORIES = ['GAJI', 'SEWA', 'UTILITAS', 'PENYUSUTAN', 'LAINNYA', 'BELANJA_BAHAN'] as const;
 
 export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number];
 
@@ -8,7 +8,11 @@ export const EXPENSE_CATEGORY_LABELS: Record<ExpenseCategory, string> = {
   UTILITAS: 'Utilitas',
   PENYUSUTAN: 'Penyusutan',
   LAINNYA: 'Beban lainnya',
+  BELANJA_BAHAN: 'Belanja bahan',
 };
+
+/** Hanya untuk paket tanpa modul Pembelian (BASIC): masuk Arus Kas, tidak masuk Laba Rugi. */
+export const RAW_MATERIAL_EXPENSE_CATEGORY = 'BELANJA_BAHAN' satisfies ExpenseCategory;
 
 export const EXPENSE_PAYMENT_METHODS = ['CASH', 'TRANSFER', 'LAINNYA'] as const;
 

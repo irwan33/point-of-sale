@@ -355,6 +355,8 @@ model Product {
   price       Decimal  @db.Decimal(14, 2)
   imageUrl    String   @default("") @map("image_url") @db.VarChar(2048)
   isTracked   Boolean  @default(true) @map("is_tracked")
+  /// HPP manual (Rupiah bulat). BASIC memakainya; paket dengan resep memakainya hanya untuk produk tanpa resep.
+  costPrice   Int?     @map("cost_price")
   isActive    Boolean  @default(true) @map("is_active")
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
@@ -1125,6 +1127,7 @@ enum ExpenseCategory {
   UTILITAS
   PENYUSUTAN
   LAINNYA
+  BELANJA_BAHAN
 }
 
 enum ExpensePaymentMethod {

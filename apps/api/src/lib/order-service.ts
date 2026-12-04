@@ -25,6 +25,7 @@ import {
   notFound,
   tableUnavailable,
 } from './errors';
+import { getEntitlements } from './entitlements';
 import { prisma } from './prisma';
 import { numberValue } from './serialization';
 import { getStoreContext } from './store';
@@ -117,6 +118,7 @@ async function prepareLines(
   store: StoreWithConfig,
   channel: OrderChannel,
   lines: CreateOrderLine[],
+  stockTracking: boolean,
 ): Promise<PreparedLine[]> {
   const productIds = unique(lines.map((line) => line.productId));
   const products = await tx.product.findMany({
@@ -150,7 +152,8 @@ async function prepareLines(
       throw conflict(`${product.name} tidak dapat dipesan melalui kanal ini.`);
     }
 
-    if (product.isTracked && product.recipeItems.length === 0) {
+    // Paket tanpa Inventori (BASIC): resep dan stok tidak dipakai, HPP dari cost_price saat konfirmasi.
+    if (stockTracking && product.isTracked && product.recipeItems.length === 0) {
       throw conflict(`${product.name} belum memiliki resep yang lengkap.`);
     }
 
@@ -185,7 +188,7 @@ async function prepareLines(
       quantity: numberValue(item.quantity),
     }));
 
-    const needs = product.isTracked
+    const needs = stockTracking && product.isTracked
       ? computeIngredientNeeds(
           recipe,
           modifiers.flatMap((modifier) => modifier.effects),
@@ -363,6 +366,19 @@ export async function confirmOrderTx(
     hppAmount += quantity * numberValue(line.ingredient.costPerBaseUnit);
   }
 
+  // HPP manual (K3): item tanpa resep terpakai memakai qty x cost_price saat ini, disimpan sebagai snapshot.
+  // Item dilacak resep hanya bila pesanan memesan bahan (paket dengan Inventori); produk tanpa HPP = 0.
+  const recipeUsed = order.ingredientLines.length > 0;
+  const items = await tx.orderItem.findMany({
+    where: { orderId: order.id },
+    select: { quantity: true, product: { select: { isTracked: true, costPrice: true } } },
+  });
+  for (const item of items) {
+    if (item.product && !(recipeUsed && item.product.isTracked)) {
+      hppAmount += item.quantity * (item.product.costPrice ?? 0);
+    }
+  }
+
   const now = new Date();
 
   await tx.order.update({
@@ -389,6 +405,7 @@ export async function confirmOrderTx(
 
 export async function createOrder(params: CreateOrderParams): Promise<CreateOrderResult> {
   const settings = assertSettings(params.store);
+  const stockTracking = (await getEntitlements(params.store.tenantId)).features.inv;
 
   return withSerializableRetry(async (tx) => {
     const existing = await tx.order.findUnique({
@@ -402,7 +419,7 @@ export async function createOrder(params: CreateOrderParams): Promise<CreateOrde
 
     await assertTable(tx, params.store, params.tableId, params.tableSessionId);
 
-    const prepared = await prepareLines(tx, params.store, params.channel, params.lines);
+    const prepared = await prepareLines(tx, params.store, params.channel, params.lines, stockTracking);
 
     let totalNeeds: IngredientNeeds = {};
     for (const line of prepared) {
