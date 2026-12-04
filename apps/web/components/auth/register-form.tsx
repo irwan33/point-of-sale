@@ -1,14 +1,6 @@
 'use client';
 
-import {
-  PLAN_CATALOG_BY_CODE,
-  SIGNUP_PLAN_CODES,
-  TRIAL_DAYS,
-  formatIDR,
-  ownerPinSchema,
-  type PlanCatalogEntry,
-  type PlanCode,
-} from '@pos/shared';
+import { ownerPinSchema, signupPlanCards, type PlanCode } from '@pos/shared';
 import { Button, Input, cn } from '@pos/ui';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 
@@ -317,8 +309,8 @@ export function RegisterForm(props: {
           <fieldset>
             <legend className="mb-2 text-[13px] font-bold text-ink">Pilih paket</legend>
             <div role="radiogroup" aria-label="Paket" className="grid gap-2 sm:grid-cols-2">
-              {SIGNUP_PLAN_CODES.map((code) => {
-                const option: PlanCatalogEntry = PLAN_CATALOG_BY_CODE[code];
+              {signupPlanCards().map((option) => {
+                const code = option.code;
                 const selected = plan === code;
                 return (
                   <label
@@ -336,11 +328,11 @@ export function RegisterForm(props: {
                       value={code}
                       checked={selected}
                       onChange={() => setPlan(code)}
-                      aria-label={`${option.displayName}, ${formatIDR(option.price)} per bulan per usaha, trial ${TRIAL_DAYS} hari`}
+                      aria-label={`${option.name}, ${option.priceText} per bulan per usaha, trial ${option.trialDays} hari`}
                       className="sr-only"
                     />
                     <span className="flex items-center justify-between gap-2">
-                      <b className="text-[14px] text-ink">{option.displayName}</b>
+                      <b className="text-[14px] text-ink">{option.name}</b>
                       {selected && (
                         <span data-testid="plan-selected" className="text-[11px] font-bold text-ink">
                           <span aria-hidden="true">✓ </span>Dipilih
@@ -348,12 +340,12 @@ export function RegisterForm(props: {
                       )}
                     </span>
                     <span className="mt-1 block text-[15px] font-bold text-ink" data-testid={`plan-price-${code}`}>
-                      {formatIDR(option.price)}
+                      {option.priceText}
                       <span className="text-[10px] font-normal text-muted"> /bulan per usaha</span>
                     </span>
-                    <span className="block">Trial {TRIAL_DAYS} hari gratis</span>
+                    <span className="block">Trial {option.trialDays} hari gratis</span>
                     <ul className="mt-2 list-disc space-y-0.5 pl-4">
-                      {(option.highlights ?? []).map((item) => (
+                      {option.highlights.map((item) => (
                         <li key={item}>{item}</li>
                       ))}
                     </ul>

@@ -9,7 +9,9 @@ vi.mock('@pos/shared', async () => {
   const actual = (await vi.importActual('@pos/shared')) as typeof Shared;
   return {
     ...actual,
-    PLAN_CATALOG_BY_CODE: { ...actual.PLAN_CATALOG_BY_CODE, BASIC: { ...actual.PLAN_CATALOG_BY_CODE.BASIC, price: 77_000 } },
+    // Konfigurasi paket dengan harga Basic diubah, lewat fungsi kartu yang sama dengan produksi.
+    signupPlanCards: () =>
+      actual.signupPlanCards(actual.PLAN_CATALOG.map((plan) => (plan.code === 'BASIC' ? { ...plan, price: 77_000 } : plan))),
   };
 });
 

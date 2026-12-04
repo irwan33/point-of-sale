@@ -1,15 +1,22 @@
 # Rencana Login dan Registrasi Google (OpenID Connect)
 
 ## Alur registrasi
-- Landing menampilkan tombol “Daftar dengan Google” yang memulai OAuth ke domain pusat, bukan ke subdomain tenant.
-- Callback pusat menukar authorization code, memvalidasi ID token, lalu menyimpan identitas Google yang belum terhubung ke staf.
-- Pengguna diarahkan ke formulir data usaha di domain pusat untuk mengisi nama usaha, slug, dan persetujuan syarat/privacy dengan versi dokumen yang tersimpan.
-- Server memvalidasi nama, slug, ketersediaan slug, persetujuan, CAPTCHA, batas laju, dan identitas Google sebelum membuat tenant.
-- Pembuatan tenant memakai `tenant-provisioning` yang sudah ada agar store, pengaturan awal, OWNER, dan setup token tetap konsisten.
-- PIN OWNER dibuat pada sesi yang sama menggunakan setup token internal yang tidak pernah dikirim ke browser.
-- Setelah PIN tersimpan, identitas Google ditautkan ke staf OWNER baru dan setup token dihapus.
-- Pengguna diarahkan ke onboarding tenant melalui kode serah-terima sekali pakai, lalu status tenant dimulai sebagai TRIAL.
-- Jika salah satu langkah gagal, pembuatan tenant dan penautan identitas dibatalkan dalam satu transaksi atau dikompensasi secara eksplisit.
+Wizard tiga langkah di domain pusat (keputusan 2026-12-04, D12):
+
+```
+Landing (Daftar) -> /daftar ........ Langkah 1 dari 3: Akun (Google ATAU username + email + password)
+                 -> /daftar/usaha .. Langkah 2 dari 3: Data usaha (nama, Alamat URL, PIN, persetujuan, CAPTCHA)
+                                     Langkah 3 dari 3: Pilih paket (Basic | Expert, tanpa pilihan bawaan)
+                 -> POST /public/register/google {.., plan} -> createTenant -> handoff -> subdomain /app/home
+```
+
+- Langkah 1: Google (callback pusat memvalidasi ID token) atau formulir password (hanya hash bcrypt di draf). Keduanya memasang cookie draf yang sama, jadi CAPTCHA, batas laju, dan pembuatan tenant sama untuk kedua jalur.
+- Langkah 2 dan 3 adalah satu formulir klien. Indikator "Langkah N dari 3" memakai `aria-current="step"`; Langkah 1 tampil selesai dengan email akun. "Kembali" dari Langkah 3 mempertahankan nama dan slug; PIN hanya di memori React (tidak di URL, storage, atau log; setelah refresh diminta lagi).
+- Langkah 3: dua kartu radio (Basic, Expert) dari `signupPlanCards()` di `packages/shared` (nama tampilan, harga, fitur utama, `TRIAL_DAYS`). Tombol "Buat usaha" nonaktif sampai satu kartu dipilih; kartu terpilih bertanda centang dan teks "Dipilih". Teks: "Tanpa kartu kredit. Bisa diganti kapan saja di Tagihan."
+- Server mewajibkan `plan` = `BASIC` atau `USAHA` (kode internal Expert); nilai lain atau hilang = 400 sebelum draf dipakai, tanpa tenant atau identitas. Harga dan fitur selalu dari database, tidak dari klien.
+- `createTenant` (satu-satunya pembuat tenant, juga dipakai admin) membuat tenant TRIAL `TRIAL_DAYS` hari, subscription paket pilihan, toko, pengaturan, OWNER, lalu audit log tenant "Usaha dibuat dengan paket X" (`metadata.planCode`).
+- PIN OWNER disimpan di transaksi yang sama; identitas ditautkan ke OWNER; serah-terima lewat kode sekali pakai. Idempotensi draf dan callback tidak berubah (kirim ulang memulihkan handoff yang sama).
+- Tambah usaha dari `/pilih-tenant` memakai wizard yang sama (Langkah 1 sudah selesai oleh sesi pemilih).
 
 ## Keputusan pemilik produk
 - Pemilik produk menyetujui semua rekomendasi A1; login Google dan login email tautan sama-sama tersedia untuk OWNER/MANAGER.
@@ -156,6 +163,8 @@
 - D9 Daftar dengan username/email + password (2026-12-01): `/daftar` menampilkan Google ATAU formulir username + email + password + konfirmasi. `POST /public/register/password` (domain pusat, cek Origin, 5 percobaan/15 menit per IP) menolak username terpakai dan email yang sudah dipakai identitas mana pun (Google atau password; satu orang satu akun, 409 per kolom: membocorkan keberadaan email, dibatasi laju; keputusan sadar karena pengguna perlu tahu harus masuk/lupa password), lalu menyimpan hanya hash bcrypt di `registration_drafts.data` dan memasang cookie draf yang sama dengan Google. Langkah 2 tetap `/daftar/usaha` (nama, slug, PIN, persetujuan, Turnstile). Identitas berpassword baru dibuat di transaksi pembuatan usaha (tidak ada akun yatim/penyerobotan email dari draf yang ditinggalkan); setelahnya draf hanya berisi `identityId` (hash dihapus). Email belum terverifikasi: tautan verifikasi dikirim (bila pengirim email tersedia); sampai diverifikasi, masuk memakai username. Bentrok username/email di antara langkah 1 dan 2 -> 409 tanpa tenant.
 - D10 Tambah usaha (2026-12-01): tombol "+ Tambah usaha" di `/pilih-tenant` (semua langkah, juga keadaan kosong; hanya bila `SELF_SIGNUP_ENABLED`). `POST /public/register/add-tenant` (domain pusat, cek Origin, batas laju) memakai sesi pemilih (Google atau password), membuat draf berisi `identityId` akun itu, lalu ke `/daftar/usaha` yang sama (nama, Alamat URL, PIN, persetujuan, CAPTCHA). Usaha baru tertaut ke akun yang sama dan muncul di pemilih; tanpa akun ganda. Trial: lihat D11.
 - D11 Harga per usaha dan omset semua usaha (keputusan pemilik 2026-12-01): setiap usaha dari pendaftaran mandiri atau Tambah usaha memakai paket `USAHA` "Per Usaha" Rp50.000/bulan (migrasi `20261202130000_plan_per_business`, `SELF_SIGNUP_PLAN_CODE`), trial 14 hari dengan paket yang sama: semua fitur (semua menu) dan staf/produk tanpa batas; outlet 100 (batas tertinggi editor paket admin, kolom wajib angka). Menggantikan D6 (Starter + batas Growth) untuk tenant baru; tenant lama dan tenant buatan admin tetap di paketnya (Starter/Growth/Pro tidak dihapus). Penafsiran: paket Rp50.000 sesudah trial juga tanpa batas dan semua fitur; harga/batas/fitur dapat diubah admin di halaman Paket. Beranda pemilik: kartu "Omset semua usaha" (`GET /dashboard/businesses`, hanya role OWNER) menjumlahkan omset hari ini dan bulan ini (pesanan lunas, tidak batal, zona waktu tiap outlet) untuk semua usaha tempat akun yang sama (tautan identitas) menjadi OWNER aktif, plus baris per usaha; tampil bila lebih dari satu usaha. Usaha tempat akun hanya MANAGER tidak ikut.
+
+- D12 Paket Basic dan Expert (2026-12-04, menggantikan D11 untuk pendaftar baru): pendaftar memilih paket di Langkah 3. Expert = nama tampilan paket `USAHA` (kode internal tetap `USAHA`); Basic = paket baru `BASIC`. Keduanya Rp50.000/usaha/bulan (`PLAN_PRICE_BASIC`, `PLAN_PRICE_USAHA`), trial 14 hari. Starter/Growth/Pro tidak ditawarkan ke pendaftar baru; tidak ada tenant yang dipindah. Isi paket dan daftar endpoint terbatas: `docs/plans.md`. Pemilik mengganti Basic <-> Expert di Tagihan (`POST /billing/plan`), berlaku segera tanpa prorata; turun paket tidak menghapus data.
 
 ### Tabel per tugas
 - Tugas 2 membuat `oauth_transactions` dan `auth_events`.

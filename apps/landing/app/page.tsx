@@ -1,18 +1,17 @@
-import { FEATURE_CODES, FEATURE_LABELS, PLAN_CATALOG, type PlanCatalogEntry } from '@pos/shared';
+import { FEATURE_CODES, FEATURE_LABELS, PLAN_CATALOG_BY_CODE, signupPlanCards, type PlanCatalogEntry } from '@pos/shared';
 import Image from 'next/image';
 
 import { heroContent as c } from '@/content/hero';
 import { pricingContent as p } from '@/content/pricing';
-import { formatCurrency } from '@/lib/format';
 import { Navbar } from '@/components/navbar';
 import { Footer } from '@/components/footer';
 import { Masalah } from '@/components/masalah';
 
 import styles from './hero.module.css';
 
-const plans = (PLAN_CATALOG as readonly PlanCatalogEntry[]).filter((plan) =>
-  (p.publicPlanCodes as readonly string[]).includes(plan.code),
-);
+// Basic dan Expert dari konfigurasi paket (harga, fitur utama, trial); kedua kartu setara secara visual.
+const cards = signupPlanCards();
+const plans: PlanCatalogEntry[] = cards.map((card) => PLAN_CATALOG_BY_CODE[card.code]);
 
 // Flag pendaftaran mandiri dibaca per request agar tombol mengikuti env runtime.
 export const dynamic = 'force-dynamic';
@@ -114,25 +113,17 @@ export default function HeroPage() {
             </div>
 
             <div className={styles.planGrid}>
-              {plans.map((plan) => {
-                const copy = p.plans[plan.code];
-                const price = formatCurrency(copy.priceAmount) ?? copy.pricePlaceholder;
+              {cards.map((card) => {
+                const plan = PLAN_CATALOG_BY_CODE[card.code];
                 return (
-                  <article
-                    className={`${styles.planCard} ${plan.code === p.popularPlanCode ? styles.planPopular : ''}`}
-                    key={plan.code}
-                    data-plan-code={plan.code}
-                  >
+                  <article className={styles.planCard} key={card.code} data-plan-code={card.code}>
                     <div className={styles.planCardTop}>
-                      <h3>{plan.name}</h3>
-                      {plan.code === p.popularPlanCode && (
-                        <span className={styles.popularBadge}>{p.popularLabel}</span>
-                      )}
+                      <h3>{card.name}</h3>
+                      <span className={styles.popularBadge}>{p.trialLabel(card.trialDays)}</span>
                     </div>
-                    <p className={styles.planPrice}>
-                      {price} <small>{copy.period}</small>
+                    <p className={styles.planPrice} data-testid={`plan-price-${card.code}`}>
+                      {card.priceText} <small>{p.period}</small>
                     </p>
-                    <p className={styles.planTarget}>{copy.target}</p>
                     <dl className={styles.planLimits}>
                       <div>
                         <dt>{p.limitationLabels.outlets}</dt>
@@ -148,16 +139,13 @@ export default function HeroPage() {
                       </div>
                     </dl>
                     <ul className={styles.planFeatures}>
-                      {copy.coreFeatures.map((feature) => (
+                      {card.highlights.map((feature) => (
                         <li key={feature}>{feature}</li>
-                      ))}
-                      {plan.features.map((feature) => (
-                        <li key={feature}>{FEATURE_LABELS[feature]}</li>
                       ))}
                     </ul>
                     {/* Tanpa pendaftaran mandiri tombol kembali ke minta demo. */}
                     <a href={signup ?? c.secondaryCta.href} className={styles.planButton} data-testid="plan-cta">
-                      {signup ? copy.cta : c.secondaryCta.label}
+                      {signup ? p.cta : c.secondaryCta.label}
                     </a>
                   </article>
                 );
@@ -182,7 +170,7 @@ export default function HeroPage() {
                       <th scope="col">Fitur</th>
                       {plans.map((plan) => (
                         <th key={plan.code} scope="col">
-                          {plan.name}
+                          {plan.displayName}
                         </th>
                       ))}
                     </tr>

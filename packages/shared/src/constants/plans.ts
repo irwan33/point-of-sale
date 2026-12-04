@@ -1,3 +1,5 @@
+import { formatIDR } from '../utils/money';
+
 import type { FeatureCode, PlanCode } from './saas';
 
 export interface PlanCatalogEntry {
@@ -98,3 +100,28 @@ export function planDisplayName(code: string, fallbackName: string): string {
 
 /** Paket yang ditawarkan ke pendaftar baru (wizard dan landing), berurutan. */
 export const SIGNUP_PLAN_CODES = ['BASIC', 'USAHA'] as const satisfies readonly PlanCode[];
+
+export interface SignupPlanCard {
+  code: (typeof SIGNUP_PLAN_CODES)[number];
+  name: string;
+  price: number;
+  priceText: string;
+  trialDays: number;
+  highlights: readonly string[];
+}
+
+/** Kartu paket pendaftaran (wizard Langkah 3 dan landing) dari satu konfigurasi paket. */
+export function signupPlanCards(catalog: readonly PlanCatalogEntry[] = PLAN_CATALOG): SignupPlanCard[] {
+  return SIGNUP_PLAN_CODES.map((code) => {
+    const plan = catalog.find((entry) => entry.code === code);
+    if (!plan) throw new Error(`Paket ${code} tidak ada di konfigurasi.`);
+    return {
+      code,
+      name: plan.displayName,
+      price: plan.price,
+      priceText: formatIDR(plan.price),
+      trialDays: TRIAL_DAYS,
+      highlights: plan.highlights ?? [],
+    };
+  });
+}

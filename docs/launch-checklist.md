@@ -2,7 +2,9 @@
 
 ## Sebelum pengguna pertama
 Sudah selesai di kode (tugas penutup 2026-12-01), tinggal diverifikasi di lingkungan produksi:
-- Butir 1: tenant dari `/daftar/usaha` dan dari admin dibuat lewat satu fungsi `createTenant` dan selalu punya subscription (pendaftaran mandiri: Starter, TRIAL 14 hari, keputusan D6); `POST /staff` di tenant hasil pendaftaran berhasil.
+- Butir 1: tenant dari `/daftar/usaha` dan dari admin dibuat lewat satu fungsi `createTenant` dan selalu punya subscription (pendaftaran mandiri: paket pilihan Langkah 3 dari 3, Basic atau Expert, TRIAL 14 hari, keputusan D12; admin: paket pilihan, bawaan Expert); audit log tenant mencatat paket; `POST /staff` di tenant hasil pendaftaran berhasil.
+- Butir 1b: alur daftar = Langkah 1 Akun (Google atau email+password) -> Langkah 2 Data usaha -> Langkah 3 Pilih paket; periksa di build rilis bahwa kartu Basic/Expert menampilkan harga dari konfigurasi dan tombol Buat usaha nonaktif sebelum memilih.
+- Butir 1c: migrasi `20261204100000_feature_codes_for_basic`, `20261204110000_plan_basic`, `20261204120000_manual_hpp_and_raw_material_expense`, `20261204130000_feature_full_export` harus berjalan sebelum API baru; sesudahnya `SELECT code FROM plans` memuat BASIC dan setiap paket lama punya semua kode fitur baru (lihat `docs/plans.md`).
 - Butir 2: tenant lama tanpa subscription membalas 402 `subscription_required`, bukan 500. Sebelum peluncuran, periksa data produksi: `SELECT id, slug FROM tenants t WHERE NOT EXISTS (SELECT 1 FROM subscriptions s WHERE s.tenant_id = t.id)` harus kosong, atau buat subscription lewat admin.
 - Butir 3: E2E `pnpm test:e2e:google` (14 tes) tanpa penautan lewat SQL; jalankan ulang terhadap build rilis.
 - Butir 4: OWNER/MANAGER yang login dengan PIN dapat menautkan Google di Pengaturan > Akun saya; minta OWNER tenant lama menautkan Google sebelum PIN dianggap cadangan.

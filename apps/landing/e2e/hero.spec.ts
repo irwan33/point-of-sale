@@ -1,11 +1,10 @@
 import { expect, test } from '@playwright/test';
-import { FEATURE_CODES, FEATURE_LABELS, PLAN_CATALOG, type PlanCatalogEntry } from '@pos/shared';
+import { FEATURE_CODES, PLAN_CATALOG_BY_CODE, signupPlanCards } from '@pos/shared';
 
 import { pricingContent } from '../content/pricing';
 
-const plans = (PLAN_CATALOG as readonly PlanCatalogEntry[]).filter((plan) =>
-  (pricingContent.publicPlanCodes as readonly string[]).includes(plan.code),
-);
+const cards = signupPlanCards();
+const plans = cards.map((card) => PLAN_CATALOG_BY_CODE[card.code]);
 
 for (const width of [360, 1280]) {
   test(`hero, masalah, dan rate card tampil tanpa scroll horizontal pada ${width}px`, async ({ page }) => {
@@ -35,23 +34,22 @@ for (const width of [360, 1280]) {
       }),
     ).toBeVisible();
     await expect(page.getByRole('heading', { level: 2, name: pricingContent.title })).toBeVisible();
-    // Hanya paket publik (Per Usaha) yang tampil; Starter/Growth/Pro tidak dijual di landing.
-    await expect(page.locator('article[data-plan-code]')).toHaveCount(plans.length);
+    // Dua kartu setara, Basic lalu Expert, dari konfigurasi paket; Starter/Growth/Pro tidak dijual di landing.
+    await expect(page.locator('article[data-plan-code]')).toHaveCount(2);
     await expect(page.locator('article[data-plan-code="STARTER"], article[data-plan-code="GROWTH"], article[data-plan-code="PRO"]')).toHaveCount(0);
-    await expect(page.getByText(pricingContent.popularLabel, { exact: true })).toBeVisible();
+    for (const card of cards) {
+      const article = page.locator(`article[data-plan-code="${card.code}"]`);
+      await expect(article.getByRole('heading', { level: 3 })).toHaveText(card.name);
+      await expect(page.getByTestId(`plan-price-${card.code}`)).toContainText(card.priceText);
+      await expect(article.getByText(pricingContent.trialLabel(card.trialDays), { exact: true })).toBeVisible();
+      for (const item of card.highlights) await expect(article.getByText(item, { exact: true })).toBeVisible();
+    }
 
-    if (plans.length > 1) {
-      await expect(page.getByRole('table', { name: 'Perbandingan fitur' })).toBeVisible();
-      for (const plan of plans) {
-        for (const feature of FEATURE_CODES) {
-          const cell = page.locator(`td[data-plan-code="${plan.code}"][data-feature-code="${feature}"]`);
-          await expect(cell).toHaveText(plan.features.includes(feature) ? '✓' : '—');
-        }
-      }
-    } else {
-      await expect(page.getByRole('table', { name: 'Perbandingan fitur' })).toHaveCount(0);
-      for (const feature of plans[0]!.features) {
-        await expect(page.locator(`article[data-plan-code="${plans[0]!.code}"]`).getByText(FEATURE_LABELS[feature])).toBeVisible();
+    await expect(page.getByRole('table', { name: 'Perbandingan fitur' })).toBeVisible();
+    for (const plan of plans) {
+      for (const feature of FEATURE_CODES) {
+        const cell = page.locator(`td[data-plan-code="${plan.code}"][data-feature-code="${feature}"]`);
+        await expect(cell).toHaveText((plan.features as readonly string[]).includes(feature) ? '✓' : '—');
       }
     }
 
