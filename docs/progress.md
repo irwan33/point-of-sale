@@ -552,3 +552,16 @@
 - E2E landing `hero.spec.ts` diselaraskan: judul/lencana dari konten, tidak ada kartu Starter/Growth/Pro, fitur Per Usaha tampil di kartu; tautan Masuk navbar `/masuk` (spesifikasi lama masih `/login` sejak alur login baru). Dijalankan terhadap server dev (config sementara, baseURL localhost:3300; config bawaan masih gagal karena `next start` + standalone): 13 lulus, 1 dilewati (khusus build flag newsletter mati).
 - Pagar root: lint 7/7, typecheck 7/7, build 6/6, test 7/7; API 455, Web 147, Shared 103, Admin 5, UI 5; total 715. `pnpm test:e2e:google`: 16 lulus.
 - Tombol "Daftar" di navbar landing (desktop dan menu mobile) ke `/daftar`, hanya bila pendaftaran mandiri aktif; Daftar jadi tombol utama, "Minta demo" sekunder. E2E `google-flow.spec.ts` (flag nyala: href `/daftar`; flag mati: tidak ada) 16 lulus; E2E landing terhadap server dev 13 lulus, 1 dilewati. Bukti tangkapan layar 1280/1024/360 px. Pagar: API 455, Web 147, Shared 103, Admin 5, UI 5.
+
+## Paket BASIC/EXPERT dan langkah 3 pilih paket (2026-12-04): BERHENTI, menunggu keputusan pemilik
+
+Spesifikasi belum dikerjakan; tidak ada perubahan kode. Sesuai AGENTS.md (keputusan produk tidak terdokumentasi, dampak ke tenant lama).
+- Kondisi repo berbeda dari asumsi spesifikasi: `docs/plans.md` belum ada; kode BASIC/EXPERT tidak ada di mana pun (paket kini USAHA, STARTER, GROWTH, PRO); "biaya operasional ada di BASIC (sudah)" belum ada; baseline tes root 715, bukan 619.
+- K1 Hubungan EXPERT dengan USAHA: EXPERT = USAHA diganti nama (memigrasi kopibudi dan tenant USAHA lain), atau paket baru di samping USAHA (tenant lama tetap USAHA)?
+- K2 Gerbang fitur baru: Inventori, modifier, dan Neraca kini tidak dikunci kode fitur mana pun (kode fitur hanya hpp, qr, kds, web, crm, exp). Menguncinya butuh kode fitur baru; Starter/Growth/Pro yang kini memakai inventori dan modifier akan kehilangan akses kecuali kode baru ikut ditambahkan ke paket itu. Itu mengubah tenant lama: perlu persetujuan.
+- K3 HPP tanpa Inventori: HPP sekarang = resep dari bahan (fitur `hpp` mengunci resep, bahan ada di Inventori). BASIC "HPP tanpa Inventori" berarti HPP manual per produk (belum ada) atau bahan tetap boleh tanpa halaman stok? Perlu keputusan.
+- K4 Isi BASIC lainnya: KDS, CRM, Pembelian/supplier, Pinjaman, Aset tetap, Modal, Arus Kas, Laba Rugi, Tutup periode, Hitung kas: masuk BASIC atau tidak? Spesifikasi hanya menyebut yang tidak ada (Inventori, Meja dan QR, Website, Neraca, modifier).
+- K5 Langkah 1 "Masuk dengan Google": kini langkah 1 bisa Google atau username/email+password (keputusan sebelumnya). Wizard 3 langkah tetap menerima jalur password (Langkah 1 menampilkan email akun), atau jalur password dihapus?
+- K6 Batas staf BASIC OWNER+3 dicatat sebagai usulan (belum final) sesuai spesifikasi; tidak ditegakkan sampai final?
+- K7 Landing: kartu harga kini hanya Per Usaha; diganti dua kartu BASIC/EXPERT? (di luar daftar, belum disentuh).
+- Jawaban butir 5 (ganti paket): halaman Tagihan belum punya ganti paket oleh OWNER. Yang ada hanya ganti paket oleh admin (`apps/api/src/modules/admin/tenants/routes.ts`), dengan `assertPlanDowngradeAllowed` yang menolak turun paket bila pemakaian melebihi batas.
