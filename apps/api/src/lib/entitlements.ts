@@ -3,6 +3,7 @@ import {
   FEATURE_CODES,
   type Entitlements,
   type FeatureCode,
+  planDisplayName,
   type PlanSummary,
   type TenantLimitResource,
   type TenantUsage,
@@ -69,7 +70,7 @@ export function toPlanSummary(plan: {
   return {
     id: plan.id,
     code: plan.code as PlanSummary['code'],
-    name: plan.name,
+    name: planDisplayName(plan.code, plan.name),
     price: Number(plan.price),
     maxOutlets: plan.maxOutlets,
     maxStaff: plan.maxStaff,

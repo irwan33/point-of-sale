@@ -6,6 +6,7 @@ import {
   invoiceProofParamSchema,
   markNotificationsReadSchema,
   notificationIdParamSchema,
+  planDisplayName,
 } from '@pos/shared';
 
 import { getEntitlements } from '../../lib/entitlements';
@@ -78,7 +79,7 @@ export async function billingRoutes(app: AppInstance): Promise<void> {
           name: true,
           status: true,
           trialEndsAt: true,
-          subscription: { select: { plan: { select: { name: true, price: true } } } },
+          subscription: { select: { plan: { select: { code: true, name: true, price: true } } } },
         },
       });
       const businesses = owned
@@ -88,7 +89,7 @@ export async function billingRoutes(app: AppInstance): Promise<void> {
             slug: tenant.slug,
             name: tenant.name,
             current: tenant.id === request.user.tenantId,
-            planName: tenant.subscription?.plan.name ?? '-',
+            planName: tenant.subscription ? planDisplayName(tenant.subscription.plan.code, tenant.subscription.plan.name) : '-',
             trialEndsAt: trial ? tenant.trialEndsAt!.toISOString() : null,
             // Selama trial Rp0; sesudahnya harga paket per usaha (Per Usaha = Rp50.000).
             amount: trial ? 0 : Number(tenant.subscription?.plan.price ?? 0),

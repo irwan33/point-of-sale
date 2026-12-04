@@ -1,3 +1,5 @@
+import { planDisplayName } from '@pos/shared';
+
 import { success } from '../../../lib/http';
 import { prismaAdmin as prisma } from '../../../lib/prisma';
 import type { AppInstance } from '../../../types';
@@ -49,7 +51,7 @@ export async function adminDashboardRoutes(app: AppInstance): Promise<void> {
         byStatus[tenant.status] = (byStatus[tenant.status] ?? 0) + 1;
         if (tenant.subscription && ['ACTIVE', 'OVERDUE'].includes(tenant.status)) {
           mrr += Number(tenant.subscription.plan.price);
-          const planName = tenant.subscription.plan.name;
+          const planName = planDisplayName(tenant.subscription.plan.code, tenant.subscription.plan.name);
           planDistribution[planName] = (planDistribution[planName] ?? 0) + 1;
         }
       }
@@ -71,7 +73,7 @@ export async function adminDashboardRoutes(app: AppInstance): Promise<void> {
           id: tenant.id,
           name: tenant.name,
           status: tenant.status,
-          plan: tenant.subscription?.plan.name ?? null,
+          plan: tenant.subscription ? planDisplayName(tenant.subscription.plan.code, tenant.subscription.plan.name) : null,
           endsAt:
             tenant.status === 'TRIAL'
               ? (tenant.trialEndsAt?.toISOString() ?? null)

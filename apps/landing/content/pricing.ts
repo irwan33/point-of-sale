@@ -8,6 +8,14 @@ export const pricingContent = {
   popularPlanCode: 'USAHA',
   popularLabel: 'Trial 14 hari gratis',
   plans: {
+    BASIC: {
+      priceAmount: 50_000,
+      pricePlaceholder: 'Rp50.000',
+      period: '/bulan per usaha',
+      target: 'Kasir, pesanan, dapur, HPP manual, laba rugi, dan arus kas untuk satu outlet.',
+      cta: 'Daftar',
+      coreFeatures: ['Kasir / POS', 'HPP manual', 'Laba rugi & arus kas'],
+    },
     USAHA: {
       priceAmount: 50_000,
       pricePlaceholder: 'Rp50.000',

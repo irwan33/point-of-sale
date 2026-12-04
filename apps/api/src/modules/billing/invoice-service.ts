@@ -1,7 +1,7 @@
 import { randomInt } from 'node:crypto';
 
 import type { Invoice } from '@pos/db';
-import { OPEN_INVOICE_STATUSES, type NotificationType } from '@pos/shared';
+import { OPEN_INVOICE_STATUSES, planDisplayName, type NotificationType } from '@pos/shared';
 
 import { Prisma, prismaAdmin } from '../../lib/prisma';
 
@@ -167,7 +167,7 @@ export async function generateInvoice(input: {
           invoiceNo,
           tenantId: tenant.id,
           planId: plan.id,
-          planName: plan.name,
+          planName: planDisplayName(plan.code, plan.name),
           periodStart,
           periodEnd,
           periodDays: Math.max(1, Math.round((periodEnd.getTime() - periodStart.getTime()) / 86_400_000)),

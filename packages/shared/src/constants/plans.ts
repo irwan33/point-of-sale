@@ -3,6 +3,8 @@ import type { FeatureCode, PlanCode } from './saas';
 export interface PlanCatalogEntry {
   code: PlanCode;
   name: string;
+  /** Nama yang tampil di UI; kode internal tetap dipakai API (USAHA tampil sebagai "Expert"). */
+  displayName: string;
   price: number;
   maxOutlets: number;
   maxStaff: number | null;
@@ -13,13 +15,34 @@ export interface PlanCatalogEntry {
 /** Fitur yang sebelum 2026-12-04 tidak dikunci; semua paket lama mendapatkannya agar tidak ada tenant yang kehilangan akses. */
 export const UNGATED_BEFORE_BASIC = ['inv', 'mod', 'bal', 'cash', 'close', 'buy', 'asset', 'loan', 'equity', 'audit', 'multi'] as const satisfies readonly FeatureCode[];
 
+/** Harga per usaha per bulan (Rupiah). Konstanta terpisah walau nilainya sama (keputusan K7, 2026-12-04). */
+export const PLAN_PRICE_BASIC = 50_000;
+export const PLAN_PRICE_USAHA = 50_000;
+
+/** Batas BASIC (K6, belum final): konstanta ada, nilai null = tanpa batas. Bahan belum punya penegakan batas. */
+export const BASIC_MAX_STAFF: number | null = null;
+export const BASIC_MAX_PRODUCTS: number | null = null;
+export const BASIC_MAX_INGREDIENTS: number | null = null;
+
 export const PLAN_CATALOG = [
+  // Paket pendaftaran mandiri tanpa modul lanjutan (K4, 2026-12-04): satu outlet per usaha.
+  {
+    code: 'BASIC',
+    name: 'Basic',
+    displayName: 'Basic',
+    price: PLAN_PRICE_BASIC,
+    maxOutlets: 1,
+    maxStaff: BASIC_MAX_STAFF,
+    maxProducts: BASIC_MAX_PRODUCTS,
+    features: ['kds'],
+  },
   // Paket pendaftaran mandiri (keputusan pemilik 2026-12-01): Rp50.000 per usaha, semua fitur, tanpa batas.
   // shortcut: maxOutlets 100 = batas tertinggi editor paket admin (kolom wajib angka); naikkan bila perlu.
   {
     code: 'USAHA',
     name: 'Per Usaha',
-    price: 50_000,
+    displayName: 'Expert',
+    price: PLAN_PRICE_USAHA,
     maxOutlets: 100,
     maxStaff: null,
     maxProducts: null,
@@ -28,6 +51,7 @@ export const PLAN_CATALOG = [
   {
     code: 'STARTER',
     name: 'Starter',
+    displayName: 'Starter',
     price: 99_000,
     maxOutlets: 1,
     maxStaff: 2,
@@ -37,6 +61,7 @@ export const PLAN_CATALOG = [
   {
     code: 'GROWTH',
     name: 'Growth',
+    displayName: 'Growth',
     price: 249_000,
     maxOutlets: 1,
     maxStaff: 6,
@@ -46,6 +71,7 @@ export const PLAN_CATALOG = [
   {
     code: 'PRO',
     name: 'Pro',
+    displayName: 'Pro',
     price: 499_000,
     maxOutlets: 3,
     maxStaff: null,
@@ -57,3 +83,11 @@ export const PLAN_CATALOG = [
 export const PLAN_CATALOG_BY_CODE = Object.fromEntries(
   PLAN_CATALOG.map((plan) => [plan.code, plan]),
 ) as Record<PlanCode, (typeof PLAN_CATALOG)[number]>;
+
+/** Nama tampilan paket dari konfigurasi; paket buatan admin di luar katalog memakai nama di database. */
+export function planDisplayName(code: string, fallbackName: string): string {
+  return (PLAN_CATALOG_BY_CODE as Record<string, PlanCatalogEntry | undefined>)[code]?.displayName ?? fallbackName;
+}
+
+/** Paket yang ditawarkan ke pendaftar baru (wizard dan landing), berurutan. */
+export const SIGNUP_PLAN_CODES = ['BASIC', 'USAHA'] as const satisfies readonly PlanCode[];
