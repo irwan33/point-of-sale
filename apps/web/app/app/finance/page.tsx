@@ -1,6 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
+import type { FeatureCode } from '@pos/shared';
 import {
   Badge,
   Button,
@@ -20,6 +21,7 @@ import { useMemo, useState } from 'react';
 
 import { useAuth } from '@/components/providers/auth-provider';
 import { apiFetch, getApiErrorMessage, buildQuery } from '@/lib/api';
+import { hasFeature, useEntitlements } from '@/lib/entitlements';
 import { downloadFinancialExcel, downloadFinancialPdf } from '@/lib/financial-export';
 import type { FinancialReport, IngredientCostAuditResponse } from '@/lib/types';
 
@@ -126,6 +128,10 @@ export default function FinancePage() {
       staff.permissions.includes('view_reports'),
   );
 
+  const entitlements = useEntitlements().data;
+  const withBalance = hasFeature(entitlements, 'bal');
+  const has = (feature: FeatureCode) => hasFeature(entitlements, feature);
+
   const initialRange = periodRange('thisMonth');
   const [tab, setTab] = useState<StatementTab>('income');
   const [period, setPeriod] = useState<PeriodOption>('thisMonth');
@@ -134,14 +140,15 @@ export default function FinancePage() {
   const [asOf, setAsOf] = useState(initialRange.to);
 
   const queryString = useMemo(
-    () => buildQuery({ from, to, asOf: tab === 'balance' ? asOf : to }),
-    [from, to, asOf, tab],
+    // `asOf` (posisi Neraca) hanya dikirim bila paket punya Neraca; tanpa itu API menolak 402.
+    () => buildQuery({ from, to, ...(withBalance ? { asOf: tab === 'balance' ? asOf : to } : {}) }),
+    [from, to, asOf, tab, withBalance],
   );
 
   const costAuditQuery = useQuery({
     queryKey: ['reports', 'ingredient-cost-audit', 'finance-warning'],
     queryFn: () => apiFetch<IngredientCostAuditResponse>('/reports/ingredient-cost-audit'),
-    enabled: canView,
+    enabled: canView && has('inv'),
     staleTime: 60_000,
   });
 
@@ -155,7 +162,7 @@ export default function FinancePage() {
   const reportQuery = useQuery({
     queryKey: ['reports', 'financial', queryString],
     queryFn: () => apiFetch<FinancialReport>(`/reports/financial${queryString}`),
-    enabled: canView,
+    enabled: canView && Boolean(entitlements),
     staleTime: 30_000,
   });
 
@@ -181,9 +188,11 @@ export default function FinancePage() {
   }
 
   const report = reportQuery.data;
+  const balance = report?.balance ?? null;
+  const hppNote = withBalance ? 'HPP: berdasarkan pemakaian bahan.' : 'HPP: dari HPP manual produk.';
   const displayFrom = report?.meta.from ?? from;
   const displayTo = report?.meta.to ?? to;
-  const displayAsOf = report?.balance.asOf ?? asOf;
+  const displayAsOf = balance?.asOf ?? asOf;
   const rangeLabel =
     tab === 'balance'
       ? `Per ${formatDisplayDate(displayAsOf)}`
@@ -196,41 +205,55 @@ export default function FinancePage() {
         description="Laba rugi, neraca, dan arus kas dari transaksi toko."
         actions={
           <>
-            <Link href="/app/finance/period-close">
+            {has('close') && (
+              <Link href="/app/finance/period-close">
               <Button size="sm" variant="soft">
                 Tutup Periode
               </Button>
             </Link>
-            <Link href="/app/finance/cash-counts">
+            )}
+            {has('cash') && (
+              <Link href="/app/finance/cash-counts">
               <Button size="sm" variant="soft">
                 Kas Fisik
               </Button>
             </Link>
-            <Link href="/app/finance/audit">
+            )}
+            {has('inv') && (
+              <Link href="/app/finance/audit">
               <Button size="sm" variant="soft">
                 Audit Biaya
               </Button>
             </Link>
-            <Link href="/app/finance/assets">
+            )}
+            {has('asset') && (
+              <Link href="/app/finance/assets">
               <Button size="sm" variant="soft">
                 Aset Tetap
               </Button>
             </Link>
-            <Link href="/app/finance/loans">
+            )}
+            {has('loan') && (
+              <Link href="/app/finance/loans">
               <Button size="sm" variant="soft">
                 Utang
               </Button>
             </Link>
-            <Link href="/app/finance/equity">
+            )}
+            {has('equity') && (
+              <Link href="/app/finance/equity">
               <Button size="sm" variant="soft">
                 Modal & Prive
               </Button>
             </Link>
-            <Link href="/app/finance/purchases">
+            )}
+            {has('buy') && (
+              <Link href="/app/finance/purchases">
               <Button size="sm" variant="soft">
                 Kelola Pembelian
               </Button>
             </Link>
+            )}
             <Link href="/app/finance/expenses">
               <Button size="sm" variant="dark">
                 Kelola Beban
@@ -286,7 +309,7 @@ export default function FinancePage() {
         onChange={setTab}
         items={[
           { value: 'income', label: 'Laba Rugi' },
-          { value: 'balance', label: 'Neraca' },
+          ...(withBalance ? [{ value: 'balance' as const, label: 'Neraca' }] : []),
           { value: 'cashflow', label: 'Arus Kas' },
         ]}
         className="mb-3"
@@ -387,16 +410,16 @@ export default function FinancePage() {
         </div>
       )}
 
-      {report &&
-        (report.balance.depreciationWarning ||
-          report.balance.negativeCash ||
-          report.balance.openingBalancePending) && (
+      {balance &&
+        (balance.depreciationWarning ||
+          balance.negativeCash ||
+          balance.openingBalancePending) && (
           <div className="mb-3 rounded-lg border border-[#ecd9b6] bg-[#fdf8ed] px-3 py-2 text-[10px] leading-relaxed text-low">
-            {report.balance.depreciationWarning &&
+            {balance.depreciationWarning &&
               'Ada beban penyusutan manual lama; gunakan modul Aset Tetap. '}
-            {report.balance.negativeCash &&
+            {balance.negativeCash &&
               'Saldo kas negatif; periksa setoran modal atau data pembayaran. '}
-            {report.balance.openingBalancePending &&
+            {balance.openingBalancePending &&
               'Saldo awal persediaan belum di-offset sebagai modal pemilik. '}
           </div>
         )}
@@ -445,7 +468,7 @@ export default function FinancePage() {
                 <div>
                   <b className="text-[13px] text-ink">Laba Rugi</b>
                   <p className="text-[10px] text-muted">{rangeLabel}</p>
-                  <p className="mt-0.5 text-[9px] text-muted">Pendapatan dan beban: basis kas. HPP: berdasarkan pemakaian bahan. Arus kas operasi: {money(report.cashflow.operating.total)}.</p>
+                  <p className="mt-0.5 text-[9px] text-muted">Pendapatan dan beban: basis kas. {hppNote} Arus kas operasi: {money(report.cashflow.operating.total)}.</p>
                 </div>
                 <div className="flex gap-2">
                   <Badge tone="muted">Margin kotor {percent(report.income.grossMargin)}</Badge>
@@ -494,18 +517,18 @@ export default function FinancePage() {
             </Card>
           )}
 
-          {tab === 'balance' && (
+          {tab === 'balance' && balance && (
             <Card className="overflow-hidden">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3">
                 <div>
                   <b className="text-[13px] text-ink">Neraca</b>
                   <p className="text-[10px] text-muted">{rangeLabel}</p>
-                  <p className="mt-0.5 text-[9px] text-muted">Pendapatan dan beban: basis kas. HPP: berdasarkan pemakaian bahan. Arus kas operasi: {money(report.cashflow.operating.total)}.</p>
+                  <p className="mt-0.5 text-[9px] text-muted">Pendapatan dan beban: basis kas. {hppNote} Arus kas operasi: {money(report.cashflow.operating.total)}.</p>
                 </div>
-                <Badge tone={report.balance.isBalanced ? 'ok' : 'out'}>
-                  {report.balance.isBalanced
+                <Badge tone={balance.isBalanced ? 'ok' : 'out'}>
+                  {balance.isBalanced
                     ? 'Seimbang'
-                    : `Tidak seimbang · selisih ${money(report.balance.difference)}`}
+                    : `Tidak seimbang · selisih ${money(balance.difference)}`}
                 </Badge>
               </div>
               <Table>
@@ -517,66 +540,66 @@ export default function FinancePage() {
                 </thead>
                 <tbody>
                   <SectionRow label="Aset lancar" />
-                  <StatementRow label="Kas" value={report.balance.assets.current.cash} indent />
-                  <StatementRow label="Persediaan (nilai historis, rata-rata tertimbang)" value={report.balance.assets.current.inventory} indent />
-                  <StatementRow label="Total aset lancar" value={report.balance.assets.current.total} strong />
+                  <StatementRow label="Kas" value={balance.assets.current.cash} indent />
+                  <StatementRow label="Persediaan (nilai historis, rata-rata tertimbang)" value={balance.assets.current.inventory} indent />
+                  <StatementRow label="Total aset lancar" value={balance.assets.current.total} strong />
                   <SectionRow label="Aset tetap" />
-                  <StatementRow label="Peralatan (harga perolehan)" value={report.balance.assets.fixed.equipment} indent />
+                  <StatementRow label="Peralatan (harga perolehan)" value={balance.assets.fixed.equipment} indent />
                   <StatementRow
                     label="Akumulasi penyusutan"
-                    value={-report.balance.assets.fixed.accumulatedDepreciation}
+                    value={-balance.assets.fixed.accumulatedDepreciation}
                     indent
                   />
-                  <StatementRow label="Nilai buku bersih" value={report.balance.assets.fixed.netBookValue} indent />
-                  <StatementRow label="Total aset tetap" value={report.balance.assets.fixed.total} strong />
-                  <StatementRow label="Total aset" value={report.balance.assets.total} strong />
+                  <StatementRow label="Nilai buku bersih" value={balance.assets.fixed.netBookValue} indent />
+                  <StatementRow label="Total aset tetap" value={balance.assets.fixed.total} strong />
+                  <StatementRow label="Total aset" value={balance.assets.total} strong />
                   <SectionRow label="Kewajiban" />
-                  <StatementRow label="Utang usaha" value={report.balance.liabilities.tradePayable} indent />
-                  <StatementRow label="Utang bank" value={report.balance.liabilities.bankLoan} indent />
+                  <StatementRow label="Utang usaha" value={balance.liabilities.tradePayable} indent />
+                  <StatementRow label="Utang bank" value={balance.liabilities.bankLoan} indent />
                   <StatementRow
                     label="Utang bank jangka pendek (<= 12 bulan)"
                     valueText={
-                      report.balance.liabilities.shortTerm === null
+                      balance.liabilities.shortTerm === null
                         ? 'Belum tersedia'
-                        : money(report.balance.liabilities.shortTerm)
+                        : money(balance.liabilities.shortTerm)
                     }
                     indent
                   />
                   <StatementRow
                     label="Utang bank jangka panjang"
-                    value={report.balance.liabilities.longTerm}
+                    value={balance.liabilities.longTerm}
                     indent
                   />
                   <StatementRow
                     label="Utang bank belum diklasifikasikan"
-                    value={report.balance.liabilities.unclassified}
+                    value={balance.liabilities.unclassified}
                     indent
                   />
                   <StatementRow
                     label="Bunga terutang"
-                    value={report.balance.liabilities.interestPayable}
+                    value={balance.liabilities.interestPayable}
                     indent
                   />
-                  <StatementRow label="Total kewajiban" value={report.balance.liabilities.total} strong />
+                  <StatementRow label="Total kewajiban" value={balance.liabilities.total} strong />
                   <SectionRow label="Ekuitas" />
                   <StatementRow
                     label="Modal pemilik"
-                    value={report.balance.equity.ownerCapital}
+                    value={balance.equity.ownerCapital}
                     indent
                   />
                   <StatementRow
                     label="Laba ditahan / laba tahun berjalan"
-                    value={report.balance.equity.retainedEarnings}
+                    value={balance.equity.retainedEarnings}
                     indent
                   />
                   <StatementRow
                     label="Total ekuitas"
-                    value={report.balance.equity.total}
+                    value={balance.equity.total}
                     strong
                   />
                   <StatementRow
                     label="Total kewajiban + ekuitas"
-                    value={report.balance.totalLiabilitiesAndEquity}
+                    value={balance.totalLiabilitiesAndEquity}
                     strong
                   />
                 </tbody>
@@ -590,15 +613,17 @@ export default function FinancePage() {
                 <div>
                   <b className="text-[13px] text-ink">Arus Kas</b>
                   <p className="text-[10px] text-muted">{rangeLabel}</p>
-                  <p className="mt-0.5 text-[9px] text-muted">Pendapatan dan beban: basis kas. HPP: berdasarkan pemakaian bahan. Arus kas operasi: {money(report.cashflow.operating.total)}.</p>
+                  <p className="mt-0.5 text-[9px] text-muted">Pendapatan dan beban: basis kas. {hppNote} Arus kas operasi: {money(report.cashflow.operating.total)}.</p>
                 </div>
+                {report.cashflow.isReconciled !== null && (
                 <Badge tone={report.cashflow.isReconciled ? 'ok' : 'out'}>
                   {report.meta.reconciliation
                     ? `Terakhir dicocokkan dengan kas fisik: ${formatDisplayDate(report.meta.reconciliation.date)} (selisih ${money(report.meta.reconciliation.difference)})`
                     : report.cashflow.isReconciled
                       ? 'Konsisten dengan data transaksi'
-                      : `Selisih kas ${money(report.cashflow.closingCash - report.cashflow.balanceSheetCash)}`}
+                      : `Selisih kas ${money((report.cashflow.closingCash ?? 0) - (report.cashflow.balanceSheetCash ?? 0))}`}
                 </Badge>
+                )}
               </div>
               <Table>
                 <thead>
@@ -610,6 +635,7 @@ export default function FinancePage() {
                 <tbody>
                   <SectionRow label="Aktivitas operasi" />
                   <StatementRow label="Penerimaan dari pelanggan" value={report.cashflow.operating.receipts} indent />
+                  {withBalance && (
                   <StatementRow
                     label="Pembayaran ke pemasok (pembelian dibayar)"
                     valueText={
@@ -619,14 +645,22 @@ export default function FinancePage() {
                     }
                     indent
                   />
+                  )}
+                  {(!withBalance || report.cashflow.operating.rawMaterials > 0) && (
+                    <StatementRow label="Belanja bahan" value={-report.cashflow.operating.rawMaterials} indent />
+                  )}
                   <StatementRow label="Gaji" value={-report.cashflow.operating.salaries} indent />
                   <StatementRow
                     label="Beban operasional lain"
                     value={-report.cashflow.operating.other}
                     indent
                   />
-                  <StatementRow label="Beban bunga" value={-report.cashflow.operating.interest} indent />
+                  {withBalance && (
+                    <StatementRow label="Beban bunga" value={-report.cashflow.operating.interest} indent />
+                  )}
                   <StatementRow label="Total arus kas operasi" value={report.cashflow.operating.total} strong />
+                  {withBalance && (
+                  <>
                   <SectionRow label="Aktivitas investasi" />
                   <StatementRow
                     label="Pembelian peralatan"
@@ -649,9 +683,15 @@ export default function FinancePage() {
                   />
                   <StatementRow label="Prive" value={-report.cashflow.financing.drawings} indent />
                   <StatementRow label="Total arus kas pendanaan" value={report.cashflow.financing.total} strong />
+                  </>
+                  )}
                   <StatementRow label="Kenaikan/penurunan bersih kas" value={report.cashflow.netChange} strong />
-                  <StatementRow label="Kas awal" value={report.cashflow.openingCash} />
-                  <StatementRow label="Kas akhir" value={report.cashflow.closingCash} strong />
+                  {withBalance && (
+                    <>
+                      <StatementRow label="Kas awal" value={report.cashflow.openingCash ?? 0} />
+                      <StatementRow label="Kas akhir" value={report.cashflow.closingCash ?? 0} strong />
+                    </>
+                  )}
                 </tbody>
               </Table>
             </Card>

@@ -1,7 +1,7 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { PRODUCT_CHANNELS, formatIDR, type ProductChannel } from '@pos/shared';
+import { PRODUCT_CHANNELS, formatIDR, type FeatureCode, type ProductChannel } from '@pos/shared';
 import {
   Badge,
   Button,
@@ -39,7 +39,10 @@ interface ProductForm {
   categoryId: string;
   price: string;
   imageUrl: string;
+  costPrice: string;
 }
+
+const CHANNEL_FEATURES: Partial<Record<ProductChannel, FeatureCode>> = { QR: 'qr', WEB: 'web' };
 
 const emptyProductForm: ProductForm = {
   name: '',
@@ -47,6 +50,7 @@ const emptyProductForm: ProductForm = {
   categoryId: '',
   price: '',
   imageUrl: '',
+  costPrice: '',
 };
 
 export default function ProductsPage() {
@@ -63,6 +67,14 @@ export default function ProductsPage() {
 
   const entitlementsQuery = useEntitlements();
   const hppEnabled = hasFeature(entitlementsQuery.data, 'hpp');
+  // Paket tanpa Inventori (BASIC): HPP manual per produk, tanpa resep, bahan, dan modifier.
+  const manualHpp = entitlementsQuery.isSuccess && !hasFeature(entitlementsQuery.data, 'inv');
+  const channels = PRODUCT_CHANNELS.filter((channel) => {
+    const feature = CHANNEL_FEATURES[channel];
+    return !feature || hasFeature(entitlementsQuery.data, feature);
+  });
+  const [costProduct, setCostProduct] = useState<ProductDto | null>(null);
+  const [costValue, setCostValue] = useState('');
 
   const productsQuery = useQuery({
     queryKey: ['products', 'manage'],
@@ -77,6 +89,7 @@ export default function ProductsPage() {
   const ingredientsQuery = useQuery({
     queryKey: ['ingredients', 'products'],
     queryFn: () => apiFetch<IngredientDto[]>('/ingredients?limit=100&active=true'),
+    enabled: hasFeature(entitlementsQuery.data, 'inv'),
   });
 
   const products = productsQuery.data ?? [];
@@ -141,17 +154,34 @@ export default function ProductsPage() {
           categoryId: productForm.categoryId,
           price: Number(productForm.price),
           imageUrl: productForm.imageUrl,
-          isTracked: true,
+          isTracked: !manualHpp,
+          ...(manualHpp && productForm.costPrice !== ''
+            ? { costPrice: Number(productForm.costPrice) }
+            : {}),
           publishedChannels: [...PRODUCT_CHANNELS],
           recipe: [],
         },
       }),
     onSuccess: (product) => {
-      toast('Produk baru dibuat. Lengkapi resepnya.', 'success');
+      toast(manualHpp ? 'Produk baru dibuat.' : 'Produk baru dibuat. Lengkapi resepnya.', 'success');
       setNewOpen(false);
       setProductForm(emptyProductForm);
       invalidateProducts();
-      openRecipe(product);
+      if (!manualHpp) openRecipe(product);
+    },
+    onError: (error) => toast(getApiErrorMessage(error), 'error'),
+  });
+
+  const costMutation = useMutation({
+    mutationFn: async () =>
+      apiFetch<ProductDto>(`/products/${costProduct?.id}`, {
+        method: 'PATCH',
+        body: { costPrice: costValue === '' ? null : Number(costValue) },
+      }),
+    onSuccess: () => {
+      toast('HPP produk disimpan. Pesanan lama tidak berubah.', 'success');
+      setCostProduct(null);
+      invalidateProducts();
     },
     onError: (error) => toast(getApiErrorMessage(error), 'error'),
   });
@@ -232,7 +262,7 @@ export default function ProductsPage() {
         }
       />
 
-      {!hppEnabled && entitlementsQuery.isSuccess && (
+      {!hppEnabled && !manualHpp && entitlementsQuery.isSuccess && (
         <FeatureNotice feature="hpp" className="mb-3" />
       )}
 
@@ -258,13 +288,15 @@ export default function ProductsPage() {
             <tr>
               <Th>Produk</Th>
               <Th align="right">Harga</Th>
-              {hppEnabled && <Th align="right">HPP bahan</Th>}
-              {hppEnabled && <Th align="right">Margin</Th>}
+              {(hppEnabled || manualHpp) && (
+                <Th align="right">{manualHpp ? 'HPP' : 'HPP bahan'}</Th>
+              )}
+              {(hppEnabled || manualHpp) && <Th align="right">Margin</Th>}
               {hppEnabled && <Th align="right">Kapasitas</Th>}
               {hppEnabled && <Th>Pembatas</Th>}
-              <Th>POS</Th>
-              <Th>QR</Th>
-              <Th>Web</Th>
+              {channels.map((channel) => (
+                <Th key={channel}>{channel === 'WEB' ? 'Web' : channel}</Th>
+              ))}
               <Th>Status</Th>
               <Th />
             </tr>
@@ -276,14 +308,16 @@ export default function ProductsPage() {
                   <b>{product.name}</b>
                   <div className="text-[10px] text-muted">
                     {product.category.name}
-                    {!product.isTracked ? ' · tidak dilacak stok' : ''}
+                    {!product.isTracked && !manualHpp ? ' · tidak dilacak stok' : ''}
                   </div>
                 </Td>
                 <Td align="right">{formatIDR(product.price)}</Td>
-                {hppEnabled && (
-                  <Td align="right">{product.hpp === null ? '-' : formatIDR(product.hpp)}</Td>
+                {(hppEnabled || manualHpp) && (
+                  <Td align="right">
+                    {product.hpp === null ? (manualHpp ? 'Belum diisi' : '-') : formatIDR(product.hpp)}
+                  </Td>
                 )}
-                {hppEnabled && (
+                {(hppEnabled || manualHpp) && (
                   <Td align="right">
                     {product.marginPercent === null ? '-' : `${product.marginPercent}%`}
                   </Td>
@@ -298,7 +332,7 @@ export default function ProductsPage() {
                   </Td>
                 )}
                 {hppEnabled && <Td>{product.limitingIngredient?.ingredientName ?? '-'}</Td>}
-                {PRODUCT_CHANNELS.map((channel) => (
+                {channels.map((channel) => (
                   <Td key={channel}>
                     <Switch
                       checked={product.publishedChannels[channel]}
@@ -328,6 +362,17 @@ export default function ProductsPage() {
                   {hppEnabled && (
                     <Button size="sm" onClick={() => openRecipe(product)}>
                       Resep
+                    </Button>
+                  )}
+                  {manualHpp && (
+                    <Button
+                      size="sm"
+                      onClick={() => {
+                        setCostProduct(product);
+                        setCostValue(product.costPrice === null ? '' : String(product.costPrice));
+                      }}
+                    >
+                      HPP
                     </Button>
                   )}
                 </Td>
@@ -462,10 +507,51 @@ export default function ProductsPage() {
               placeholder="https://..."
             />
           </Field>
-          <p className="text-[10px] text-muted">
-            Produk baru berstatus “Setup belum lengkap” sampai resep diisi.
-          </p>
+          {manualHpp ? (
+            <Field label="HPP per porsi (opsional)" hint="Modal bahan per porsi; dipakai Laba Rugi">
+              <Input
+                type="number"
+                min={0}
+                step={1}
+                value={productForm.costPrice}
+                onChange={(event) =>
+                  setProductForm((current) => ({ ...current, costPrice: event.target.value }))
+                }
+              />
+            </Field>
+          ) : (
+            <p className="text-[10px] text-muted">
+              Produk baru berstatus “Setup belum lengkap” sampai resep diisi.
+            </p>
+          )}
         </div>
+      </Modal>
+
+      <Modal
+        open={Boolean(costProduct)}
+        onClose={() => setCostProduct(null)}
+        title={costProduct ? `HPP ${costProduct.name}` : 'HPP'}
+        description="Mengubah HPP tidak mengubah HPP pesanan yang sudah dikonfirmasi."
+        size="sm"
+        footer={
+          <Button
+            variant="dark"
+            onClick={() => costMutation.mutate()}
+            disabled={costMutation.isPending || (costValue !== '' && !(Number(costValue) >= 0))}
+          >
+            Simpan HPP
+          </Button>
+        }
+      >
+        <Field label="HPP per porsi (Rupiah)">
+          <Input
+            type="number"
+            min={0}
+            step={1}
+            value={costValue}
+            onChange={(event) => setCostValue(event.target.value)}
+          />
+        </Field>
       </Modal>
 
       <Modal

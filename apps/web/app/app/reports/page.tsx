@@ -21,6 +21,7 @@ import {
 import { useState } from 'react';
 
 import { apiFetch, buildQuery, getApiErrorMessage } from '@/lib/api';
+import { hasFeature, useEntitlements } from '@/lib/entitlements';
 import type {
   IngredientUsageRow,
   ReportSummary,
@@ -64,19 +65,25 @@ export default function ReportsPage() {
       ),
   });
 
+  // Laporan bahan hanya untuk paket dengan Inventori; tanpa itu endpoint-nya tidak dipanggil.
+  const inventoryEnabled = hasFeature(useEntitlements().data, 'inv');
+
   const wasteQuery = useQuery({
     queryKey: ['reports', 'waste', query],
     queryFn: () => apiFetch<WasteRow[]>(`/reports/waste${query}`),
+    enabled: inventoryEnabled,
   });
 
   const usageQuery = useQuery({
     queryKey: ['reports', 'usage', query],
     queryFn: () => apiFetch<IngredientUsageRow[]>(`/reports/ingredient-usage${query}`),
+    enabled: inventoryEnabled,
   });
 
   const reconciliationQuery = useQuery({
     queryKey: ['reports', 'reconciliation'],
     queryFn: () => apiFetch<StockReconciliationRow[]>('/reports/stock-reconciliation'),
+    enabled: inventoryEnabled,
   });
 
   const loading =
@@ -222,6 +229,8 @@ export default function ReportsPage() {
               )}
             </SectionCard>
 
+            {inventoryEnabled && (
+            <>
             <SectionCard title="Pemakaian bahan">
               {(usageQuery.data ?? []).length === 0 ? (
                 <EmptyState title="Belum ada data" />
@@ -276,8 +285,11 @@ export default function ReportsPage() {
                 </Table>
               )}
             </SectionCard>
+            </>
+            )}
           </div>
 
+          {inventoryEnabled && (
           <SectionCard title="Rekonsiliasi stok" description="Saldo awal + mutasi fisik">
             <Table>
               <thead>
@@ -308,6 +320,7 @@ export default function ReportsPage() {
               </tbody>
             </Table>
           </SectionCard>
+          )}
         </div>
       )}
     </div>

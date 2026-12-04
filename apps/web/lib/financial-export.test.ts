@@ -78,6 +78,7 @@ const report: FinancialReport = {
     operating: {
       receipts: 303_000,
       supplierPayments: 80_000,
+      rawMaterials: 0,
       salaries: 150_000,
       other: 130_000,
       interest: 10_000,

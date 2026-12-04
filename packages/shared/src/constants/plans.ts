@@ -13,7 +13,7 @@ export interface PlanCatalogEntry {
 }
 
 /** Fitur yang sebelum 2026-12-04 tidak dikunci; semua paket lama mendapatkannya agar tidak ada tenant yang kehilangan akses. */
-export const UNGATED_BEFORE_BASIC = ['inv', 'mod', 'bal', 'cash', 'close', 'buy', 'asset', 'loan', 'equity', 'audit', 'multi'] as const satisfies readonly FeatureCode[];
+export const UNGATED_BEFORE_BASIC = ['inv', 'mod', 'bal', 'cash', 'close', 'buy', 'asset', 'loan', 'equity', 'audit', 'multi', 'backup'] as const satisfies readonly FeatureCode[];
 
 /** Harga per usaha per bulan (Rupiah). Konstanta terpisah walau nilainya sama (keputusan K7, 2026-12-04). */
 export const PLAN_PRICE_BASIC = 50_000;

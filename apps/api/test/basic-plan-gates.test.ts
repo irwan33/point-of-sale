@@ -97,4 +97,15 @@ describe('BASIC: endpoint di luar paket 402 fitur_tidak_tersedia', () => {
     const created = await shop.call('POST', '/products', { categoryId: category.data.id, name: 'Air', price: 10_000, isTracked: false, costPrice: 2_000 });
     expect((await shop.call('GET', `/products/${created.data.id}`)).data).toMatchObject({ hpp: 2_000, marginPercent: 80 });
   });
+
+  it('Beranda BASIC: produk belum punya HPP menggantikan stok menipis', async () => {
+    const shop = await tenantOnPlan(app, 'BASIC', tenantIds);
+    const category = await shop.call('POST', '/categories', { name: 'Kopi' });
+    await shop.call('POST', '/products', { categoryId: category.data.id, name: 'Tanpa HPP', price: 10_000 });
+    await shop.call('POST', '/products', { categoryId: category.data.id, name: 'Ada HPP', price: 10_000, costPrice: 3_000 });
+    const { data } = await shop.call('GET', '/dashboard');
+    expect(data.lowIngredients).toEqual([]);
+    expect(data.badProducts.map((product: { name: string }) => product.name)).toEqual(['Tanpa HPP']);
+    expect(data.kpis.badProducts).toBe(1);
+  });
 });

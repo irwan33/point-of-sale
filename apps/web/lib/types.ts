@@ -237,6 +237,8 @@ export interface ProductDto {
   imageUrl: string;
   isTracked: boolean;
   isActive: boolean;
+  /** HPP manual (Rupiah bulat), null = belum diisi. */
+  costPrice: number | null;
   publishedChannels: Record<ProductChannel, boolean>;
   recipe: ProductRecipeLine[];
   modifiers: ModifierDto[];
@@ -932,6 +934,8 @@ export interface FinancialCashFlow {
   operating: {
     receipts: number;
     supplierPayments: number;
+    /** Biaya kategori BELANJA_BAHAN (BASIC). */
+    rawMaterials: number;
     salaries: number;
     other: number;
     interest: number;
@@ -946,11 +950,12 @@ export interface FinancialCashFlow {
     total: number;
   };
   netChange: number;
-  openingCash: number;
-  closingCash: number;
-  balanceSheetCash: number;
-  cashAtPeriodEnd: number;
-  isReconciled: boolean;
+  /** null pada paket tanpa Neraca (BASIC): hanya arus kas bersih periode. */
+  openingCash: number | null;
+  closingCash: number | null;
+  balanceSheetCash: number | null;
+  cashAtPeriodEnd: number | null;
+  isReconciled: boolean | null;
   supplierPaymentsAvailable: boolean;
   receivablesChange: number;
 }
@@ -958,7 +963,8 @@ export interface FinancialCashFlow {
 export interface FinancialReport {
   meta: FinancialReportMeta;
   income: FinancialIncomeStatement;
-  balance: FinancialBalanceSheet;
+  /** null pada paket tanpa Neraca (BASIC). */
+  balance: FinancialBalanceSheet | null;
   cashflow: FinancialCashFlow;
 }
 

@@ -25,7 +25,7 @@ export const PLAN_CODES = ['BASIC', 'USAHA', 'STARTER', 'GROWTH', 'PRO'] as cons
 export type PlanCode = (typeof PLAN_CODES)[number];
 
 /** Kode fitur paket. Kode setelah `exp` ditambahkan 2026-12-04 (K2) untuk mengunci modul yang tidak ada di BASIC. */
-export const FEATURE_CODES = ['hpp', 'qr', 'kds', 'web', 'crm', 'exp', 'inv', 'mod', 'bal', 'cash', 'close', 'buy', 'asset', 'loan', 'equity', 'audit', 'multi'] as const;
+export const FEATURE_CODES = ['hpp', 'qr', 'kds', 'web', 'crm', 'exp', 'inv', 'mod', 'bal', 'cash', 'close', 'buy', 'asset', 'loan', 'equity', 'audit', 'multi', 'backup'] as const;
 
 export type FeatureCode = (typeof FEATURE_CODES)[number];
 
@@ -48,6 +48,7 @@ export const FEATURE_CATALOG = [
   { code: 'equity', name: 'Modal pemilik', description: 'Setoran modal dan prive.' },
   { code: 'audit', name: 'Jejak audit', description: 'Riwayat perubahan data oleh staf.' },
   { code: 'multi', name: 'Multi-usaha', description: 'Omset semua usaha dan tambah usaha.' },
+  { code: 'backup', name: 'Ekspor lengkap', description: 'Ekspor seluruh data usaha (JSON).' },
 ] as const satisfies ReadonlyArray<{ code: FeatureCode; name: string; description: string }>;
 
 export const FEATURE_LABELS = Object.fromEntries(

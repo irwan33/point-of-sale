@@ -23,14 +23,24 @@ import type { StoreDto } from '@/lib/types';
 
 const TAB_FEATURES: Partial<Record<StaffTab, FeatureCode>> = {
   kds: 'kds',
+  inv: 'inv',
   tables: 'qr',
   web: 'web',
 };
 
+// Halaman yang butuh fitur paket; tanpa fitur itu halaman tidak dirender sehingga endpoint-nya tidak dipanggil.
 const PATH_FEATURES: Record<string, FeatureCode> = {
   '/app/kds': 'kds',
+  '/app/inventory': 'inv',
   '/app/tables': 'qr',
   '/app/website': 'web',
+  '/app/finance/audit': 'inv',
+  '/app/finance/purchases': 'buy',
+  '/app/finance/cash-counts': 'cash',
+  '/app/finance/period-close': 'close',
+  '/app/finance/assets': 'asset',
+  '/app/finance/loans': 'loan',
+  '/app/finance/equity': 'equity',
 };
 
 const TAB_PATHS: Record<StaffTab, string> = {
@@ -100,6 +110,7 @@ export function StaffShell({ children }: { children: ReactNode }) {
     Boolean(requiredFeature) &&
     Boolean(entitlements) &&
     !entitlements?.features[requiredFeature as FeatureCode];
+  const featurePending = Boolean(requiredFeature) && !entitlements;
 
   function handleLogout() {
     logout();
@@ -206,7 +217,7 @@ export function StaffShell({ children }: { children: ReactNode }) {
             isPos ? 'overflow-hidden' : 'overflow-y-auto',
           )}
         >
-          {featureBlocked ? (
+          {featurePending ? null : featureBlocked ? (
             <Card className="mx-auto mt-8 max-w-md p-6 text-center">
               <Badge tone="low">Fitur tidak tersedia</Badge>
               <h2 className="mt-3 text-[18px] font-bold">

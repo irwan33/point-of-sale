@@ -1,6 +1,7 @@
 import { ACTIVE_ORDER_STATUSES, TIMEZONE_IANA } from '@pos/shared';
 
 import { whyProductNotReady } from '../../lib/catalog';
+import { getEntitlements } from '../../lib/entitlements';
 import { forbidden } from '../../lib/errors';
 import { success } from '../../lib/http';
 import { prisma, prismaAdmin } from '../../lib/prisma';
@@ -152,13 +153,21 @@ export async function dashboardRoutes(app: AppInstance): Promise<void> {
         }),
       ]);
 
-      const lowIngredients = ingredients
-        .map(serializeIngredient)
-        .filter((ingredient) => ingredient.available <= ingredient.minStock);
+      // Tanpa Inventori (BASIC): tidak ada stok menipis; "produk tidak siap" = produk tanpa HPP manual.
+      const inventory = (await getEntitlements(store.tenantId)).features.inv;
+      const lowIngredients = inventory
+        ? ingredients
+            .map(serializeIngredient)
+            .filter((ingredient) => ingredient.available <= ingredient.minStock)
+        : [];
 
       const badProducts = products
         .map((product) => {
-          const reason = whyProductNotReady(product);
+          const reason = inventory
+            ? whyProductNotReady(product)
+            : product.costPrice === null
+              ? 'HPP belum diisi.'
+              : '';
           return reason
             ? {
                 id: product.id,

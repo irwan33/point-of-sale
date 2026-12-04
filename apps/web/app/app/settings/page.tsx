@@ -44,6 +44,7 @@ import { BluetoothPrinterCard } from '@/components/staff/bluetooth-printer-card'
 import { AccountPasswordCard } from '@/components/staff/account-password-card';
 import { GoogleLinkCard } from '@/components/staff/google-link-card';
 import { ProductCsvCard } from '@/components/staff/product-csv-card';
+import { hasFeature, useEntitlements } from '@/lib/entitlements';
 import { apiFetch, getApiErrorMessage } from '@/lib/api';
 import { formatDateTime, initials } from '@/lib/format';
 import type {
@@ -218,10 +219,16 @@ export default function SettingsPage() {
     enabled: canManageStaff,
   });
 
+  // Jejak audit, ekspor lengkap, dan impor produk+resep tidak ada di BASIC; endpoint-nya tidak dipanggil.
+  const entitlements = useEntitlements().data;
+  const auditEnabled = hasFeature(entitlements, 'audit');
+  const backupEnabled = hasFeature(entitlements, 'backup');
+  const inventoryEnabled = hasFeature(entitlements, 'inv');
+
   const auditQuery = useQuery({
     queryKey: ['audit'],
     queryFn: () => apiFetch<AuditLogDto[]>('/audit-logs?limit=50'),
-    enabled: tab === 'data',
+    enabled: tab === 'data' && auditEnabled,
   });
 
   const store = storeQuery.data;
@@ -1526,6 +1533,7 @@ export default function SettingsPage() {
       {tab === 'data' && (
         <div className="grid gap-3 lg:grid-cols-2">
           <div className="space-y-3">
+            {backupEnabled && (
             <div className="rounded-xl border border-line p-3.5">
               <h3 className="mb-2 text-[12px] font-bold">Data</h3>
               <div className="flex flex-wrap gap-2">
@@ -1537,12 +1545,14 @@ export default function SettingsPage() {
                 Ekspor berisi profil, kategori, produk, bahan, dan pesanan terbaru.
               </p>
             </div>
-            <ProductCsvCard />
+            )}
+            {inventoryEnabled && <ProductCsvCard />}
             <div className="rounded-xl border border-line p-3.5 text-[10px] text-muted">
               <p>Versi MVP · PostgreSQL + Prisma + Fastify + Next.js</p>
               <p className="mt-1">Data transaksi tersimpan di database.</p>
             </div>
           </div>
+          {auditEnabled && (
           <div className="rounded-xl border border-line p-3.5">
             <h3 className="mb-2 text-[12px] font-bold">Audit perubahan</h3>
             {auditQuery.isLoading && <LoadingState label="Memuat audit..." />}
@@ -1561,6 +1571,7 @@ export default function SettingsPage() {
               </div>
             ))}
           </div>
+          )}
         </div>
       )}
 

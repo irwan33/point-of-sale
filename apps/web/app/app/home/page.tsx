@@ -22,6 +22,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import { useAuth } from '@/components/providers/auth-provider';
 import { BusinessesOverview } from '@/components/staff/businesses-overview';
+import { OnboardingCard } from '@/components/staff/onboarding-card';
 import { OrderDetailModal } from '@/components/staff/order-detail-modal';
 import { apiFetch, getApiErrorMessage } from '@/lib/api';
 import { hasFeature, useEntitlements } from '@/lib/entitlements';
@@ -52,6 +53,8 @@ export default function HomePage() {
 
   const entitlementsQuery = useEntitlements();
   const qrEnabled = hasFeature(entitlementsQuery.data, 'qr');
+  const inventoryEnabled = hasFeature(entitlementsQuery.data, 'inv');
+  const multiEnabled = hasFeature(entitlementsQuery.data, 'multi');
 
   const dashboardQuery = useQuery({
     queryKey: ['dashboard'],
@@ -269,7 +272,8 @@ export default function HomePage() {
         ))}
       </div>
 
-      {staff?.role === 'OWNER' && <BusinessesOverview />}
+      {staff?.role === 'OWNER' && <OnboardingCard />}
+      {staff?.role === 'OWNER' && multiEnabled && <BusinessesOverview />}
       <RevenueOverview />
 
       {variant === 'FOKUS' && (
@@ -300,18 +304,23 @@ export default function HomePage() {
                 </span>
               </button>
             </Link>
-            <Link href="/app/inventory">
-              <button className="flex w-full flex-col gap-1 rounded-xl border border-line bg-surface p-4 text-left transition hover:border-action">
-                <b className="text-[14px] text-ink">Tambah stok</b>
-                <span className="text-[10px] text-muted">Catat bahan masuk</span>
-              </button>
-            </Link>
+            {inventoryEnabled && (
+              <Link href="/app/inventory">
+                <button className="flex w-full flex-col gap-1 rounded-xl border border-line bg-surface p-4 text-left transition hover:border-action">
+                  <b className="text-[14px] text-ink">Tambah stok</b>
+                  <span className="text-[10px] text-muted">Catat bahan masuk</span>
+                </button>
+              </Link>
+            )}
           </div>
 
           <div className="grid gap-2 sm:grid-cols-3">
             <KpiCard label="Omzet hari ini" value={formatIDR(data.kpis.revenueToday)} />
             <KpiCard label="Transaksi lunas" value={data.kpis.paidCount} />
-            <KpiCard label="Produk tidak siap" value={data.kpis.badProducts} />
+            <KpiCard
+              label={inventoryEnabled ? 'Produk tidak siap' : 'Produk belum punya HPP'}
+              value={data.kpis.badProducts}
+            />
           </div>
 
           <div className="grid gap-3 lg:grid-cols-2">
@@ -470,7 +479,7 @@ export default function HomePage() {
             items={[
               { value: 'pesanan', label: 'Pesanan', count: tabCounts.pesanan },
               ...(qrEnabled ? [{ value: 'meja' as const, label: 'Meja', count: tabCounts.meja }] : []),
-              { value: 'stok', label: 'Stok', count: tabCounts.stok },
+              ...(inventoryEnabled ? [{ value: 'stok' as const, label: 'Stok', count: tabCounts.stok }] : []),
               { value: 'produk', label: 'Produk', count: tabCounts.produk },
             ]}
           />
@@ -645,9 +654,11 @@ export default function HomePage() {
                       Mulai transaksi
                     </Button>
                   </Link>
-                  <Link href="/app/inventory">
-                    <Button size="sm">Tambah stok</Button>
-                  </Link>
+                  {inventoryEnabled && (
+                    <Link href="/app/inventory">
+                      <Button size="sm">Tambah stok</Button>
+                    </Link>
+                  )}
                   <Link href="/app/products">
                     <Button size="sm">Buat produk</Button>
                   </Link>
@@ -676,6 +687,25 @@ export default function HomePage() {
                 </div>
               </SectionCard>
 
+              {!inventoryEnabled ? (
+                <SectionCard title={`Produk belum punya HPP (${data.badProducts.length})`}>
+                  {data.badProducts.length === 0 ? (
+                    <EmptyState title="Semua produk sudah punya HPP" />
+                  ) : (
+                    data.badProducts.map((product) => (
+                      <div
+                        key={product.id}
+                        className="flex items-center justify-between gap-3 border-b border-[#f0f0ee] py-2 last:border-0"
+                      >
+                        <b className="text-[11px]">{product.name}</b>
+                        <Link href="/app/products">
+                          <Button size="sm">Isi HPP</Button>
+                        </Link>
+                      </div>
+                    ))
+                  )}
+                </SectionCard>
+              ) : (
               <SectionCard title={`Bahan stok rendah (${data.lowIngredients.length})`}>
                 {data.lowIngredients.length === 0 ? (
                   <EmptyState title="Semua bahan di atas batas minimum" />
@@ -696,6 +726,7 @@ export default function HomePage() {
                   ))
                 )}
               </SectionCard>
+              )}
             </div>
           </div>
         </div>

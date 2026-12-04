@@ -33,6 +33,7 @@ import { useMemo, useState } from 'react';
 
 import { useAuth } from '@/components/providers/auth-provider';
 import { apiFetch, buildQuery, getApiErrorMessage } from '@/lib/api';
+import { hasFeature, useEntitlements } from '@/lib/entitlements';
 import { confirmNegativeCash } from '@/lib/negative-cash';
 import type { ExpenseDto, ExpenseListResponse } from '@/lib/types';
 
@@ -94,6 +95,11 @@ const emptyDraft = (): CreateDraft => ({
 
 export default function ExpensesPage() {
   const { staff } = useAuth();
+  const entitlements = useEntitlements().data;
+  // BELANJA_BAHAN hanya untuk paket tanpa modul Pembelian (BASIC); paket lain mencatat bahan lewat Pembelian.
+  const categories = EXPENSE_CATEGORIES.filter(
+    (item) => item !== 'BELANJA_BAHAN' || (entitlements !== undefined && !hasFeature(entitlements, 'buy')),
+  );
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const canView = Boolean(
@@ -131,7 +137,7 @@ export default function ExpensesPage() {
       }
       if (
         draft.paymentMethod === 'CASH' &&
-        !(await confirmNegativeCash(amount, 'beban tunai'))
+        !(await confirmNegativeCash(amount, 'beban tunai', hasFeature(entitlements, 'bal')))
       ) {
         throw new Error('Dibatalkan.');
       }
@@ -222,7 +228,7 @@ export default function ExpensesPage() {
               onChange={(event) => setCategory(event.target.value as '' | ExpenseCategory)}
             >
               <option value="">Semua kategori</option>
-              {EXPENSE_CATEGORIES.map((item) => (
+              {categories.map((item) => (
                 <option key={item} value={item}>
                   {EXPENSE_CATEGORY_LABELS[item]}
                 </option>
@@ -250,7 +256,7 @@ export default function ExpensesPage() {
       )}
 
       <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
-        {EXPENSE_CATEGORIES.map((item) => {
+        {categories.map((item) => {
           const total = totals.get(item);
           return (
             <Card key={item} className="p-3">
@@ -399,7 +405,7 @@ export default function ExpensesPage() {
                 }))
               }
             >
-              {EXPENSE_CATEGORIES.filter((item) => item !== 'PENYUSUTAN').map((item) => (
+              {categories.filter((item) => item !== 'PENYUSUTAN').map((item) => (
                 <option key={item} value={item}>
                   {EXPENSE_CATEGORY_LABELS[item]}
                 </option>

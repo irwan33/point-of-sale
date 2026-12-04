@@ -77,6 +77,7 @@ export default function PosPage() {
 
   const entitlementsQuery = useEntitlements();
   const qrEnabled = hasFeature(entitlementsQuery.data, 'qr');
+  const modifiersEnabled = hasFeature(entitlementsQuery.data, 'mod');
 
   const productsQuery = useQuery({
     queryKey: ['products', 'pos'],
@@ -236,7 +237,8 @@ export default function PosPage() {
       return;
     }
 
-    if (product.modifiers.length === 0) {
+    // Tanpa fitur modifier (BASIC) pemilih modifier tidak pernah dibuka.
+    if (product.modifiers.length === 0 || !modifiersEnabled) {
       addLine(product, [], 1, '');
       return;
     }
