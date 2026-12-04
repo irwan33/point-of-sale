@@ -16,9 +16,8 @@ export default async function DaftarUsahaPage() {
     <main className="flex min-h-screen items-center justify-center bg-canvas p-4 sm:p-8">
       <div className="w-full max-w-md rounded-[22px] border border-[#ececea] bg-surface p-6 shadow-sm sm:p-8">
       <div className="mb-5 text-center">
-        <p className="text-[11px] font-semibold text-muted">Langkah 2 dari 2</p>
-        <h1 className="text-[21px] font-bold tracking-tight text-ink">Data usaha</h1>
-        <p className="mt-1 text-[12px] text-muted">Nama usaha, alamat URL, dan PIN pemilik.</p>
+        <h1 className="text-[21px] font-bold tracking-tight text-ink">Buat usaha</h1>
+        <p className="mt-1 text-[12px] text-muted">Data usaha, PIN pemilik, lalu pilih paket.</p>
       </div>
       {draft.data ? (
         <RegisterForm

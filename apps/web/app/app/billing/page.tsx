@@ -26,6 +26,8 @@ import { useRef, useState } from 'react';
 
 import { apiDownloadFile, apiFetch, apiUploadFile, getApiErrorMessage } from '@/lib/api';
 import { formatDateTime } from '@/lib/format';
+import { PlanSwitch } from '@/components/staff/plan-switch';
+import { useAuth } from '@/components/providers/auth-provider';
 
 interface NotificationResponse {
   items: TenantNotificationDto[];
@@ -51,6 +53,7 @@ function statusLabel(status: InvoiceStatus): string {
 
 export default function BillingPage() {
   const queryClient = useQueryClient();
+  const staffIsOwner = useAuth().staff?.role === 'OWNER';
   const { toast } = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -185,6 +188,7 @@ export default function BillingPage() {
               </Badge>
             </div>
             <p className="mt-2 text-[20px] font-bold">{overview.planName}</p>
+            {staffIsOwner && <PlanSwitch />}
             <p className="mt-1 text-[11px] text-muted">
               {overview.subscriptionEndsAt
                 ? `Aktif hingga ${formatDateTime(overview.subscriptionEndsAt)}`

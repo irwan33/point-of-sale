@@ -161,7 +161,7 @@ export default function AdminTenantsPage() {
       invalidate(detailId ?? undefined);
     },
     onError: (error) => {
-      if (error instanceof AdminApiError && error.code === 'PLAN_LIMIT') {
+      if (error instanceof AdminApiError && error.code === 'batas_paket_tercapai') {
         const details = error.details as PlanLimitDetails;
         setDetailError(
           details?.violations
@@ -230,7 +230,8 @@ export default function AdminTenantsPage() {
   function openCreate() {
     setCreateForm({
       ...emptyCreate,
-      planId: plans[0]?.id ?? '',
+      // Bawaan Expert (kode USAHA), sama dengan paket lengkap pendaftaran mandiri.
+      planId: (plans.find((plan) => plan.code === 'USAHA') ?? plans[0])?.id ?? '',
     });
     setSlugTouched(false);
     setCreateOpen(true);

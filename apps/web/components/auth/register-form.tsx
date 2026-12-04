@@ -1,7 +1,15 @@
 'use client';
 
-import { ownerPinSchema } from '@pos/shared';
-import { Button, Input } from '@pos/ui';
+import {
+  PLAN_CATALOG_BY_CODE,
+  SIGNUP_PLAN_CODES,
+  TRIAL_DAYS,
+  formatIDR,
+  ownerPinSchema,
+  type PlanCatalogEntry,
+  type PlanCode,
+} from '@pos/shared';
+import { Button, Input, cn } from '@pos/ui';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 
 type Field = 'name' | 'slug' | 'pin' | 'pinConfirm' | 'consent' | 'captchaToken';
@@ -83,12 +91,16 @@ export function RegisterForm(props: {
   fakeCaptcha: boolean;
   turnstileSiteKey?: string;
 }) {
+  // Langkah 1 (akun) selesai sebelum halaman ini; formulir ini memegang Langkah 2 (data usaha) dan 3 (paket).
+  // PIN hanya di state React: tidak masuk URL, storage, atau log; setelah refresh diminta lagi.
+  const [step, setStep] = useState<2 | 3>(2);
   const [name, setName] = useState('');
   const [slug, setSlug] = useState('');
   const [pin, setPin] = useState('');
   const [pinConfirm, setPinConfirm] = useState('');
   const [consent, setConsent] = useState(false);
   const [captchaToken, setCaptchaToken] = useState('');
+  const [plan, setPlan] = useState<PlanCode | ''>('');
   // Token Turnstile sekali pakai: setelah ditolak server, widget di-reset untuk token baru.
   const [captchaReset, setCaptchaReset] = useState(0);
   const captchaReady = props.fakeCaptcha || Boolean(props.turnstileSiteKey);
@@ -145,13 +157,21 @@ export function RegisterForm(props: {
     event.preventDefault();
     const next = validate();
     setErrors(next);
-    if (Object.keys(next).length > 0) return;
+    if (Object.keys(next).length > 0) {
+      setStep(2);
+      return;
+    }
+    if (step === 2) {
+      setStep(3);
+      return;
+    }
+    if (!plan) return;
     setSubmitting(true);
     try {
       const response = await fetch('/api/v1/public/register/google', {
         method: 'POST',
         headers: { 'content-type': 'application/json', accept: 'application/json' },
-        body: JSON.stringify({ name: name.trim(), slug, pin, consent, consentVersion: props.consentVersion, captchaToken }),
+        body: JSON.stringify({ name: name.trim(), slug, pin, consent, consentVersion: props.consentVersion, captchaToken, plan }),
       });
       const body = (await response.json().catch(() => ({}))) as {
         data?: { redirectUrl?: string };
@@ -163,10 +183,13 @@ export function RegisterForm(props: {
       }
       const details = body.error?.details;
       const message = body.error?.message ?? 'Pendaftaran gagal. Coba lagi.';
+      // Galat kolom data usaha (slug, CAPTCHA, ...) ditampilkan di Langkah 2.
       if (details?.field && details.field !== 'session') {
         setErrors({ [details.field]: message });
+        setStep(2);
       } else if (details?.fields?.length) {
         setErrors(Object.fromEntries(details.fields.map((field) => [field, FIELD_MESSAGES[field] ?? message])));
+        setStep(2);
       } else {
         setErrors({ form: message });
       }
@@ -186,10 +209,33 @@ export function RegisterForm(props: {
       </p>
     ) : null;
 
+  const steps = ['Akun', 'Data usaha', 'Pilih paket'];
+
   return (
     <form onSubmit={onSubmit} noValidate data-testid="register-form" className="space-y-4">
+      <ol aria-label="Langkah pendaftaran" data-testid="wizard-steps" className="space-y-1 text-[11px] text-muted">
+        {steps.map((label, index) => {
+          const number = index + 1;
+          return (
+            <li
+              key={label}
+              data-testid={`wizard-step-${number}`}
+              aria-current={number === step ? 'step' : undefined}
+              className={cn(number === step && 'font-bold text-ink')}
+            >
+              Langkah {number} dari 3 · {label}
+              {number === 1 && (
+                <>
+                  {' '}· <span data-testid="register-email">{props.email}</span> ✓ selesai
+                </>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+      <div hidden={step !== 2} className="space-y-4">
       <p className="rounded-xl bg-canvas px-3 py-2 text-[12px] text-muted">
-        Akun <strong className="text-ink" data-testid="register-email">{props.email}</strong> akan menjadi pemilik usaha.
+        Akun <strong className="text-ink">{props.email}</strong> akan menjadi pemilik usaha.
       </p>
       <label className="block text-[11px] font-semibold text-muted">
         Nama usaha
@@ -219,7 +265,7 @@ export function RegisterForm(props: {
       </label>
       <label className="block text-[11px] font-semibold text-muted">
         PIN pemilik (4 digit)
-        <Input className="mt-1" name="pin" type="password" inputMode="numeric" maxLength={4} value={pin} onChange={(event) => setPin(event.target.value)} aria-invalid={Boolean(errors.pin)} />
+        <Input className="mt-1" name="pin" type="password" inputMode="numeric" maxLength={4} autoComplete="off" value={pin} onChange={(event) => setPin(event.target.value)} aria-invalid={Boolean(errors.pin)} />
         {fieldError('pin')}
       </label>
       <label className="block text-[11px] font-semibold text-muted">
@@ -230,6 +276,7 @@ export function RegisterForm(props: {
           type="password"
           inputMode="numeric"
           maxLength={4}
+          autoComplete="off"
           value={pinConfirm}
           onChange={(event) => setPinConfirm(event.target.value)}
           aria-invalid={Boolean(errors.pinConfirm)}
@@ -261,14 +308,76 @@ export function RegisterForm(props: {
         )}
         {fieldError('captchaToken')}
       </div>
-      {errors.form && (
-        <p role="alert" data-testid="error-form" className="text-center text-[11px] text-out">
-          {errors.form}
-        </p>
-      )}
-      <Button type="submit" variant="dark" className="w-full" disabled={submitting || !captchaReady}>
-        {submitting ? 'Membuat usaha…' : 'Buat usaha'}
+      <Button type="submit" variant="dark" className="w-full" disabled={!captchaReady}>
+        Lanjut ke pilih paket
       </Button>
+      </div>
+      {step === 3 && (
+        <div className="space-y-3">
+          <fieldset>
+            <legend className="mb-2 text-[13px] font-bold text-ink">Pilih paket</legend>
+            <div role="radiogroup" aria-label="Paket" className="grid gap-2 sm:grid-cols-2">
+              {SIGNUP_PLAN_CODES.map((code) => {
+                const option: PlanCatalogEntry = PLAN_CATALOG_BY_CODE[code];
+                const selected = plan === code;
+                return (
+                  <label
+                    key={code}
+                    data-testid={`plan-card-${code}`}
+                    data-selected={selected ? 'true' : 'false'}
+                    className={cn(
+                      'block cursor-pointer rounded-xl border-2 p-3 text-[11px] text-muted focus-within:ring-2 focus-within:ring-action focus-within:ring-offset-2',
+                      selected ? 'border-ink' : 'border-line',
+                    )}
+                  >
+                    <input
+                      type="radio"
+                      name="plan"
+                      value={code}
+                      checked={selected}
+                      onChange={() => setPlan(code)}
+                      aria-label={`${option.displayName}, ${formatIDR(option.price)} per bulan per usaha, trial ${TRIAL_DAYS} hari`}
+                      className="sr-only"
+                    />
+                    <span className="flex items-center justify-between gap-2">
+                      <b className="text-[14px] text-ink">{option.displayName}</b>
+                      {selected && (
+                        <span data-testid="plan-selected" className="text-[11px] font-bold text-ink">
+                          <span aria-hidden="true">✓ </span>Dipilih
+                        </span>
+                      )}
+                    </span>
+                    <span className="mt-1 block text-[15px] font-bold text-ink" data-testid={`plan-price-${code}`}>
+                      {formatIDR(option.price)}
+                      <span className="text-[10px] font-normal text-muted"> /bulan per usaha</span>
+                    </span>
+                    <span className="block">Trial {TRIAL_DAYS} hari gratis</span>
+                    <ul className="mt-2 list-disc space-y-0.5 pl-4">
+                      {(option.highlights ?? []).map((item) => (
+                        <li key={item}>{item}</li>
+                      ))}
+                    </ul>
+                  </label>
+                );
+              })}
+            </div>
+          </fieldset>
+          <p className="text-[11px] text-muted">Tanpa kartu kredit. Bisa diganti kapan saja di Tagihan.</p>
+          {errors.form && (
+            <p role="alert" data-testid="error-form" className="text-center text-[11px] text-out">
+              {errors.form}
+            </p>
+          )}
+          <div className="flex gap-2">
+            <Button type="button" variant="ghost" className="flex-1" onClick={() => setStep(2)}>
+              Kembali
+            </Button>
+            <Button type="submit" variant="dark" className="flex-1" disabled={submitting || !plan || !captchaReady}>
+              {submitting ? 'Membuat usaha…' : 'Buat usaha'}
+            </Button>
+          </div>
+        </div>
+      )}
     </form>
   );
 }

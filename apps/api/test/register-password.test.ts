@@ -71,7 +71,7 @@ describe('pendaftaran usaha dengan username/email + password', () => {
 
   function business(slug: string) {
     slugs.push(slug);
-    return { name: 'Usaha Password', slug, consent: true, consentVersion: '2026-11', captchaToken: 'captcha-test', pin: '7395' };
+    return { name: 'Usaha Password', slug, consent: true, consentVersion: '2026-11', captchaToken: 'captcha-test', pin: '7395', plan: 'USAHA' };
   }
 
   it('akun -> data usaha -> tenant + identitas berpassword -> login username -> pemilih usaha', async () => {

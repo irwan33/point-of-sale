@@ -28,6 +28,9 @@ export async function tenantOnPlan(app: App, planCode: string, tenantIds: string
 
 export async function cleanupTenants(tenantIds: string[]) {
   await prismaAdmin.order.deleteMany({ where: { tenantId: { in: tenantIds } } });
+  // Bahan dirujuk Restrict oleh resep dan pergerakan stok; hapus perujuknya dulu.
+  await prismaAdmin.recipeItem.deleteMany({ where: { tenantId: { in: tenantIds } } });
+  await prismaAdmin.stockMovement.deleteMany({ where: { tenantId: { in: tenantIds } } });
   await prismaAdmin.expense.deleteMany({ where: { tenantId: { in: tenantIds } } });
   await prismaAdmin.tenant.deleteMany({ where: { id: { in: tenantIds } } });
 }

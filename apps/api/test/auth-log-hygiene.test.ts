@@ -114,6 +114,7 @@ describe('kebersihan log autentikasi', () => {
         consentVersion: '2026-11',
         captchaToken: 'captcha-test',
         pin,
+        plan: 'USAHA',
       },
     });
     expect(registered.statusCode).toBe(302);

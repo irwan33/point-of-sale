@@ -7,18 +7,16 @@ import {
   DEFAULT_STORE_PROFILE,
   DEFAULT_STORE_SETTINGS,
   RESERVED_TENANT_SLUGS,
+  TRIAL_DAYS,
   createRandomToken,
+  planDisplayName,
 } from '@pos/shared';
 
 import { hashPin } from './password';
 
 const SETUP_TOKEN_DAYS = 7;
-// Keputusan pemilik 2026-12-01: pendaftaran mandiri = Starter, TRIAL 14 hari, tanpa kartu,
-// dengan batas setara Growth selama trial.
-export const TRIAL_DAYS = 14;
-// Pendaftaran mandiri dan tambah usaha: paket Per Usaha (Rp50.000/usaha); trial 14 hari memakai paket yang sama (tanpa batas, semua fitur).
-export const SELF_SIGNUP_PLAN_CODE = 'USAHA';
-export const SELF_SIGNUP_TRIAL_PLAN_CODE = 'USAHA';
+// Pendaftar memilih paket BASIC atau USAHA (Expert) di Langkah 3 (keputusan 2026-12-04); trial TRIAL_DAYS hari.
+export { TRIAL_DAYS };
 
 export function normalizeTenantSlug(input: string): string {
   return input
@@ -146,6 +144,8 @@ export interface CreateTenantInput {
   trialDays?: number;
   notes?: string;
   now?: Date;
+  /** Nama pelaku di audit log (bawaan: nama pemilik). */
+  actorName?: string;
 }
 
 /** Satu-satunya jalur pembuatan tenant (admin dan pendaftaran mandiri): tenant, subscription, toko, pengaturan, OWNER. */
@@ -176,6 +176,18 @@ export async function createTenant(tx: Prisma.TransactionClient, input: CreateTe
     tenantName: tenant.name,
     slug: tenant.slug,
     ownerName: input.ownerName,
+  });
+  const plan = await tx.plan.findUniqueOrThrow({ where: { id: input.planId }, select: { code: true, name: true } });
+  await tx.auditLog.create({
+    data: {
+      tenantId: tenant.id,
+      storeId: provisioning.storeId,
+      actorName: (input.actorName ?? input.ownerName).slice(0, 80),
+      action: `Usaha dibuat dengan paket ${planDisplayName(plan.code, plan.name)} (trial ${input.trialDays ?? TRIAL_DAYS} hari)`,
+      entityType: 'subscription',
+      entityId: tenant.id,
+      metadata: { planCode: plan.code, trialEndsAt: trialEndsAt.toISOString() },
+    },
   });
   return { tenant, trialEndsAt, ...provisioning };
 }

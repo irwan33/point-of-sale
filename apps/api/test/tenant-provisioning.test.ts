@@ -56,6 +56,23 @@ describe.runIf(dbAvailable)('provisioning tenant baru', () => {
     await app.close();
   });
 
+  it('jalur admin: paket pilihan (BASIC) lewat createTenant yang sama, tercatat di audit log tenant', async () => {
+    const basic = await prismaAdmin.plan.findUniqueOrThrow({ where: { code: 'BASIC' } });
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/v1/admin/tenants',
+      headers: { host: 'admin.localhost', authorization: `Bearer ${adminToken}` },
+      payload: { name: `Basic Admin ${Date.now()}`, ownerName: 'Pemilik', planId: basic.id, trialDays: 14 },
+    });
+    expect(response.statusCode).toBe(200);
+    const id = response.json().data.id as string;
+    createdTenantIds.push(id);
+    const subscription = await prismaAdmin.subscription.findUniqueOrThrow({ where: { tenantId: id }, include: { plan: true } });
+    expect(subscription.plan.code).toBe('BASIC');
+    const audit = await prismaAdmin.auditLog.findFirstOrThrow({ where: { tenantId: id, entityType: 'subscription' } });
+    expect(audit).toMatchObject({ actorName: 'Admin platform', metadata: { planCode: 'BASIC' } });
+  });
+
   it('membuat slug, store, OWNER, dan langsung dapat diakses lewat host tanpa restart', async () => {
     const displayName = `Pizza Test ${Date.now()}`;
     const response = await app.inject({

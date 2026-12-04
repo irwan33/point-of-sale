@@ -61,7 +61,7 @@ export function RegisterAccount() {
     <main className="flex min-h-screen items-center justify-center bg-canvas p-4 sm:p-8">
       <div className="w-full max-w-md rounded-[22px] border border-[#ececea] bg-surface p-6 shadow-sm sm:p-8">
         <div className="mb-5 text-center">
-          <p className="text-[11px] font-semibold text-muted">Langkah 1 dari 2</p>
+          <p className="text-[11px] font-semibold text-muted">Langkah 1 dari 3</p>
           <h1 className="text-[21px] font-bold tracking-tight text-ink">Daftarkan usaha Anda</h1>
           <p className="mt-1 text-[12px] text-muted">Buat akun, lalu isi nama usaha dan PIN pemilik. Trial 14 hari tanpa kartu.</p>
         </div>

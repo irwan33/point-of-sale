@@ -6,10 +6,14 @@ import {
   invoiceProofParamSchema,
   markNotificationsReadSchema,
   notificationIdParamSchema,
+  changeOwnPlanSchema,
+  SIGNUP_PLAN_CODES,
   planDisplayName,
 } from '@pos/shared';
 
-import { getEntitlements } from '../../lib/entitlements';
+import { actorFromUser } from '../../lib/actor';
+import { writeAudit } from '../../lib/audit';
+import { clearEntitlementsCache, getEntitlements } from '../../lib/entitlements';
 import { badRequest, notFound } from '../../lib/errors';
 import { success, paginationMeta } from '../../lib/http';
 import { prisma, prismaAdmin } from '../../lib/prisma';
@@ -49,6 +53,40 @@ function fileNameFromHeader(value: string | string[] | undefined): string | null
 }
 
 export async function billingRoutes(app: AppInstance): Promise<void> {
+  // Ganti paket oleh OWNER (BASIC <-> Expert): berlaku segera, tanpa prorata. Turun paket tidak menghapus data;
+  // modul di luar paket hanya disembunyikan dan penambahan di atas batas ditolak 402 batas_paket_tercapai.
+  app.post(
+    '/billing/plan',
+    {
+      preHandler: [app.requirePermission('view_billing')],
+      schema: {
+        tags: ['Billing'],
+        summary: 'Ganti paket usaha (Basic atau Expert)',
+        security: [{ bearerAuth: [] }],
+        body: changeOwnPlanSchema,
+      },
+    },
+    async (request) => {
+      const tenantId = request.user.tenantId;
+      const subscription = await prismaAdmin.subscription.findUnique({ where: { tenantId }, include: { plan: true } });
+      if (!subscription || !(SIGNUP_PLAN_CODES as readonly string[]).includes(subscription.plan.code)) {
+        throw badRequest('Paket usaha ini hanya dapat diganti oleh admin.');
+      }
+      if (subscription.plan.code !== request.body.plan) {
+        const target = await prismaAdmin.plan.findUniqueOrThrow({ where: { code: request.body.plan } });
+        await prismaAdmin.subscription.update({ where: { tenantId }, data: { planId: target.id, trialPlanId: null } });
+        clearEntitlementsCache(tenantId);
+        const from = planDisplayName(subscription.plan.code, subscription.plan.name);
+        const to = planDisplayName(target.code, target.name);
+        await writeAudit(actorFromUser(request.user), `Paket diganti dari ${from} ke ${to}`, 'subscription', tenantId, {
+          from: subscription.plan.code,
+          to: target.code,
+        });
+      }
+      return success(await getEntitlements(tenantId));
+    },
+  );
+
   app.get(
     '/billing/overview',
     {

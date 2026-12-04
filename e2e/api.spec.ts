@@ -433,8 +433,8 @@ apiCase('TC-042', 'Membuat produk ke-51 pada paket STARTER', async (request) => 
     headers: { 'x-tenant-slug': fixture.slug, authorization: `Bearer ${fixture.ownerToken}` },
     data: { name: unique('Produk 51 '), categoryId: fixture.categoryId, price: 15000, publishedChannels: ['POS'] },
   });
-  expect(response.status()).toBe(403);
-  expect((await response.json()).error.code).toBe('PLAN_LIMIT');
+  expect(response.status()).toBe(402);
+  expect((await response.json()).error.code).toBe('batas_paket_tercapai');
 });
 
 apiCase('TC-043', 'Membuat staf ke-7 pada paket GROWTH', async (request) => {
@@ -444,8 +444,8 @@ apiCase('TC-043', 'Membuat staf ke-7 pada paket GROWTH', async (request) => {
     headers: { 'x-tenant-slug': fixture.slug, authorization: `Bearer ${fixture.ownerToken}` },
     data: { name: unique('Staf 7 '), role: 'CASHIER', pin: '1357' },
   });
-  expect(response.status()).toBe(403);
-  expect((await response.json()).error.code).toBe('PLAN_LIMIT');
+  expect(response.status()).toBe(402);
+  expect((await response.json()).error.code).toBe('batas_paket_tercapai');
 });
 
 apiCase('TC-044', 'Akses fitur QR pada paket STARTER', async (request) => {
@@ -468,8 +468,8 @@ apiCase('TC-046', 'Downgrade dengan pemakaian melebihi batas', async (request) =
     headers: { authorization: `Bearer ${admin}` },
     data: { planId: starter },
   });
-  expect(response.status()).toBe(403);
-  expect((await response.json()).error.code).toBe('PLAN_LIMIT');
+  expect(response.status()).toBe(402);
+  expect((await response.json()).error.code).toBe('batas_paket_tercapai');
 });
 
 apiCase('TC-047', 'Menulis data saat SUSPENDED', async (request) => {

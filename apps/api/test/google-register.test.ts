@@ -18,6 +18,7 @@ type RegisterPayload = {
   consentVersion: string;
   captchaToken: string;
   pin: string;
+  plan: string;
 };
 let ipCounter = 0;
 let createdSlugs: string[] = [];
@@ -124,6 +125,7 @@ describe('registrasi tenant dengan Google', () => {
       consentVersion: '2026-11',
       captchaToken: 'captcha-test',
       pin: '7395',
+      plan: 'USAHA',
     };
   }
 

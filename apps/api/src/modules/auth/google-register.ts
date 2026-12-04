@@ -1,6 +1,6 @@
 import { createHash, createHmac, randomBytes } from 'node:crypto';
 
-import { ownerPinSchema, registerAccountSchema, RESERVED_TENANT_SLUGS } from '@pos/shared';
+import { ownerPinSchema, registerAccountSchema, RESERVED_TENANT_SLUGS, SIGNUP_PLAN_CODES } from '@pos/shared';
 import { z } from 'zod';
 
 import { getEnv } from '../../env';
@@ -19,8 +19,6 @@ import { success } from '../../lib/http';
 import { Prisma, prismaAdmin } from '../../lib/prisma';
 import { cookiesAreSecure, readCookie } from '../../lib/session-cookies';
 import {
-  SELF_SIGNUP_PLAN_CODE,
-  SELF_SIGNUP_TRIAL_PLAN_CODE,
   assertTenantSlug,
   createTenant,
   normalizeTenantSlug,
@@ -47,6 +45,8 @@ const registerSchema = z.object({
   consentVersion: z.string().trim().min(1).max(40),
   captchaToken: z.string().trim().min(5).max(2048),
   pin: ownerPinSchema,
+  // Paket pilihan Langkah 3; hanya kode, harga dan fitur selalu dari database.
+  plan: z.enum(SIGNUP_PLAN_CODES),
 });
 
 function assertRateLimit(attempts: Map<string, { count: number; resetAt: number }>, key: string): void {
@@ -315,14 +315,12 @@ export async function googleRegisterRoutes(app: AppInstance): Promise<void> {
             return { tenant, newAccount: null };
           }
 
-          const plan = await tx.plan.findUniqueOrThrow({ where: { code: SELF_SIGNUP_PLAN_CODE } });
-          const trialPlan = await tx.plan.findUniqueOrThrow({ where: { code: SELF_SIGNUP_TRIAL_PLAN_CODE } });
+          const plan = await tx.plan.findUniqueOrThrow({ where: { code: body.plan } });
           const provisioning = await createTenant(tx, {
             name: body.name,
             slug,
             ownerName,
             planId: plan.id,
-            trialPlanId: trialPlan.id,
             now: claimedAt,
           });
           const tenant = provisioning.tenant;

@@ -81,9 +81,14 @@ async function waitForTenantHome(page: Page, slug: string) {
   await page.waitForURL((url) => url.host === `${slug}.localhost:${PORTS.proxy}` && url.pathname.startsWith('/app/'));
 }
 
-async function fillRegistration(page: Page, slug: string, name: string) {
+/** Wizard: Langkah 1 (akun) selesai, Langkah 2 data usaha, Langkah 3 pilih paket (tanpa pilihan bawaan). */
+async function fillRegistration(page: Page, slug: string, name: string, plan: 'BASIC' | 'USAHA' = 'USAHA', email = OWNER.email) {
+  const currentStep = page.getByTestId('wizard-steps').locator('[aria-current="step"]');
   await page.waitForURL(`${CENTRAL}/daftar/usaha`);
-  await expect(page.getByTestId('register-email')).toHaveText(OWNER.email);
+  await expect(page.getByTestId('register-email')).toHaveText(email);
+  await expect(page.getByTestId('wizard-step-1')).toContainText('Langkah 1 dari 3');
+  await expect(page.getByTestId('wizard-step-1')).toContainText('selesai');
+  await expect(currentStep).toContainText('Langkah 2 dari 3');
   await page.getByLabel('Nama usaha').fill(name);
   await page.getByLabel('Alamat URL').fill(slug);
   await expect(page.getByTestId('slug-status')).toHaveAttribute('data-available', 'true');
@@ -91,6 +96,13 @@ async function fillRegistration(page: Page, slug: string, name: string) {
   await page.getByLabel('Konfirmasi PIN').fill(PIN);
   await page.getByLabel(/Saya menyetujui/).check();
   await page.getByLabel(/Saya bukan robot/).check();
+  await page.getByRole('button', { name: 'Lanjut ke pilih paket' }).click();
+  await expect(currentStep).toContainText('Langkah 3 dari 3');
+  await expect(page.getByRole('button', { name: 'Buat usaha' })).toBeDisabled();
+  await expect(page.getByTestId('plan-selected')).toHaveCount(0);
+  await page.getByTestId(`plan-card-${plan}`).click();
+  await expect(page.getByTestId(`plan-card-${plan}`)).toContainText('Dipilih');
+  expect(page.url()).not.toContain(PIN);
   await page.getByRole('button', { name: 'Buat usaha' }).click();
   await waitForTenantHome(page, slug);
 }
@@ -297,6 +309,36 @@ async function createInvitation(owner: Page, email: string, existingStaffId?: st
 }
 
 // Undangan memakai tenant hasil pendaftaran mandiri (Starter: OWNER + 1 staf); tanpa penautan lewat SQL.
+test('daftar dengan password -> wizard -> Basic -> kasir tanpa respons 402 dan tanpa endpoint stok', async ({ browser }) => {
+  const key = randomUUID().slice(0, 8);
+  const slug = `basic-${key}`;
+  const email = `basic-${key}@example.com`;
+  const { context, page } = await fresh(browser);
+  await page.goto(`${CENTRAL}/daftar`);
+  await page.locator('input[name="username"]').fill(`basic${key}`);
+  await page.locator('input[name="email"]').fill(email);
+  await page.locator('input[name="password"]').fill('rahasia-kuat-2026');
+  await page.locator('input[name="confirm"]').fill('rahasia-kuat-2026');
+  await page.getByTestId('register-account-submit').click();
+  await fillRegistration(page, slug, 'Usaha Basic E2E', 'BASIC', email);
+  expect(sql(`SELECT p.code FROM subscriptions s JOIN plans p ON p.id = s.plan_id JOIN tenants t ON t.id = s.tenant_id WHERE t.slug = '${slug}'`)).toBe('BASIC');
+  expect(sql(`SELECT status FROM tenants WHERE slug = '${slug}'`)).toBe('TRIAL');
+
+  const responses: Array<{ url: string; status: number }> = [];
+  page.on('response', (response) => {
+    if (response.url().includes('/api/v1/')) responses.push({ url: response.url(), status: response.status() });
+  });
+  await page.goto(tenantUrl(slug, '/app/pos'));
+  await expect(page.getByText('Order detail')).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  const nav = page.getByRole('navigation');
+  for (const label of ['Inventory', 'Meja & QR', 'Website']) await expect(nav.getByText(label, { exact: true })).toHaveCount(0);
+  expect(responses.filter((item) => item.status === 402)).toEqual([]);
+  expect(responses.filter((item) => /\/(ingredients|stock-movements|modifiers|tables)/.test(item.url))).toEqual([]);
+  expect(responses.some((item) => item.url.includes('/api/v1/products'))).toBe(true);
+  await context.close();
+});
+
 test.describe('undangan staf', () => {
   let ownerA: { context: BrowserContext; page: Page };
   let ownerB: { context: BrowserContext; page: Page };

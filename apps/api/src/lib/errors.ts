@@ -87,7 +87,7 @@ export function planLimit(details: PlanLimitDetails): AppError {
       ? `Paket ${details.targetPlan?.name ?? 'tujuan'} tidak membatasi ${resourceLabel}.`
       : `Paket ${details.targetPlan?.name ?? 'tujuan'} maksimal ${limitLabel} ${resourceLabel} aktif.`;
 
-  return new AppError('PLAN_LIMIT', message, 403, details);
+  return new AppError('batas_paket_tercapai', message, 402, details);
 }
 
 export function featureNotInPlan(

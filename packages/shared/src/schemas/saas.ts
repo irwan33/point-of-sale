@@ -6,6 +6,7 @@ import {
   RESERVED_TENANT_SLUGS,
   TENANT_STATUSES,
 } from '../constants/saas';
+import { SIGNUP_PLAN_CODES } from '../constants/plans';
 import {
   dateSchema,
   emailSchema,
@@ -66,6 +67,11 @@ export const updateTenantStatusSchema = z.object({
 
 export const changeTenantPlanSchema = z.object({
   planId: uuidSchema,
+});
+
+/** Ganti paket oleh OWNER di Tagihan: hanya antar paket pendaftaran (BASIC dan USAHA/Expert). */
+export const changeOwnPlanSchema = z.object({
+  plan: z.enum(SIGNUP_PLAN_CODES),
 });
 
 export const extendTenantSchema = z.object({

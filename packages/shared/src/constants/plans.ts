@@ -10,7 +10,12 @@ export interface PlanCatalogEntry {
   maxStaff: number | null;
   maxProducts: number | null;
   features: readonly FeatureCode[];
+  /** Fitur utama untuk kartu pilih paket (wizard dan landing). */
+  highlights?: readonly string[];
 }
+
+/** Masa trial pendaftaran mandiri dan tambah usaha (hari). */
+export const TRIAL_DAYS = 14;
 
 /** Fitur yang sebelum 2026-12-04 tidak dikunci; semua paket lama mendapatkannya agar tidak ada tenant yang kehilangan akses. */
 export const UNGATED_BEFORE_BASIC = ['inv', 'mod', 'bal', 'cash', 'close', 'buy', 'asset', 'loan', 'equity', 'audit', 'multi', 'backup'] as const satisfies readonly FeatureCode[];
@@ -35,6 +40,7 @@ export const PLAN_CATALOG = [
     maxStaff: BASIC_MAX_STAFF,
     maxProducts: BASIC_MAX_PRODUCTS,
     features: ['kds'],
+    highlights: ['Kasir, pesanan, dan layar dapur', 'Menu dengan HPP manual dan margin', 'Laba rugi, arus kas, dan biaya operasional'],
   },
   // Paket pendaftaran mandiri (keputusan pemilik 2026-12-01): Rp50.000 per usaha, semua fitur, tanpa batas.
   // shortcut: maxOutlets 100 = batas tertinggi editor paket admin (kolom wajib angka); naikkan bila perlu.
@@ -47,6 +53,7 @@ export const PLAN_CATALOG = [
     maxStaff: null,
     maxProducts: null,
     features: ['hpp', 'qr', 'kds', 'web', 'crm', 'exp', ...UNGATED_BEFORE_BASIC],
+    highlights: ['Semua fitur Basic', 'Inventori, resep, modifier, QR meja, dan website', 'Neraca, pembelian, aset, pinjaman, dan multi-usaha'],
   },
   {
     code: 'STARTER',

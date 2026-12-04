@@ -226,6 +226,7 @@ export async function adminTenantRoutes(app: AppInstance): Promise<void> {
           trialDays: request.body.trialDays,
           notes: request.body.notes,
           now,
+          actorName: 'Admin platform',
         });
         const created = provisioning.tenant;
 
