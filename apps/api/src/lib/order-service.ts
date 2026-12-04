@@ -25,7 +25,7 @@ import {
   notFound,
   tableUnavailable,
 } from './errors';
-import { getEntitlements } from './entitlements';
+import { assertFeature, getEntitlements } from './entitlements';
 import { prisma } from './prisma';
 import { numberValue } from './serialization';
 import { getStoreContext } from './store';
@@ -405,7 +405,11 @@ export async function confirmOrderTx(
 
 export async function createOrder(params: CreateOrderParams): Promise<CreateOrderResult> {
   const settings = assertSettings(params.store);
-  const stockTracking = (await getEntitlements(params.store.tenantId)).features.inv;
+  const entitlements = await getEntitlements(params.store.tenantId);
+  const stockTracking = entitlements.features.inv;
+  if (params.lines.some((line) => line.modifierIds.length > 0)) {
+    assertFeature(entitlements, 'mod');
+  }
 
   return withSerializableRetry(async (tx) => {
     const existing = await tx.order.findUnique({

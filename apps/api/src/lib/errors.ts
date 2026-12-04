@@ -95,9 +95,9 @@ export function featureNotInPlan(
   targetPlan?: { code: string; name: string },
 ): AppError {
   return new AppError(
-    'FEATURE_NOT_IN_PLAN',
+    'fitur_tidak_tersedia',
     `Fitur ${feature} tidak tersedia pada paket ${targetPlan?.name ?? 'saat ini'}.`,
-    403,
+    402,
     {
       feature,
       ...(targetPlan ? { targetPlan } : {}),

@@ -1,7 +1,7 @@
 import { financialReportQuerySchema, type ExpenseCategory } from '@pos/shared';
 
 import { accumulatedDepreciation, depreciationForPeriod } from '../../lib/depreciation';
-import { getEntitlements } from '../../lib/entitlements';
+import { assertFeature, getEntitlements } from '../../lib/entitlements';
 import { success } from '../../lib/http';
 import { prisma } from '../../lib/prisma';
 import { numberValue } from '../../lib/serialization';
@@ -117,7 +117,12 @@ export async function financialReportRoutes(app: AppInstance): Promise<void> {
     async (request) => {
       const store = await getStoreContext();
       // Paket tanpa Neraca (BASIC): Laba Rugi dan arus kas bersih periode saja, tanpa saldo kas awal/akhir.
-      const withBalance = (await getEntitlements(store.tenantId)).features.bal;
+      const entitlements = await getEntitlements(store.tenantId);
+      const withBalance = entitlements.features.bal;
+      // `asOf` = tanggal posisi Neraca; meminta Neraca tanpa fitur `bal` ditolak 402.
+      if (request.query.asOf) {
+        assertFeature(entitlements, 'bal');
+      }
       const timezone = getStoreTimezone(store);
       const now = new Date();
       const today = localDateString(now, timezone);

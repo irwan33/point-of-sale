@@ -13,6 +13,7 @@ import { adminPlanRoutes } from './modules/admin/plans/routes';
 import { adminTenantRoutes } from './modules/admin/tenants/routes';
 import { entitlementRoutes } from './modules/entitlements/routes';
 import { assertFeature, getEntitlements } from './lib/entitlements';
+import { featureForRoute } from './lib/feature-routes';
 import { authRoutes } from './modules/auth/routes';
 import { googleAuthRoutes } from './modules/auth/google';
 import { googleCallbackRoutes } from './modules/auth/google-callback';
@@ -46,6 +47,8 @@ import { serviceRequestRoutes } from './modules/service-requests/routes';
 import { staffRoutes } from './modules/staff/routes';
 import { storeRoutes } from './modules/store/routes';
 import { tableRoutes } from './modules/tables/routes';
+import type { FastifyRequest } from 'fastify';
+
 import type { AppInstance } from './types';
 
 export const FINANCE_DATE_PATHS = [
@@ -149,6 +152,17 @@ async function recordDateForOrder(
 }
 
 export async function registerRoutes(app: AppInstance): Promise<void> {
+  // Gerbang fitur paket dipasang setelah preHandler rute (autentikasi dulu, lalu 402 bila fitur tidak ada).
+  app.addHook('onRoute', (route) => {
+    const feature = featureForRoute(route.url);
+    if (!feature) return;
+    const gate = async (request: FastifyRequest) => {
+      assertFeature(await getEntitlements(request.user.tenantId), feature);
+    };
+    const existing = route.preHandler ? (Array.isArray(route.preHandler) ? route.preHandler : [route.preHandler]) : [];
+    route.preHandler = [...existing, gate];
+  });
+
   app.addHook('preHandler', async (request) => {
     if (request.method === 'GET' || request.method === 'DELETE') {
       return;

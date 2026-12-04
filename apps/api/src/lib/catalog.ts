@@ -182,6 +182,35 @@ export function serializeProduct(product: ProductWithRelations) {
   };
 }
 
+/**
+ * Produk sesuai paket. Tanpa Inventori (BASIC): tanpa resep, bahan, modifier, dan stok; HPP = cost_price.
+ * Dengan Inventori: cost_price hanya cadangan HPP untuk produk tanpa resep; tanpa fitur modifier, modifier disembunyikan.
+ */
+export function serializeProductForPlan(
+  product: ProductWithRelations,
+  features: { inv: boolean; mod: boolean },
+) {
+  const base = serializeProduct(product);
+  const manual = (hpp: number | null) => ({
+    hpp,
+    marginPercent: hpp !== null && base.price > 0 ? Math.round((1 - hpp / base.price) * 100) : null,
+  });
+  if (!features.inv) {
+    return {
+      ...base,
+      isTracked: false,
+      recipe: [],
+      modifiers: [],
+      capacity: null,
+      stockStatus: 'AVAILABLE' as ProductStockStatus,
+      limitingIngredient: null,
+      ...manual(product.costPrice),
+    };
+  }
+  const withCost = base.recipe.length === 0 && product.costPrice !== null ? { ...base, ...manual(product.costPrice) } : base;
+  return features.mod ? withCost : { ...withCost, modifiers: [] };
+}
+
 export function serializeProductPublic(product: ProductWithRelations) {
   const metrics = computeProductMetrics(product);
   const available = !product.isTracked || metrics.stockStatus !== 'OUT';

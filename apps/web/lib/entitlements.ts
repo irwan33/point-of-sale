@@ -19,7 +19,7 @@ export function hasFeature(entitlements: Entitlements | undefined, feature: Feat
 }
 
 export function isFeatureNotInPlanError(error: unknown): boolean {
-  return error instanceof ApiError && error.code === 'FEATURE_NOT_IN_PLAN';
+  return error instanceof ApiError && error.code === 'fitur_tidak_tersedia';
 }
 
 export function featureUnavailableText(feature: FeatureCode): string {

@@ -453,8 +453,8 @@ apiCase('TC-044', 'Akses fitur QR pada paket STARTER', async (request) => {
   const response = await request.get(`${API}/tables`, {
     headers: { 'x-tenant-slug': fixture.slug, authorization: `Bearer ${fixture.ownerToken}` },
   });
-  expect(response.status()).toBe(403);
-  expect((await response.json()).error.code).toBe('FEATURE_NOT_IN_PLAN');
+  expect(response.status()).toBe(402);
+  expect((await response.json()).error.code).toBe('fitur_tidak_tersedia');
 });
 
 skipCase('TC-045', 'Akses KDS pada paket STARTER', 'KDS hanya digate di UI; belum ada endpoint API KDS.');

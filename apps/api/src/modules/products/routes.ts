@@ -11,7 +11,7 @@ import {
 
 import { actorFromUser } from '../../lib/actor';
 import { writeAudit } from '../../lib/audit';
-import { serializeProduct, whyProductNotReady } from '../../lib/catalog';
+import { serializeProduct, serializeProductForPlan, whyProductNotReady } from '../../lib/catalog';
 import { assertFeature, assertUsageLimitTx, getEntitlements } from '../../lib/entitlements';
 import { badRequest, notFound } from '../../lib/errors';
 import { paginateArray, success } from '../../lib/http';
@@ -101,7 +101,8 @@ export async function productRoutes(app: AppInstance): Promise<void> {
     async (request) => {
       const store = await getStoreContext();
       const entitlements = await getEntitlements(store.tenantId);
-      const canViewHpp = entitlements.features.hpp;
+      // BASIC (tanpa Inventori) melihat HPP manual; paket lain tanpa fitur hpp tetap tanpa HPP.
+      const canViewHpp = entitlements.features.hpp || !entitlements.features.inv;
       const { page, limit, categoryId, channel, available, includeInactive, q } = request.query;
 
       const products = await prisma.product.findMany({
@@ -123,7 +124,7 @@ export async function productRoutes(app: AppInstance): Promise<void> {
       });
 
       const serialized = products
-        .map((product) => withoutHpp(serializeProduct(product), canViewHpp))
+        .map((product) => withoutHpp(serializeProductForPlan(product, entitlements.features), canViewHpp))
         .filter((product) => {
           if (channel && !product.publishedChannels[channel]) {
             return false;
@@ -156,7 +157,12 @@ export async function productRoutes(app: AppInstance): Promise<void> {
       const store = await getStoreContext();
       const entitlements = await getEntitlements(store.tenantId);
       const product = await loadProduct(store.id, request.params.id);
-      return success(withoutHpp(serializeProduct(product), entitlements.features.hpp));
+      return success(
+        withoutHpp(
+          serializeProductForPlan(product, entitlements.features),
+          entitlements.features.hpp || !entitlements.features.inv,
+        ),
+      );
     },
   );
 
@@ -281,7 +287,7 @@ export async function productRoutes(app: AppInstance): Promise<void> {
         product.id,
       );
 
-      return success(serializeProduct(product));
+      return success(serializeProductForPlan(product, (await getEntitlements(store.tenantId)).features));
     },
   );
 
@@ -333,7 +339,7 @@ export async function productRoutes(app: AppInstance): Promise<void> {
         product.id,
       );
 
-      return success(serializeProduct(product));
+      return success(serializeProductForPlan(product, (await getEntitlements(store.tenantId)).features));
     },
   );
 
@@ -364,7 +370,7 @@ export async function productRoutes(app: AppInstance): Promise<void> {
         product.id,
       );
 
-      return success(serializeProduct(product));
+      return success(serializeProductForPlan(product, (await getEntitlements(store.tenantId)).features));
     },
   );
 
@@ -422,7 +428,7 @@ export async function productRoutes(app: AppInstance): Promise<void> {
         product.id,
       );
 
-      return success(serializeProduct(product));
+      return success(serializeProductForPlan(product, (await getEntitlements(store.tenantId)).features));
     },
   );
 
@@ -477,7 +483,7 @@ export async function productRoutes(app: AppInstance): Promise<void> {
         product.id,
       );
 
-      return success(serializeProduct(product));
+      return success(serializeProductForPlan(product, (await getEntitlements(store.tenantId)).features));
     },
   );
 
@@ -534,7 +540,7 @@ export async function productRoutes(app: AppInstance): Promise<void> {
         product.id,
       );
 
-      return success(serializeProduct(product));
+      return success(serializeProductForPlan(product, (await getEntitlements(store.tenantId)).features));
     },
   );
 }

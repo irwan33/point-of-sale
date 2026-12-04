@@ -97,7 +97,7 @@ describe('POS dan entitlement', () => {
       if (path === '/entitlements') return Promise.resolve(entitlements(false));
       if (path.startsWith('/tables')) {
         tablesCalls.count += 1;
-        return Promise.reject(new ApiError('FEATURE_NOT_IN_PLAN', 'Fitur QR tidak tersedia', 403));
+        return Promise.reject(new ApiError('fitur_tidak_tersedia', 'Fitur QR tidak tersedia', 403));
       }
       return Promise.resolve([]);
     });
@@ -145,7 +145,7 @@ describe('POS dan entitlement', () => {
       if (path.startsWith('/products')) return Promise.resolve([]);
       if (path === '/entitlements') return Promise.resolve(entitlements(true));
       if (path.startsWith('/tables')) {
-        return Promise.reject(new ApiError('FEATURE_NOT_IN_PLAN', 'Fitur QR tidak tersedia', 403));
+        return Promise.reject(new ApiError('fitur_tidak_tersedia', 'Fitur QR tidak tersedia', 403));
       }
       return Promise.resolve([]);
     });

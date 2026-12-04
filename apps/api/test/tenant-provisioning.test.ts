@@ -162,8 +162,8 @@ describe.runIf(dbAvailable)('provisioning tenant baru', () => {
       url: '/api/v1/tables?limit=10',
       headers: { host: `${tenant.slug}.localhost`, authorization: `Bearer ${ownerToken}` },
     });
-    expect(qrDenied.statusCode).toBe(403);
-    expect(qrDenied.json().error.code).toBe('FEATURE_NOT_IN_PLAN');
+    expect(qrDenied.statusCode).toBe(402);
+    expect(qrDenied.json().error.code).toBe('fitur_tidak_tersedia');
 
     const coreStore = await app.inject({
       method: 'GET',
@@ -204,8 +204,8 @@ describe.runIf(dbAvailable)('provisioning tenant baru', () => {
       url: `/api/v1/products/${product.id}/hpp`,
       headers: { host: `${tenant.slug}.localhost`, authorization: `Bearer ${ownerToken}` },
     });
-    expect(hppDenied.statusCode).toBe(403);
-    expect(hppDenied.json().error.code).toBe('FEATURE_NOT_IN_PLAN');
+    expect(hppDenied.statusCode).toBe(402);
+    expect(hppDenied.json().error.code).toBe('fitur_tidak_tersedia');
 
     const audit = await prismaAdmin.adminAuditLog.findFirst({
       where: { tenantId: tenant.id, action: { contains: 'Membuat tenant' } },
