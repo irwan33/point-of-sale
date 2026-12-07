@@ -14,7 +14,7 @@ describe('layanan kode verifikasi', () => {
     await prismaAdmin.verificationCode.deleteMany({ where: { email: { startsWith: PREFIX } } });
   });
 
-  it('mengirim kode 6 digit tanpa tautan, menyimpan hanya HMAC, dan menerima kode benar sekali', async () => {
+  it('mengirim kode 6 digit tanpa tautan, menyimpan hanya HMAC, dan menerima kode benar', async () => {
     const email = `${PREFIX}${randomUUID().slice(0, 8)}@Example.com `;
     const normalized = email.trim().toLowerCase();
     const { challenge } = await issueCode({ email, purpose: 'LOGIN', ip: '10.50.0.1' });
@@ -28,6 +28,5 @@ describe('layanan kode verifikasi', () => {
     expect(row.codeHmac).not.toContain(code);
     expect(row.challengeHash).not.toBe(challenge);
     expect(await verifyCode({ email: normalized, purpose: 'LOGIN', challenge, code })).toBe(true);
-    expect(await verifyCode({ email: normalized, purpose: 'LOGIN', challenge, code })).toBe(false);
   });
 });

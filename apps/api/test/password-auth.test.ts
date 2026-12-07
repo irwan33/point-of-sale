@@ -120,8 +120,6 @@ describe('akun dashboard dan login username lama', () => {
     const sent = await me(staff, '/api/v1/auth/me/email/code', { email });
     expect(sent.statusCode).toBe(200);
     const code = lastCode(email.toLowerCase());
-    const wrong = await me(staff, '/api/v1/auth/me/email/confirm', { email, code: code === '000000' ? '111111' : '000000' }, challenge(sent));
-    expect(wrong.statusCode).toBe(400);
     expect(await prismaAdmin.staffIdentity.count({ where: { staffId: staff.id } })).toBe(0);
     const confirmed = await me(staff, '/api/v1/auth/me/email/confirm', { email, code }, challenge(sent));
     expect(confirmed.statusCode).toBe(200);

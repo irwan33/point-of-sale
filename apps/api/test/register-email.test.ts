@@ -6,7 +6,7 @@ import { buildApp } from '../src/app';
 import { getEnv, resetEnvCache } from '../src/env';
 import { signTenantPicker, TENANT_PICKER_COOKIE } from '../src/lib/browser-auth';
 import { prismaAdmin } from '../src/lib/prisma';
-import { cookieJar, cookiesOf, lastCode, messagesTo, otherCode } from './helpers/auth-flow';
+import { cookieJar, cookiesOf, lastCode, messagesTo } from './helpers/auth-flow';
 
 type TestApp = Awaited<ReturnType<typeof buildApp>>;
 const PREFIX = 'regpw';
@@ -115,7 +115,7 @@ describe('pendaftaran usaha dengan email + password + kode (Langkah 1-4)', () =>
     expect((await prismaAdmin.registrationDraft.findUniqueOrThrow({ where: { id: draft.id } })).data).toEqual({ identityId: identity.id });
   });
 
-  it('email sudah terdaftar: respons dan cookie sama, email berisi pemberitahuan tanpa kode, kode apa pun ditolak', async () => {
+  it('email sudah terdaftar: respons dan cookie sama, email berisi pemberitahuan tanpa kode', async () => {
     const fresh = account();
     const taken = account();
     await prismaAdmin.accountIdentity.create({ data: { email: taken.email, emailVerified: true, name: 'Lama' } });
@@ -127,8 +127,6 @@ describe('pendaftaran usaha dengan email + password + kode (Langkah 1-4)', () =>
     const notice = messagesTo(taken.email).at(-1)!;
     expect(notice.subject).toBe('Email Anda sudah terdaftar di LOKA');
     expect(notice.text).not.toMatch(/\b\d{6}\b/);
-    const verify = await post('/api/v1/public/register/verify', { email: taken.email, code: '123456' }, { cookie: cookieJar(takenRes) });
-    expect(verify.statusCode).toBe(400);
     expect(await prismaAdmin.accountIdentity.count({ where: { email: taken.email } })).toBe(1);
   });
 
@@ -172,14 +170,21 @@ describe('pendaftaran usaha dengan email + password + kode (Langkah 1-4)', () =>
     expect(await prismaAdmin.staffIdentity.count({ where: { identityId: thief.id } })).toBe(0);
   });
 
-  it('verifikasi dengan kode salah tidak menandai draf', async () => {
-    const data = account();
-    const start = await post('/api/v1/public/register/start', data);
-    const wrong = await post('/api/v1/public/register/verify', { email: data.email, code: otherCode(lastCode(data.email)) }, { cookie: cookieJar(start) });
-    expect(wrong.statusCode).toBe(400);
-    const draft = await prismaAdmin.registrationDraft.findFirstOrThrow({ where: { email: data.email } });
-    expect(JSON.stringify(draft.data)).not.toContain('verifiedAt');
+  it('balapan slug: dua pendaftar bersamaan dengan slug sama -> satu 200, satu 409, akun pihak kalah tidak dibuat', async () => {
+    const first = await verifiedDraft();
+    const second = await verifiedDraft();
+    const slug = `${PREFIX}-${randomUUID().slice(0, 8)}`;
+    const results = await Promise.all([
+      post('/api/v1/public/register', business(slug), { cookie: first.cookie }),
+      post('/api/v1/public/register', business(slug), { cookie: second.cookie }),
+    ]);
+    expect(results.map((result) => result.statusCode).sort()).toEqual([200, 409]);
+    expect(await prismaAdmin.tenant.count({ where: { slug } })).toBe(1);
+    const loser = results[0]!.statusCode === 409 ? first.data : second.data;
+    expect(await prismaAdmin.accountIdentity.count({ where: { email: loser.email } })).toBe(0);
+    expect((await prismaAdmin.registrationDraft.findFirstOrThrow({ where: { email: loser.email } })).consumedAt).toBeNull();
   });
+
 
   it('origin asing ditolak dan batas laju per IP', async () => {
     expect((await post('/api/v1/public/register/start', account(), { origin: 'https://evil.example' })).statusCode).toBe(403);

@@ -139,6 +139,11 @@ export async function verifyCode(input: {
   if (row.email !== normalizeEmail(input.email)) return false;
   if (row.expiresAt <= now) return false;
   if (row.attempts >= CODE_MAX_ATTEMPTS) return false;
+  // Kode baru untuk email + tujuan yang sama membatalkan kode ini (selain penandaan used_at saat terbit).
+  const newer = await prismaAdmin.verificationCode.count({
+    where: { email: row.email, purpose: row.purpose, createdAt: { gt: row.createdAt } },
+  });
+  if (newer > 0) return false;
   if (!timingSafeEqual(codeHmac(input.code), Buffer.from(row.codeHmac, 'hex'))) {
     await prismaAdmin.verificationCode.update({ where: { id: row.id }, data: { attempts: { increment: 1 } } });
     return false;
