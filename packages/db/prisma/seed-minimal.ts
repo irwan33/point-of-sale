@@ -113,14 +113,14 @@ async function main(): Promise<void> {
     await tx.subscription.upsert({
       where: { tenantId: tenant.id },
       update: {
-        planId: planIds.get('PRO')!,
+        planId: planIds.get('USAHA')!,
         currentPeriodStart: now,
         currentPeriodEnd: addDays(now, 30),
         cancelAtPeriodEnd: false,
       },
       create: {
         tenantId: tenant.id,
-        planId: planIds.get('PRO')!,
+        planId: planIds.get('USAHA')!,
         currentPeriodStart: now,
         currentPeriodEnd: addDays(now, 30),
       },

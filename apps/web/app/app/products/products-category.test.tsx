@@ -26,7 +26,7 @@ import ProductsPage from './page';
 
 const starterEntitlements = {
   features: { hpp: false, qr: false, kds: false, web: false, crm: false, exp: false },
-  plan: { id: 'p1', code: 'STARTER', name: 'Starter', price: 99000, maxOutlets: 1, maxStaff: 2, maxProducts: 50, features: [] },
+  plan: { id: 'p1', code: 'BASIC', name: 'Basic', price: 99000, maxOutlets: 1, maxStaff: 2, maxProducts: 50, features: [] },
   limits: { outlets: 1, staff: 2, products: 50 },
   usage: { outlets: 1, staff: 1, products: 0 },
   status: 'ACTIVE',

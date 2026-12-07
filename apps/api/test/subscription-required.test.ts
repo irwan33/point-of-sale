@@ -18,7 +18,7 @@ describe('tenant tanpa subscription (data lama)', () => {
   beforeAll(async () => {
     app = await buildApp();
     slug = `nosub-${randomUUID().slice(0, 8)}`;
-    const plan = await prismaAdmin.plan.findUniqueOrThrow({ where: { code: 'STARTER' } });
+    const plan = await prismaAdmin.plan.findUniqueOrThrow({ where: { code: 'USAHA' } });
     const created = await prismaAdmin.$transaction((tx) =>
       createTenant(tx, { name: 'Tanpa Sub', slug, ownerName: 'Pemilik', planId: plan.id }),
     );

@@ -157,7 +157,7 @@ export interface TenantFixture {
 
 export async function provisionTenant(
   request: APIRequestContext,
-  planCode = 'PRO',
+  planCode = 'USAHA',
   overrides: { status?: string; name?: string } = {},
 ): Promise<TenantFixture> {
   const token = await adminToken(request);

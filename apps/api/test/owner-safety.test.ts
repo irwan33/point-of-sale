@@ -36,7 +36,7 @@ describe('minimal satu OWNER aktif per tenant', () => {
 
   async function tenantWithOwners(count: number) {
     const slug = `owner-${randomUUID().slice(0, 8)}`;
-    const plan = await prismaAdmin.plan.findUniqueOrThrow({ where: { code: 'STARTER' } });
+    const plan = await prismaAdmin.plan.findUniqueOrThrow({ where: { code: 'USAHA' } });
     const result = await prismaAdmin.$transaction((tx) =>
       createTenant(tx, { name: 'Tenant Owner', slug, ownerName: 'Owner Satu', planId: plan.id }),
     );

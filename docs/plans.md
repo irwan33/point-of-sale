@@ -4,6 +4,7 @@ Sumber tunggal: `packages/shared/src/constants/plans.ts` (`PLAN_CATALOG`, `signu
 
 ## Keputusan (2026-12-04)
 
+- 2026-12-07 (keputusan pemilik): paket Starter, Growth, dan Pro dihapus. Migrasi `20261207140000_remove_legacy_plans` memindahkan semua langganan (dan `plan_id` invoice lama; `plan_name` dan nominal invoice tetap) ke Expert, menghapus jadwal ganti paket yang merujuk paket lama, lalu menghapus paketnya. Paket yang tersisa hanya Basic dan Expert. Catatan K1/K2 di bawah adalah riwayat.
 - K1: Expert = nama tampilan paket `USAHA` (field `displayName`; kode internal dan kode di API tetap `USAHA`). Basic = paket baru `BASIC`. Starter, Growth, Pro tidak berubah dan tidak ditawarkan ke pendaftar baru. Tidak ada tenant yang dipindah.
 - K2: kode fitur baru untuk modul yang sebelumnya tidak dikunci: `inv` (Inventori, bahan, stok), `mod` (modifier), `bal` (Neraca), `cash` (Hitung kas), `close` (Tutup periode), `buy` (Pembelian dan supplier), `asset` (Aset tetap), `loan` (Pinjaman), `equity` (Modal pemilik), `audit` (Jejak audit), `multi` (multi-usaha), `backup` (ekspor lengkap JSON). Semua kode diberikan ke Starter, Growth, Pro, dan Usaha; hanya Basic yang tidak memilikinya. Kode yang sudah ada (`hpp`, `qr`, `kds`, `web`, `crm`, `exp`) tidak berubah per paket.
 - K3: HPP manual: kolom `products.cost_price` (integer Rupiah, boleh kosong, >= 0). `orders.hpp_amount` = jumlah qty x cost_price saat konfirmasi (snapshot; mengubah HPP produk tidak mengubah pesanan lama). Produk tanpa HPP -> 0 dan peringatan (Laba Rugi: jumlah pesanan tanpa HPP; Beranda Basic: "Produk belum punya HPP"). Di Expert, HPP tetap dari resep; cost_price hanya cadangan untuk produk tanpa resep.
@@ -38,4 +39,4 @@ Dashboard memakai satu hook `useEntitlements`; menu, tombol, dan halaman di luar
 
 ## Ganti paket
 
-Pemilik mengganti Basic <-> Expert di Tagihan (`POST /billing/plan {plan}`): berlaku segera, tanpa prorata, audit "Paket diganti dari X ke Y". Turun paket tidak menghapus data; modul di luar paket hanya disembunyikan. Penambahan di atas batas paket ditolak 402 `batas_paket_tercapai`. Tenant Starter/Growth/Pro hanya dapat diganti admin.
+Pemilik mengganti Basic <-> Expert di Tagihan (`POST /billing/plan {plan}`): berlaku segera, tanpa prorata, audit "Paket diganti dari X ke Y". Turun paket tidak menghapus data; modul di luar paket hanya disembunyikan. Penambahan di atas batas paket ditolak 402 `batas_paket_tercapai`.

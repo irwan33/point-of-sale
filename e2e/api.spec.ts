@@ -29,7 +29,7 @@ const createdTenants: string[] = [];
 const createdAdmins: string[] = [];
 const createdInvoices: string[] = [];
 
-async function trackTenant(request: APIRequestContext, plan = 'PRO', status = 'ACTIVE'): Promise<TenantFixture> {
+async function trackTenant(request: APIRequestContext, plan = 'USAHA', status = 'ACTIVE'): Promise<TenantFixture> {
   const fixture = await provisionTenant(request, plan, { status });
   createdTenants.push(fixture.tenantId);
   return fixture;
@@ -345,7 +345,7 @@ apiCase('TC-031', 'Token staf dipakai di endpoint admin', async (request) => {
 apiCase('TC-032', 'SUPPORT membuat tenant baru', async (request) => {
   const token = await adminByRole('SUPPORT', request);
   const admin = await adminToken(request);
-  const selectedPlan = await planId(request, admin, 'PRO');
+  const selectedPlan = await planId(request, admin, 'USAHA');
   const response = await request.post(`${API}/admin/tenants`, {
     headers: { authorization: `Bearer ${token}` },
     data: { name: 'Support Tenant', slug: unique('sup'), ownerName: '', planId: selectedPlan, trialDays: 14 },
@@ -356,7 +356,7 @@ apiCase('TC-032', 'SUPPORT membuat tenant baru', async (request) => {
 apiCase('TC-033', 'FINANCE mengubah paket', async (request) => {
   const token = await adminByRole('FINANCE', request);
   const admin = await adminToken(request);
-  const selectedPlan = await planId(request, admin, 'PRO');
+  const selectedPlan = await planId(request, admin, 'USAHA');
   const response = await request.patch(`${API}/admin/plans/${selectedPlan}`, {
     headers: { authorization: `Bearer ${token}` },
     data: { name: 'Nope' },
@@ -371,32 +371,16 @@ apiCase('TC-035', 'Melihat entitlements tenant aktif', async (request) => {
     headers: { 'x-tenant-slug': 'kopisore', authorization: `Bearer ${login.token}` },
   });
   expect(response.status()).toBe(200);
-  expect((await response.json()).data.plan.code).toBe('PRO');
+  expect((await response.json()).data.plan.code).toBe('USAHA');
 });
 
-apiCase('TC-036', 'Membuat produk ke-50 pada paket STARTER', async (request) => {
-  const fixture = await trackTenant(request, 'STARTER');
-  insertProducts(fixture.tenantId, fixture.storeId, fixture.categoryId, 49);
-  const response = await request.post(`${API}/products`, {
-    headers: { 'x-tenant-slug': fixture.slug, authorization: `Bearer ${fixture.ownerToken}` },
-    data: { name: unique('Produk 50 '), categoryId: fixture.categoryId, price: 15000, publishedChannels: ['POS'] },
-  });
-  expect(response.status()).toBeLessThan(300);
-});
+skipCase('TC-036', 'Membuat produk ke-50 pada paket STARTER', 'Paket Starter/Growth/Pro dihapus 2026-12-07; Basic dan Expert tanpa batas staf/produk.');
 
-apiCase('TC-037', 'Membuat staf ke-6 pada paket GROWTH', async (request) => {
-  const fixture = await trackTenant(request, 'GROWTH');
-  insertStaffRows(fixture.tenantId, fixture.storeId, 4);
-  const response = await request.post(`${API}/staff`, {
-    headers: { 'x-tenant-slug': fixture.slug, authorization: `Bearer ${fixture.ownerToken}` },
-    data: { name: unique('Staf 6 '), role: 'CASHIER', pin: '1357' },
-  });
-  expect(response.status()).toBeLessThan(300);
-});
+skipCase('TC-037', 'Membuat staf ke-6 pada paket GROWTH', 'Paket Starter/Growth/Pro dihapus 2026-12-07; Basic dan Expert tanpa batas staf/produk.');
 
-skipCase('TC-038', 'Membuat outlet ke-3 pada paket PRO', 'Tidak ada endpoint pembuatan outlet pada API saat ini.');
+skipCase('TC-038', 'Membuat outlet ke-3 pada paket Expert', 'Tidak ada endpoint pembuatan outlet pada API saat ini.');
 
-apiCase('TC-039', 'Fitur QR tersedia pada paket PRO', async (request) => {
+apiCase('TC-039', 'Fitur QR tersedia pada paket Expert', async (request) => {
   const login = await staffLogin(request);
   const response = await request.get(`${API}/tables`, {
     headers: { 'x-tenant-slug': 'kopisore', authorization: `Bearer ${login.token}` },
@@ -404,52 +388,34 @@ apiCase('TC-039', 'Fitur QR tersedia pada paket PRO', async (request) => {
   expect(response.status()).toBe(200);
 });
 
-apiCase('TC-040', 'Downgrade PRO ke GROWTH saat pemakaian masih batas', async (request) => {
-  const fixture = await trackTenant(request, 'PRO');
+apiCase('TC-040', 'Downgrade Expert ke Basic saat pemakaian masih batas', async (request) => {
+  const fixture = await trackTenant(request, 'USAHA');
   insertStaffRows(fixture.tenantId, fixture.storeId, 3);
   insertProducts(fixture.tenantId, fixture.storeId, fixture.categoryId, 100);
   const admin = await adminToken(request);
-  const growth = await planId(request, admin, 'GROWTH');
+  const basic = await planId(request, admin, 'BASIC');
   const response = await request.patch(`${API}/admin/tenants/${fixture.tenantId}/plan`, {
     headers: { authorization: `Bearer ${admin}` },
-    data: { planId: growth },
+    data: { planId: basic },
   });
   expect(response.status()).toBe(200);
-  expect((await response.json()).data.plan.code).toBe('GROWTH');
+  expect((await response.json()).data.plan.code).toBe('BASIC');
 });
 
 apiCase('TC-041', 'Tenant SUSPENDED masih bisa membaca data', async (request) => {
-  const fixture = await trackTenant(request, 'PRO', 'SUSPENDED');
+  const fixture = await trackTenant(request, 'USAHA', 'SUSPENDED');
   const response = await request.get(`${API}/products`, {
     headers: { 'x-tenant-slug': fixture.slug, authorization: `Bearer ${fixture.ownerToken}` },
   });
   expect(response.status()).toBe(200);
 });
 
-apiCase('TC-042', 'Membuat produk ke-51 pada paket STARTER', async (request) => {
-  const fixture = await trackTenant(request, 'STARTER');
-  insertProducts(fixture.tenantId, fixture.storeId, fixture.categoryId, 50);
-  const response = await request.post(`${API}/products`, {
-    headers: { 'x-tenant-slug': fixture.slug, authorization: `Bearer ${fixture.ownerToken}` },
-    data: { name: unique('Produk 51 '), categoryId: fixture.categoryId, price: 15000, publishedChannels: ['POS'] },
-  });
-  expect(response.status()).toBe(402);
-  expect((await response.json()).error.code).toBe('batas_paket_tercapai');
-});
+skipCase('TC-042', 'Membuat produk ke-51 pada paket STARTER', 'Paket Starter/Growth/Pro dihapus 2026-12-07; Basic dan Expert tanpa batas staf/produk.');
 
-apiCase('TC-043', 'Membuat staf ke-7 pada paket GROWTH', async (request) => {
-  const fixture = await trackTenant(request, 'GROWTH');
-  insertStaffRows(fixture.tenantId, fixture.storeId, 6);
-  const response = await request.post(`${API}/staff`, {
-    headers: { 'x-tenant-slug': fixture.slug, authorization: `Bearer ${fixture.ownerToken}` },
-    data: { name: unique('Staf 7 '), role: 'CASHIER', pin: '1357' },
-  });
-  expect(response.status()).toBe(402);
-  expect((await response.json()).error.code).toBe('batas_paket_tercapai');
-});
+skipCase('TC-043', 'Membuat staf ke-7 pada paket GROWTH', 'Paket Starter/Growth/Pro dihapus 2026-12-07; Basic dan Expert tanpa batas staf/produk.');
 
-apiCase('TC-044', 'Akses fitur QR pada paket STARTER', async (request) => {
-  const fixture = await trackTenant(request, 'STARTER');
+apiCase('TC-044', 'Akses fitur QR pada paket Basic', async (request) => {
+  const fixture = await trackTenant(request, 'BASIC');
   const response = await request.get(`${API}/tables`, {
     headers: { 'x-tenant-slug': fixture.slug, authorization: `Bearer ${fixture.ownerToken}` },
   });
@@ -457,23 +423,12 @@ apiCase('TC-044', 'Akses fitur QR pada paket STARTER', async (request) => {
   expect((await response.json()).error.code).toBe('fitur_tidak_tersedia');
 });
 
-skipCase('TC-045', 'Akses KDS pada paket STARTER', 'KDS hanya digate di UI; belum ada endpoint API KDS.');
+skipCase('TC-045', 'Akses KDS pada paket Basic', 'KDS hanya digate di UI; belum ada endpoint API KDS.');
 
-apiCase('TC-046', 'Downgrade dengan pemakaian melebihi batas', async (request) => {
-  const fixture = await trackTenant(request, 'PRO');
-  insertStaffRows(fixture.tenantId, fixture.storeId, 8);
-  const admin = await adminToken(request);
-  const starter = await planId(request, admin, 'STARTER');
-  const response = await request.patch(`${API}/admin/tenants/${fixture.tenantId}/plan`, {
-    headers: { authorization: `Bearer ${admin}` },
-    data: { planId: starter },
-  });
-  expect(response.status()).toBe(402);
-  expect((await response.json()).error.code).toBe('batas_paket_tercapai');
-});
+skipCase('TC-046', 'Downgrade dengan pemakaian melebihi batas', 'Paket Starter/Growth/Pro dihapus 2026-12-07; Basic dan Expert tanpa batas staf/produk.');
 
 apiCase('TC-047', 'Menulis data saat SUSPENDED', async (request) => {
-  const fixture = await trackTenant(request, 'PRO', 'SUSPENDED');
+  const fixture = await trackTenant(request, 'USAHA', 'SUSPENDED');
   const response = await request.post(`${API}/products`, {
     headers: { 'x-tenant-slug': fixture.slug, authorization: `Bearer ${fixture.ownerToken}` },
     data: { name: unique('Blocked '), categoryId: fixture.categoryId, price: 10000, publishedChannels: ['POS'] },
@@ -483,7 +438,7 @@ apiCase('TC-047', 'Menulis data saat SUSPENDED', async (request) => {
 });
 
 apiCase('TC-048', 'Akses tenant TERMINATED', async (request) => {
-  const fixture = await trackTenant(request, 'PRO', 'TERMINATED');
+  const fixture = await trackTenant(request, 'USAHA', 'TERMINATED');
   const response = await request.get(`${API}/products`, {
     headers: { 'x-tenant-slug': fixture.slug, authorization: `Bearer ${fixture.ownerToken}` },
   });
@@ -695,7 +650,7 @@ apiCase('TC-062', 'Menolak invoice PAID', async (request) => {
 });
 
 apiCase('TC-063', 'Membuat tagihan untuk tenant TERMINATED', async (request) => {
-  const fixture = await trackTenant(request, 'PRO', 'TERMINATED');
+  const fixture = await trackTenant(request, 'USAHA', 'TERMINATED');
   const admin = await adminToken(request);
   const response = await request.post(`${API}/admin/invoices`, {
     headers: { authorization: `Bearer ${admin}` },
@@ -754,9 +709,9 @@ apiCase('TC-068', 'Masa tenggang habis menjadi SUSPENDED', async (request) => {
 });
 
 apiCase('TC-069', 'Perubahan paket terjadwal diterapkan', async (request) => {
-  const fixture = await trackTenant(request, 'PRO');
+  const fixture = await trackTenant(request, 'USAHA');
   const admin = await adminToken(request);
-  const growth = await planId(request, admin, 'GROWTH');
+  const growth = await planId(request, admin, 'BASIC');
   sql(`INSERT INTO scheduled_plan_changes (id, tenant_id, from_plan_id, to_plan_id, effective_at, status, created_at, updated_at) SELECT gen_random_uuid(), '${fixture.tenantId}', s.plan_id, '${growth}', now()-interval '1 minute', 'PENDING', now(), now() FROM subscriptions s WHERE s.tenant_id='${fixture.tenantId}';`);
   await runJob(request);
   expect(sqlOne(`SELECT plan_id FROM subscriptions WHERE tenant_id='${fixture.tenantId}'`)).toBe(growth);
@@ -765,15 +720,7 @@ apiCase('TC-069', 'Perubahan paket terjadwal diterapkan', async (request) => {
 
 skipCase('TC-070', 'Job kedua berjalan bersamaan', 'Memerlukan kontrol konkurensi/kill timing yang tidak deterministik di runner ini.');
 
-apiCase('TC-071', 'Downgrade terjadwal gagal karena over-limit', async (request) => {
-  const fixture = await trackTenant(request, 'PRO');
-  insertStaffRows(fixture.tenantId, fixture.storeId, 8);
-  const admin = await adminToken(request);
-  const starter = await planId(request, admin, 'STARTER');
-  sql(`INSERT INTO scheduled_plan_changes (id, tenant_id, from_plan_id, to_plan_id, effective_at, status, created_at, updated_at) SELECT gen_random_uuid(), '${fixture.tenantId}', s.plan_id, '${starter}', now()-interval '1 minute', 'PENDING', now(), now() FROM subscriptions s WHERE s.tenant_id='${fixture.tenantId}';`);
-  await runJob(request);
-  expect(sqlOne(`SELECT status FROM scheduled_plan_changes WHERE tenant_id='${fixture.tenantId}'`)).toBe('FAILED');
-});
+skipCase('TC-071', 'Downgrade terjadwal gagal karena over-limit', 'Paket Starter/Growth/Pro dihapus 2026-12-07; Basic dan Expert tanpa batas staf/produk.');
 
 apiCase('TC-072', 'Pengingat ganda di hari yang sama', async (request) => {
   const { invoice } = await billingFixture(request);
@@ -792,14 +739,14 @@ apiCase('TC-073', 'Auto-invoice tidak dibuat untuk tenant OVERDUE', async (reque
 });
 
 apiCase('TC-074', 'Purge tidak berjalan sebelum deleteAfter', async (request) => {
-  const fixture = await trackTenant(request, 'PRO', 'TERMINATED');
+  const fixture = await trackTenant(request, 'USAHA', 'TERMINATED');
   sql(`UPDATE tenants SET terminated_at=now(), delete_after=now()+interval '1 day' WHERE id='${fixture.tenantId}';`);
   await runJob(request);
   expect(sqlOne(`SELECT name FROM tenants WHERE id='${fixture.tenantId}'`)).not.toBe('Tenant dihapus');
 });
 
 apiCase('TC-075', 'Purge berjalan setelah deleteAfter', async (request) => {
-  const fixture = await trackTenant(request, 'PRO', 'TERMINATED');
+  const fixture = await trackTenant(request, 'USAHA', 'TERMINATED');
   sql(`UPDATE tenants SET terminated_at=now()-interval '61 days', delete_after=now()-interval '1 day' WHERE id='${fixture.tenantId}';`);
   await runJob(request);
   expect(sqlOne(`SELECT name FROM tenants WHERE id='${fixture.tenantId}'`)).toBe('Tenant dihapus');

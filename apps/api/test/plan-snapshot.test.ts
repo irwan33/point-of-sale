@@ -10,7 +10,8 @@ import { prismaAdmin } from '../src/lib/prisma';
 import { createTenant } from '../src/lib/tenant-provisioning';
 
 // Paket lama yang tidak boleh berubah bagi tenant yang sudah ada (keputusan K2, 2026-12-04).
-const OLD_PLANS = ['STARTER', 'GROWTH', 'PRO', 'USAHA'] as const;
+// Starter, Growth, dan Pro dihapus 2026-12-07 (tenant dipindah ke Expert); snapshot tersisa untuk Expert (USAHA).
+const OLD_PLANS = ['USAHA'] as const;
 const OLD_FEATURES = ['hpp', 'qr', 'kds', 'web', 'crm', 'exp'];
 // Satu GET per modul staf; tercatat boleh (200) atau ditolak paket. Sebelum perubahan hanya /tables Starter ditolak (QR).
 const MODULE_ENDPOINTS = [
@@ -34,12 +35,9 @@ const MODULE_ENDPOINTS = [
 
 // Direkam SEBELUM kode fitur baru ditambahkan (commit 1); harus tetap identik sesudahnya.
 const EXPECTED = {
-  STARTER: { price: 99000, maxOutlets: 1, maxStaff: 2, maxProducts: 50, features: [] },
-  GROWTH: { price: 249000, maxOutlets: 1, maxStaff: 6, maxProducts: 300, features: ['crm', 'hpp', 'kds', 'qr'] },
-  PRO: { price: 499000, maxOutlets: 3, maxStaff: null, maxProducts: null, features: ['crm', 'exp', 'hpp', 'kds', 'qr', 'web'] },
   USAHA: { price: 50000, maxOutlets: 100, maxStaff: null, maxProducts: null, features: ['crm', 'exp', 'hpp', 'kds', 'qr', 'web'] },
 };
-const QR_PLANS = new Set(['GROWTH', 'PRO', 'USAHA']);
+const QR_PLANS = new Set(['USAHA']);
 
 describe('snapshot paket lama: fitur, batas, dan akses modul tidak berubah', () => {
   let app: Awaited<ReturnType<typeof buildApp>>;

@@ -38,8 +38,8 @@ const entitlements = (qr: boolean) => ({
   status: 'ACTIVE',
   plan: {
     id: 'plan-1',
-    code: 'STARTER',
-    name: 'Starter',
+    code: 'BASIC',
+    name: 'Basic',
     price: 99000,
     maxOutlets: 1,
     maxStaff: 2,

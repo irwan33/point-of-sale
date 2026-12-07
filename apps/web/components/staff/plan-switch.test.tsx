@@ -38,9 +38,3 @@ it('Basic -> tombol Ganti ke Expert mengirim kode internal USAHA', async () => {
   await waitFor(() => expect(apiFetch).toHaveBeenCalledWith('/billing/plan', { method: 'POST', body: { plan: 'USAHA' } }));
 });
 
-it('paket lama (Starter) tidak menampilkan ganti paket', async () => {
-  apiFetch.mockImplementation(() => Promise.resolve(ent('STARTER', 'Starter')));
-  renderSwitch();
-  await waitFor(() => expect(apiFetch).toHaveBeenCalledWith('/entitlements'));
-  expect(screen.queryByTestId('plan-switch')).toBeNull();
-});

@@ -57,36 +57,6 @@ export const PLAN_CATALOG = [
     features: ['hpp', 'qr', 'kds', 'web', 'crm', 'exp', ...UNGATED_BEFORE_BASIC],
     highlights: ['Semua fitur Basic', 'Inventori, resep, modifier, QR meja, dan website', 'Neraca, pembelian, aset, pinjaman, dan multi-usaha'],
   },
-  {
-    code: 'STARTER',
-    name: 'Starter',
-    displayName: 'Starter',
-    price: 99_000,
-    maxOutlets: 1,
-    maxStaff: 2,
-    maxProducts: 50,
-    features: [...UNGATED_BEFORE_BASIC],
-  },
-  {
-    code: 'GROWTH',
-    name: 'Growth',
-    displayName: 'Growth',
-    price: 249_000,
-    maxOutlets: 1,
-    maxStaff: 6,
-    maxProducts: 300,
-    features: ['hpp', 'qr', 'kds', 'crm', ...UNGATED_BEFORE_BASIC],
-  },
-  {
-    code: 'PRO',
-    name: 'Pro',
-    displayName: 'Pro',
-    price: 499_000,
-    maxOutlets: 3,
-    maxStaff: null,
-    maxProducts: null,
-    features: ['hpp', 'qr', 'kds', 'web', 'crm', 'exp', ...UNGATED_BEFORE_BASIC],
-  },
 ] as const satisfies readonly PlanCatalogEntry[];
 
 export const PLAN_CATALOG_BY_CODE = Object.fromEntries(

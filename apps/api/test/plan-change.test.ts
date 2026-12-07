@@ -59,12 +59,9 @@ describe('ganti paket oleh OWNER di Tagihan', () => {
     expect(audit.map((row) => row.action)).toEqual(['Paket diganti dari Expert ke Basic', 'Paket diganti dari Basic ke Expert']);
   });
 
-  it('paket lain dari klien 400; paket lama (Starter) hanya lewat admin; manajer 403', async () => {
+  it('paket lain dari klien 400; manajer 403', async () => {
     const shop = await tenantOnPlan(app, 'USAHA', tenantIds);
     expect((await shop.call('POST', '/billing/plan', { plan: 'PRO' })).status).toBe(400);
-    const starter = await tenantOnPlan(app, 'STARTER', tenantIds);
-    expect((await starter.call('POST', '/billing/plan', { plan: 'BASIC' })).status).toBe(400);
-    expect((await prismaAdmin.subscription.findUniqueOrThrow({ where: { tenantId: starter.tenantId }, include: { plan: true } })).plan.code).toBe('STARTER');
 
     const manager = await prismaAdmin.staff.create({ data: { tenantId: shop.tenantId, storeId: shop.storeId, name: 'Manajer', role: 'MANAGER', pinHash: 'x' } });
     const token = app.jwt.sign({ sub: manager.id, tenantId: manager.tenantId, storeId: manager.storeId, name: manager.name, role: manager.role, sv: manager.sessionVersion });

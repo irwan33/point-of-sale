@@ -20,7 +20,7 @@ export const ADMIN_ROLE_LABELS: Record<AdminRole, string> = {
   SUPPORT: 'Support',
 };
 
-export const PLAN_CODES = ['BASIC', 'USAHA', 'STARTER', 'GROWTH', 'PRO'] as const;
+export const PLAN_CODES = ['BASIC', 'USAHA'] as const;
 
 export type PlanCode = (typeof PLAN_CODES)[number];
 

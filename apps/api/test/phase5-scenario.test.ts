@@ -52,7 +52,7 @@ describe.runIf(dbAvailable)('phase 5 scenario: order -> purchase -> order', () =
     app = await buildApp();
     await app.ready();
 
-    const proPlan = await prismaAdmin.plan.findFirstOrThrow({ where: { code: 'PRO' } });
+    const proPlan = await prismaAdmin.plan.findFirstOrThrow({ where: { code: 'USAHA' } });
     const templateStaff = await prismaAdmin.staff.findFirstOrThrow({
       where: { tenantId: KOPISORE, role: 'OWNER' },
       select: { pinHash: true },

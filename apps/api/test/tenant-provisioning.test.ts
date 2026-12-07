@@ -33,7 +33,7 @@ describe.runIf(dbAvailable)('provisioning tenant baru', () => {
     app = await buildApp();
     await app.ready();
     const plan = await prismaAdmin.plan.findFirstOrThrow({
-      where: { code: 'STARTER', isActive: true },
+      where: { code: 'BASIC', isActive: true },
       select: { id: true },
     });
     planId = plan.id;
