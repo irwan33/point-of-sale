@@ -8,7 +8,7 @@ export function PasswordInput(props: Omit<InputHTMLAttributes<HTMLInputElement>,
   const [visible, setVisible] = useState(false);
   return (
     <span className="relative block">
-      <Input {...props} type={visible ? 'text' : 'password'} className="pr-10" />
+      <Input {...props} type={visible ? 'text' : 'password'} className={`pr-10 ${props.className ?? ''}`} />
       <button
         type="button"
         onClick={() => setVisible((value) => !value)}

@@ -5,7 +5,8 @@ import { Button, Field, Input } from '@pos/ui';
 import Link from 'next/link';
 import { useState, type FormEvent } from 'react';
 
-import { CodeStep, errorText, postJson } from '@/components/auth/code-step';
+import { AUTH_LINK, AuthShell } from '@/components/auth/auth-shell';
+import { ACCENT_BUTTON, CodeStep, errorText, postJson } from '@/components/auth/code-step';
 import { LoginSteps } from '@/components/auth/login-steps';
 import { PasswordInput } from '@/components/auth/password-input';
 
@@ -66,60 +67,59 @@ export function AccountLogin({ baseDomain }: { baseDomain: string }) {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-canvas p-4 sm:p-8">
-      <div className="w-full max-w-md rounded-[22px] border border-[#ececea] bg-surface p-6 shadow-sm sm:p-8">
-        <LoginSteps current="Akun" />
-        <div className="mb-5 text-center">
-          <h1 className="text-[21px] font-bold tracking-tight text-ink">Masuk ke dashboard</h1>
-          <p className="mt-1 text-[12px] text-muted">Untuk pemilik dan manajer.</p>
+    <AuthShell
+      title="Masuk"
+      footer={
+        <>
+          Belum punya akun?{' '}
+          <Link href="/daftar" className={AUTH_LINK}>
+            Daftar
+          </Link>
+        </>
+      }
+    >
+      <LoginSteps current="Akun" />
+      <form className="space-y-4" onSubmit={onSubmit} noValidate data-testid="password-login-form">
+        <Field label="Email" hint="Akun lama tanpa email: isi username." error={errors.identifier}>
+          <Input
+            name="identifier"
+            type="email"
+            autoComplete="email"
+            className="h-12"
+            value={identifier}
+            onChange={(event) => setIdentifier(event.target.value)}
+            aria-invalid={Boolean(errors.identifier)}
+          />
+        </Field>
+        <Field label="Password" error={errors.password}>
+          <PasswordInput
+            name="password"
+            autoComplete="current-password"
+            className="h-12"
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            aria-invalid={Boolean(errors.password)}
+          />
+        </Field>
+        <div className="flex justify-end">
+          <Link href="/lupa-password" className={`text-[12px] ${AUTH_LINK}`}>
+            Lupa password?
+          </Link>
         </div>
-
-
-
-        {sentTo ? (
-          <CodeStep email={sentTo} purpose="LOGIN" submitLabel="Masuk" onSubmit={verify} />
-        ) : (
-        <form className="space-y-3" onSubmit={onSubmit} noValidate data-testid="password-login-form">
-          <Field label="Email" hint="Akun lama tanpa email: isi username." error={errors.identifier}>
-            <Input
-              name="identifier"
-              type="email"
-              autoComplete="email"
-              value={identifier}
-              onChange={(event) => setIdentifier(event.target.value)}
-              aria-invalid={Boolean(errors.identifier)}
-            />
-          </Field>
-          <Field label="Password" error={errors.password}>
-            <PasswordInput
-              name="password"
-              autoComplete="current-password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              aria-invalid={Boolean(errors.password)}
-            />
-          </Field>
-          <div className="flex justify-end">
-            <Link href="/lupa-password" className="text-[11px] font-semibold text-ink underline-offset-2 hover:underline">
-              Lupa password?
-            </Link>
-          </div>
-          {errors.form && (
-            <p role="alert" data-testid="login-error" className="text-center text-[11px] text-out">
-              {errors.form}
-            </p>
-          )}
-          <Button type="submit" variant="dark" className="w-full" disabled={submitting} data-testid="password-login-submit">
-            {submitting ? 'Memeriksa…' : 'Lanjut'}
-          </Button>
-        </form>
+        {errors.form && (
+          <p role="alert" data-testid="login-error" className="text-center text-[12px] text-out">
+            {errors.form}
+          </p>
         )}
-
-        <p className="mt-6 border-t border-[#ececea] pt-4 text-center text-[11px] text-muted" data-testid="staff-hint">
-          Kasir dan staf dapur masuk dengan PIN di alamat usaha masing-masing, misalnya{' '}
-          <span className="font-semibold text-ink">namausaha.{baseDomain}</span>.
-        </p>
-      </div>
-    </main>
+        <Button type="submit" variant="dark" className={`h-12 w-full text-[16px] ${ACCENT_BUTTON}`} disabled={submitting} data-testid="password-login-submit">
+          {submitting ? 'Memeriksa…' : 'Lanjut'}
+        </Button>
+      </form>
+      {sentTo && <CodeStep email={sentTo} purpose="LOGIN" submitLabel="Verifikasi" onSubmit={verify} onCancel={() => setSentTo(null)} />}
+      <p className="mt-6 border-t border-[#ececea] pt-4 text-center text-[12px] text-muted" data-testid="staff-hint">
+        Kasir dan staf dapur masuk dengan PIN di alamat usaha masing-masing, misalnya{' '}
+        <span className="font-semibold text-ink">namausaha.{baseDomain}</span>.
+      </p>
+    </AuthShell>
   );
 }

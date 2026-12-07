@@ -627,3 +627,9 @@ Menjawab K1-K7 (catatan 07b423c); keputusan lengkap dan daftar endpoint terbatas
 - Bukti dev: `pnpm db:migrate` -> paket BASIC 1 tenant, USAHA 11 tenant; `GET /api/v1/admin/plans` lewat proxy -> `["BASIC","USAHA"]`.
 - Pagar root: lint 7/7, typecheck 7/7, build 6/6, test 7/7; API 322, Web 150, Shared 105, Admin 5, UI 5; total 587.
 - Penyimpangan: tagihan berikutnya tenant lama memakai harga Expert (Rp50.000); invoice lama tetap. Tenant Pro (maks 3 outlet) kini maks 100 outlet.
+
+## Tampilan halaman masuk/daftar dan dialog kode (2026-12-07)
+
+- Mengikuti tata letak referensi pemilik (`UIreference/majooregis1.jpg`, `majooregis2.jpg`) dengan merek dan teks LOKA sendiri (tanpa logo, gambar, atau teks pihak lain): `components/auth/auth-shell.tsx` (panel promo bergradasi hijau di kiri pada layar >= lg dengan 3 keunggulan, kartu formulir di kanan, tautan Kebijakan Privasi/Syarat Layanan), dipakai `/daftar` ("Daftar Akun", tombol Daftar nonaktif sampai semua kolom terisi), `/masuk` ("Masuk") dan `/lupa-password` ("Atur password"). `CodeStep` kini dialog "Verifikasi Email" (`Modal` dari `@pos/ui`): email disamarkan (`u******3@example.com`), kolom "Masukkan kode" berspasi, kirim ulang setelah 60 detik, tombol Kembali (menutup dialog) dan Verifikasi (nonaktif sebelum 6 digit).
+- Bukti: tangkapan layar Playwright 1440x900 (`/daftar`, dialog kode, `/masuk`) dan 390x844 (`/daftar`, tanpa panel promo).
+- Pagar root: lint 7/7, typecheck 7/7, build 6/6, test 7/7; API 322, Web 150, Shared 105, Admin 5, UI 5; total 587. `pnpm test:e2e:auth`: 7 lulus.
