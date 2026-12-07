@@ -4,7 +4,6 @@
   border-top: 1px solid var(--line);
   padding-block: clamp(3.5rem, 8vw, 7rem);
   scroll-margin-top: calc(4.2rem + 32px);
-  background: linear-gradient(180deg, rgba(244, 244, 242, 0.35), rgba(244, 244, 242, 0.8));
 }
 .shell {
   width: min(100% - clamp(1.5rem, 4vw, 5rem), 1360px);
@@ -15,7 +14,7 @@
   align-items: center;
   gap: 0.55rem;
   margin: 0;
-  color: var(--ink);
+  color: var(--acid);
   font-family: var(--mono);
   font-size: 0.66rem;
   font-weight: 700;
@@ -26,12 +25,11 @@
 .title {
   max-width: 16ch;
   margin: 0.75rem 0 clamp(2rem, 5vw, 3.8rem);
-  font-family: var(--display);
+  font-family: var(--sans);
   font-size: clamp(2.05rem, 1.3rem + 2.8vw, 4.3rem);
-  font-weight: 400;
-  letter-spacing: -0.02em;
-  line-height: 0.95;
-  text-transform: uppercase;
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  line-height: 1;
   text-wrap: balance;
 }
 .grid {
@@ -45,7 +43,7 @@
   position: relative;
   display: flex;
   min-width: 0;
-  border: 2px solid var(--ink);
+  border: 1px solid rgba(214, 224, 106, 0.18);
   isolation: isolate;
 }
 .cardDark {
@@ -54,20 +52,19 @@
   width: 100%;
   aspect-ratio: 2.28 / 1;
   border-radius: 32px;
-  color: var(--footer-text);
-  background: var(--ink);
-  box-shadow: 8px 8px 0 var(--acid);
+  color: var(--text);
+  background: var(--paper-split);
+  box-shadow: 0 2rem 4rem rgba(0, 0, 0, 0.4);
 }
 .cardSmall {
   width: 100%;
   min-height: 0;
   aspect-ratio: 1.31 / 1;
   border-radius: 24px;
-  color: var(--ink);
-  box-shadow: 4px 4px 0 var(--ink);
+  color: var(--text);
 }
-.cardNeutral { background: var(--card); }
-.cardAcid { background: var(--acid); }
+.cardNeutral { background: linear-gradient(150deg, var(--glass), rgba(38, 42, 36, 0.6)); backdrop-filter: blur(12px); }
+.cardAcid { border-color: transparent; background: var(--cta); color: var(--ink); }
 .media {
   position: absolute;
   inset: 0;
@@ -118,7 +115,7 @@
   display: block;
   max-width: 100%;
   margin: 0 0 16px;
-  font-family: var(--display);
+  font-family: var(--sans);
   font-size: clamp(2rem, 4.2vw, 3.5rem);
   font-weight: 400;
   letter-spacing: -0.02em;
@@ -171,17 +168,17 @@
   width: 72px;
   height: 72px;
   flex: 0 0 auto;
-  border: 2px solid var(--ink);
+  border: 0;
   border-radius: 18px;
   color: var(--ink);
-  background: var(--footer-text);
+  background: var(--text);
   margin-bottom: 16px;
 }
 .iconBox svg { width: 36px; height: 36px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .smallTitle {
   max-width: 100%;
   margin: 0 0 10px;
-  font-family: var(--display);
+  font-family: var(--sans);
   font-size: clamp(1.4rem, 2.3vw, 1.9rem);
   font-weight: 400;
   letter-spacing: -0.02em;
@@ -217,23 +214,21 @@
   justify-content: space-between;
   gap: 24px;
   min-height: 88px;
-  border: 2px solid var(--ink);
+  border: 0;
   border-radius: 24px;
   padding: 24px 32px;
   color: var(--ink);
-  background: var(--acid);
-  box-shadow: 4px 4px 0 var(--ink);
+  background: var(--cta);
   text-decoration: none;
 }
 .ctaCopy { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
 .ctaBadge { font-family: var(--mono); font-size: 0.7rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; }
 .ctaTitle {
-  font-family: var(--display);
+  font-family: var(--sans);
   font-size: clamp(1.2rem, 2vw, 1.7rem);
-  font-weight: 400;
-  letter-spacing: -0.02em;
-  line-height: 0.95;
-  text-transform: uppercase;
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  line-height: 1;
   text-wrap: balance;
 }
 .ctaArrow {
@@ -242,9 +237,10 @@
   width: 56px;
   height: 56px;
   flex: 0 0 auto;
-  border: 2px solid var(--ink);
+  border: 0;
   border-radius: 50%;
-  background: var(--footer-text);
+  background: var(--ink);
+  color: var(--text);
 }
 .ctaArrow svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 @media (min-width: 1100px) {
@@ -278,7 +274,7 @@
 }
 @media (hover: hover) and (pointer: fine) {
   .card, .cta { transition: transform 140ms ease, box-shadow 140ms ease; }
-  .card:hover, .cta:hover { transform: translate(4px, 4px); box-shadow: none; }
+  .card:hover, .cta:hover { transform: translateY(-4px); }
 }
 @media (prefers-reduced-motion: reduce) {
   .card, .cta { transition: none; }

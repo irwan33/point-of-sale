@@ -44,7 +44,7 @@ export function Navbar({ loginHref = heroContent.login.href, signupHref = null }
         <a href="#hero" className={styles.brand} aria-label={`${heroContent.brand} beranda`}>
           {/* img biasa: /_next/image sengaja 404 lewat proxy (test:routing). */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/brand/uby-kasir-light-bg.png" alt="Uby kasir" width={1006} height={498} className={styles.brandLogo} />
+          <img src="/brand/uby-kasir-dark-bg.png" alt="Uby kasir" width={1006} height={498} className={styles.brandLogo} />
           <span className={styles.brandNote}>{heroContent.brandNote}</span>
         </a>
 

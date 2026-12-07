@@ -1,4 +1,4 @@
-import { FEATURE_CODES, FEATURE_LABELS, PLAN_CATALOG_BY_CODE, signupPlanCards, type PlanCatalogEntry } from '@pos/shared';
+import { FEATURE_CODES, FEATURE_LABELS, PLAN_CATALOG_BY_CODE, TRIAL_DAYS, signupPlanCards, type PlanCatalogEntry } from '@pos/shared';
 import Image from 'next/image';
 
 import { heroContent as c } from '@/content/hero';
@@ -12,6 +12,8 @@ import styles from './hero.module.css';
 // Basic dan Expert dari konfigurasi paket (harga, fitur utama, trial); kedua kartu setara secara visual.
 const cards = signupPlanCards();
 const plans: PlanCatalogEntry[] = cards.map((card) => PLAN_CATALOG_BY_CODE[card.code]);
+// Harga termurah paket pendaftaran, mis. "Rp50rb".
+const startingPrice = `Rp${Math.min(...plans.map((plan) => plan.price)) / 1000}rb`;
 
 // Flag pendaftaran mandiri dibaca per request agar tombol mengikuti env runtime.
 export const dynamic = 'force-dynamic';
@@ -37,65 +39,74 @@ export default function HeroPage() {
 
       <main id="main">
         <section className={`${styles.shell} ${styles.hero}`}>
-        <section className={styles.heroCopy} aria-labelledby="hero-title">
-          <p className={styles.eyebrow}>{c.eyebrow}</p>
-          <h1 id="hero-title" className={styles.title}>
-            {c.titleLines.map((line) => (
-              <span className={styles.titleLine} key={line}>
-                <span>{line}</span>
-              </span>
-            ))}
-          </h1>
-          <p className={styles.lede}>{c.lede}</p>
-          <div className={styles.actions}>
-            {signup && (
-              <a href={signup} className={styles.button} data-testid="signup-button">
-                Daftar sekarang
+          <section className={styles.heroCopy} aria-labelledby="hero-title">
+            <p className={styles.eyebrow}>{c.eyebrow}</p>
+            <h1 id="hero-title" className={styles.title}>
+              {c.titleLines.map((line) => (
+                <span className={styles.titleLine} key={line}>
+                  {line}
+                </span>
+              ))}
+            </h1>
+            <p className={styles.lede}>{c.lede}</p>
+            <div className={styles.actions}>
+              {signup && (
+                <a href={signup} className={styles.button} data-testid="signup-button">
+                  Daftar sekarang
+                </a>
+              )}
+              <a href={c.primaryCta.href} className={signup ? styles.buttonGhost : styles.button}>
+                {c.primaryCta.label}
               </a>
-            )}
-            <a href={c.primaryCta.href} className={styles.button}>
-              {c.primaryCta.label} <span aria-hidden="true">↗</span>
-            </a>
-            <a href={c.secondaryCta.href} className={styles.buttonGhost}>
-              {c.secondaryCta.label}
-            </a>
-          </div>
-          <p className={styles.meta}>{c.meta.join(' ')}</p>
+              <a href={c.secondaryCta.href} className={styles.moreLink}>
+                {c.moreLabel}
+                <br />
+                {c.secondaryCta.label}
+              </a>
+            </div>
+          </section>
+
+          <figure className={styles.visual} aria-label={c.visual.label}>
+            <span className={`${styles.orb} ${styles.orbLarge}`} aria-hidden="true" />
+            <span className={`${styles.orb} ${styles.orbSmall}`} aria-hidden="true" />
+            <div className={styles.ring}>
+              <Image
+                src={c.visual.image}
+                alt={c.visual.alt}
+                width={1176}
+                height={800}
+                priority
+                sizes="(max-width: 980px) 80vw, 40vw"
+                className={styles.shot}
+              />
+            </div>
+          </figure>
         </section>
 
-        <aside className={styles.visual} aria-label={c.visual.label}>
-          <span className={styles.thread} aria-hidden="true" />
-          <div className={styles.frame}>
-            <div className={styles.bar}>
-              <span className={styles.dots} aria-hidden="true">
-                <i /> <i /> <i />
-              </span>
-              <span>{c.visual.label}</span>
+        <section className={styles.shell} aria-label={c.statsLabel}>
+          <div className={styles.statsPanel}>
+            <svg className={styles.swirl} viewBox="0 0 200 120" aria-hidden="true">
+              <path d="M10 100 C 40 20, 80 120, 110 60 S 170 10, 150 70 S 90 110, 120 40 S 190 30, 190 30" />
+            </svg>
+            <div className={styles.statBadge}>
+              <strong>{TRIAL_DAYS}</strong>
+              <span>{c.stats.trial}</span>
             </div>
-            <Image
-              src={c.visual.image}
-              alt={c.visual.alt}
-              width={1200}
-              height={750}
-              priority
-              sizes="(max-width: 980px) 90vw, 48vw"
-              className={styles.shot}
-            />
+            <dl className={styles.stats}>
+              <div>
+                <dt>{c.stats.price}</dt>
+                <dd>{startingPrice}</dd>
+              </div>
+              <div>
+                <dt>{c.stats.plans}</dt>
+                <dd>{cards.length}</dd>
+              </div>
+              <div>
+                <dt>{c.stats.outlets}</dt>
+                <dd>{PLAN_CATALOG_BY_CODE.USAHA.maxOutlets}</dd>
+              </div>
+            </dl>
           </div>
-          <div className={styles.ledger}>
-            <span className={styles.ledgerLabel}>{c.visual.pathLabel}</span>
-            <ul className={styles.path}>
-              {c.visual.path.map((item, index) => (
-                <li key={item}>
-                  {item}
-                  <span aria-hidden="true">0{index + 1}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-          <span className={styles.stamp}>{c.visual.stamp}</span>
-          <p className={styles.caption}>{c.visual.caption}</p>
-        </aside>
         </section>
 
         <Masalah />

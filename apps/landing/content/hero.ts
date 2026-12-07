@@ -25,15 +25,19 @@ export const heroContent = {
     label: 'Minta demo',
     href: 'mailto:?subject=Demo%20UbyKasir',
   },
-  meta: ['UbyKasir untuk kafe di Indonesia.'],
   visual: {
-    image: '/landing/pos.webp',
-    alt: 'Tampilan kasir UbyKasir dengan katalog produk, keranjang, dan ringkasan pesanan.',
+    image: '/landing/pos-menu.webp',
+    alt: 'Katalog menu di kasir UbyKasir: kartu produk dengan foto dan harga.',
     label: 'Tampilan kasir UbyKasir',
-    pathLabel: 'Alur kerja',
-    path: ['Kasir', 'Inventori', 'Resep & HPP', 'Laporan'],
-    stamp: 'UbyKasir / POS',
-    caption: 'Dirancang untuk meja kasir dan pemilik yang ingin melihat angka tanpa menunggu tutup buku.',
+  },
+  moreLabel: 'Ingin tahu lebih dulu?',
+  statsLabel: 'UbyKasir dalam angka',
+  // Angka statistik dihitung dari konfigurasi paket (packages/shared), bukan klaim pemasaran.
+  stats: {
+    trial: 'Hari trial gratis',
+    price: 'Per usaha per bulan',
+    plans: 'Pilihan paket',
+    outlets: 'Outlet di paket Expert',
   },
   masalah: {
     label: 'Masalah',

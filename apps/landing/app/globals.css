@@ -28,16 +28,24 @@
 }
 
 :root {
-  color-scheme: light;
-  --ink: #09090b;
-  --paper: #f3efe3;
+  color-scheme: dark;
+  /* Tema gelap: --ink tetap warna gelap (blok gelap, teks di atas aksen); --text untuk teks di latar gelap. */
+  --ink: #111315;
+  --paper: #1c1f22;
+  --paper-split: #15171a;
+  --text: #f2efe6;
   --white: #ffffff;
-  --acid: #d2e823;
-  --card: #e8e4d8;
-  --muted: #5c584e;
-  --line: rgba(9, 9, 11, 0.2);
-  --footer-text: #f8f4e8;
-  --placeholder: #b9b4a8;
+  --acid: #d6e06a;
+  --olive: #4a5234;
+  --glass: rgba(92, 104, 58, 0.42);
+  --orange-from: #ffb21e;
+  --orange-to: #ff6a3d;
+  --cta: linear-gradient(90deg, #ead46a 0%, #8fcf7e 100%);
+  --card: #262a24;
+  --muted: #a8ac9e;
+  --line: rgba(242, 239, 230, 0.16);
+  --footer-text: #f2efe6;
+  --placeholder: #8d917f;
   --display: 'Dela Gothic One', Impact, sans-serif;
   --sans: 'Space Grotesk', 'Helvetica Neue', Arial, sans-serif;
   --mono: 'Space Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -62,7 +70,7 @@ body {
 body {
   margin: 0;
   background: var(--paper);
-  color: var(--ink);
+  color: var(--text);
   font-family: var(--sans);
   -webkit-font-smoothing: antialiased;
 }
