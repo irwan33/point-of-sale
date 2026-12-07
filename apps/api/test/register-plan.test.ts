@@ -21,13 +21,13 @@ describe('Langkah 3 pendaftaran: paket wajib dipilih dan divalidasi server', () 
       if (!tenant) continue;
       await prismaAdmin.consentRecord.deleteMany({ where: { tenantId: tenant.id } });
       await prismaAdmin.handoffCode.deleteMany({ where: { tenantId: tenant.id } });
-      await prismaAdmin.staffGoogleIdentity.deleteMany({ where: { tenantId: tenant.id } });
+      await prismaAdmin.staffIdentity.deleteMany({ where: { tenantId: tenant.id } });
       await prismaAdmin.registrationDraft.deleteMany({ where: { tenantId: tenant.id } });
       await prismaAdmin.tenant.delete({ where: { id: tenant.id } });
     }
     slugs = [];
     await prismaAdmin.registrationDraft.deleteMany({ where: { email: { startsWith: PREFIX } } });
-    await prismaAdmin.googleIdentity.deleteMany({ where: { email: { startsWith: PREFIX } } });
+    await prismaAdmin.accountIdentity.deleteMany({ where: { email: { startsWith: PREFIX } } });
   }
 
   beforeAll(async () => {
@@ -71,7 +71,7 @@ describe('Langkah 3 pendaftaran: paket wajib dipilih dan divalidasi server', () 
   ])(`pilih %s -> subscription %s, tenant TRIAL ${TRIAL_DAYS} hari, audit mencatat paket`, async (plan, code) => {
     const { cookie } = await draftCookie();
     const { slug, payload } = business(plan);
-    const res = await post('/api/v1/public/register/google', payload, cookie);
+    const res = await post('/api/v1/public/register', payload, cookie);
     expect(res.statusCode).toBe(200);
     const tenant = await prismaAdmin.tenant.findUniqueOrThrow({ where: { slug }, include: { subscription: { include: { plan: true } } } });
     expect(tenant.status).toBe('TRIAL');
@@ -90,11 +90,11 @@ describe('Langkah 3 pendaftaran: paket wajib dipilih dan divalidasi server', () 
   ])('plan %s -> 400 tanpa tenant, identitas, atau draf terpakai', async (_label, plan) => {
     const { cookie, email } = await draftCookie();
     const { slug, payload } = business(plan);
-    const res = await post('/api/v1/public/register/google', payload, cookie);
+    const res = await post('/api/v1/public/register', payload, cookie);
     expect(res.statusCode).toBe(400);
     expect(res.json().error.details.fields).toContain('plan');
     expect(await prismaAdmin.tenant.count({ where: { slug } })).toBe(0);
-    expect(await prismaAdmin.googleIdentity.count({ where: { email } })).toBe(0);
+    expect(await prismaAdmin.accountIdentity.count({ where: { email } })).toBe(0);
     const draft = await prismaAdmin.registrationDraft.findFirstOrThrow({ where: { email } });
     expect(draft.consumedAt).toBeNull();
   });

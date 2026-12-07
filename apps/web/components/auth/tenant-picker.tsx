@@ -30,7 +30,7 @@ function TenantLogo({ tenant }: { tenant: PickerTenant }) {
 }
 
 /**
- * Pemilih usaha -> peran -> PIN untuk pemilik/manajer setelah login Google. Pilihan hanya di state memori;
+ * Pemilih usaha -> peran -> PIN untuk pemilik/manajer setelah login akun. Pilihan hanya di state memori;
  * server memverifikasi ulang keanggotaan, peran, dan PIN saat dikirim, jadi tombol kembali tidak bisa melewati PIN.
  */
 export function TenantPicker(props: {
@@ -90,7 +90,7 @@ export function TenantPicker(props: {
     setSubmitting(true);
     setError('');
     try {
-      const response = await fetch('/api/v1/auth/google/select-tenant', {
+      const response = await fetch('/api/v1/auth/select-tenant', {
         method: 'POST',
         headers: { 'content-type': 'application/json', accept: 'application/json' },
         body: JSON.stringify({ tenant: tenant.slug, staffId: role.staffId, pin: nextPin }),

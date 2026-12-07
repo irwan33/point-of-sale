@@ -28,9 +28,9 @@ async function fill(values: { username?: string; email?: string; password?: stri
 }
 
 describe('pendaftaran akun', () => {
-  it('menampilkan Google lalu formulir username, email, password, konfirmasi, dan tautan masuk', () => {
+  it('menampilkan formulir username, email, password, konfirmasi, dan tautan masuk tanpa Google', () => {
     render(<RegisterAccount />);
-    expect(screen.getByTestId('google-button').getAttribute('href')).toBe('/api/v1/auth/google/start?mode=REGISTER');
+    expect(screen.queryByTestId('google-button')).toBeNull();
     const labels = [...document.querySelectorAll('label > span:first-child')].map((node) => node.textContent);
     expect(labels).toEqual(['Username', 'Email', 'Password', 'Konfirmasi password']);
     expect(screen.getByRole('link', { name: 'Masuk' }).getAttribute('href')).toBe('/masuk');

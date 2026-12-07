@@ -6,18 +6,18 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/components/providers/auth-provider';
 import { apiFetch, getApiErrorMessage } from '@/lib/api';
 
-/** Ganti usaha untuk pemilik/manajer bertaut Google: pemilih usaha di domain pusat tanpa login Google ulang, lalu PIN. */
+/** Ganti usaha untuk pemilik/manajer dengan akun login: pemilih usaha di domain pusat tanpa login ulang, lalu PIN. */
 export function SwitchTenantButton() {
   const { staff } = useAuth();
   const dashboard = staff?.role === 'OWNER' || staff?.role === 'MANAGER';
   const status = useQuery({
-    queryKey: ['auth', 'me', 'google'],
-    queryFn: () => apiFetch<{ linked: boolean }>('/auth/me/google'),
+    queryKey: ['auth', 'me', 'account'],
+    queryFn: () => apiFetch<{ linked: boolean }>('/auth/me/account'),
     enabled: dashboard,
     staleTime: 60_000,
   });
   const switchTenant = useMutation({
-    mutationFn: () => apiFetch<{ redirectUrl: string }>('/auth/google/switch', { method: 'POST' }),
+    mutationFn: () => apiFetch<{ redirectUrl: string }>('/auth/switch', { method: 'POST' }),
     onSuccess: (result) => window.location.assign(result.redirectUrl),
   });
 

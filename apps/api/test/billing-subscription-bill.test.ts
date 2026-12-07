@@ -24,7 +24,7 @@ describe('tagihan langganan per bulan di Tagihan & Langganan', () => {
       role === 'OWNER'
         ? created.ownerId
         : (await prismaAdmin.staff.create({ data: { tenantId: created.tenant.id, storeId: created.storeId, name: 'Manajer', role: 'MANAGER', pinHash: 'x' } })).id;
-    await prismaAdmin.staffGoogleIdentity.create({ data: { tenantId: created.tenant.id, staffId, identityId } });
+    await prismaAdmin.staffIdentity.create({ data: { tenantId: created.tenant.id, staffId, identityId } });
     staffByKey[key] = staffId;
     slugByKey[key] = slug;
   }
@@ -43,7 +43,7 @@ describe('tagihan langganan per bulan di Tagihan & Langganan', () => {
 
   beforeAll(async () => {
     app = await buildApp();
-    identityId = (await prismaAdmin.googleIdentity.create({ data: { email: `tagih-${randomUUID()}@example.com`, emailVerified: true, name: 'Pemilik' } })).id;
+    identityId = (await prismaAdmin.accountIdentity.create({ data: { email: `tagih-${randomUUID()}@example.com`, emailVerified: true, name: 'Pemilik' } })).id;
     await business('trial', 'OWNER', 'trial');
     await business('aktif', 'OWNER', 'active');
     await business('habis', 'OWNER', 'trial-ended');
@@ -51,8 +51,8 @@ describe('tagihan langganan per bulan di Tagihan & Langganan', () => {
   });
 
   afterAll(async () => {
-    await prismaAdmin.staffGoogleIdentity.deleteMany({ where: { tenantId: { in: tenantIds } } });
-    await prismaAdmin.googleIdentity.deleteMany({ where: { id: identityId } });
+    await prismaAdmin.staffIdentity.deleteMany({ where: { tenantId: { in: tenantIds } } });
+    await prismaAdmin.accountIdentity.deleteMany({ where: { id: identityId } });
     await prismaAdmin.tenant.deleteMany({ where: { id: { in: tenantIds } } });
     await app.close();
   });

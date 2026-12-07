@@ -11,7 +11,6 @@ import { ApiError, apiFetch, getApiErrorMessage } from '@/lib/api';
 
 type Account = {
   linked: boolean;
-  google: boolean;
   username: string | null;
   email: string | null;
   emailVerified: boolean;
@@ -19,7 +18,7 @@ type Account = {
 };
 type FieldName = 'username' | 'email' | 'currentPassword' | 'password' | 'confirm';
 
-/** Username/email + password pada identitas akun yang sama dengan Google (tanpa akun ganda). */
+/** Username/email + password pada identitas akun staf (tanpa akun ganda). */
 export function AccountPasswordCard() {
   const { staff } = useAuth();
   const queryClient = useQueryClient();
@@ -82,7 +81,7 @@ export function AccountPasswordCard() {
   return (
     <SectionCard
       title="Login username/email + password"
-      description="Alternatif login Google untuk dashboard. Setelah masuk tetap memilih usaha, peran, lalu PIN."
+      description="Login dashboard dengan email dan password. Setelah masuk tetap memilih usaha, peran, lalu PIN."
       action={
         <Badge tone={data?.hasPassword ? 'ok' : 'muted'} data-testid="account-password-status">
           {data?.hasPassword ? 'Aktif' : 'Belum diatur'}

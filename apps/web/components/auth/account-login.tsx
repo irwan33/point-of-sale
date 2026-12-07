@@ -5,13 +5,12 @@ import { Button, Field, Input } from '@pos/ui';
 import Link from 'next/link';
 import { useState, type FormEvent } from 'react';
 
-import { GoogleButton } from '@/components/auth/google-button';
 import { LoginSteps } from '@/components/auth/login-steps';
 import { PasswordInput } from '@/components/auth/password-input';
 
 type Errors = Partial<Record<'identifier' | 'password' | 'form', string>>;
 
-/** Halaman masuk pemilik/manajer: Google atau username/email + password, lalu pemilih usaha -> peran -> PIN. */
+/** Halaman masuk pemilik/manajer: username/email + password, lalu pemilih usaha -> peran -> PIN. */
 export function AccountLogin({ baseDomain }: { baseDomain: string }) {
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
@@ -63,13 +62,7 @@ export function AccountLogin({ baseDomain }: { baseDomain: string }) {
           <p className="mt-1 text-[12px] text-muted">Untuk pemilik dan manajer.</p>
         </div>
 
-        <GoogleButton href="/api/v1/auth/google/start?mode=LOGIN" mode="continue" fullWidth />
 
-        <div className="my-5 flex items-center gap-3 text-[11px] text-muted" role="separator">
-          <span className="h-px flex-1 bg-line" />
-          <span>Atau lanjutkan dengan username/email</span>
-          <span className="h-px flex-1 bg-line" />
-        </div>
 
         <form className="space-y-3" onSubmit={onSubmit} noValidate data-testid="password-login-form">
           <Field label="Username atau alamat email" error={errors.identifier}>

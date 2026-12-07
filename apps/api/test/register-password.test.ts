@@ -19,20 +19,20 @@ describe('pendaftaran usaha dengan username/email + password', () => {
   let slugs: string[] = [];
 
   async function cleanFixtures() {
-    const identities = await prismaAdmin.googleIdentity.findMany({ where: { email: { startsWith: PREFIX } }, select: { id: true } });
+    const identities = await prismaAdmin.accountIdentity.findMany({ where: { email: { startsWith: PREFIX } }, select: { id: true } });
     const ids = identities.map((identity) => identity.id);
     for (const slug of slugs) {
       const tenant = await prismaAdmin.tenant.findUnique({ where: { slug } });
       if (!tenant) continue;
       await prismaAdmin.consentRecord.deleteMany({ where: { tenantId: tenant.id } });
       await prismaAdmin.handoffCode.deleteMany({ where: { tenantId: tenant.id } });
-      await prismaAdmin.staffGoogleIdentity.deleteMany({ where: { tenantId: tenant.id } });
+      await prismaAdmin.staffIdentity.deleteMany({ where: { tenantId: tenant.id } });
       await prismaAdmin.registrationDraft.deleteMany({ where: { tenantId: tenant.id } });
       await prismaAdmin.tenant.delete({ where: { id: tenant.id } });
     }
     slugs = [];
     await prismaAdmin.registrationDraft.deleteMany({ where: { email: { startsWith: PREFIX } } });
-    await prismaAdmin.googleIdentity.deleteMany({ where: { id: { in: ids } } });
+    await prismaAdmin.accountIdentity.deleteMany({ where: { id: { in: ids } } });
   }
 
   beforeAll(async () => {
@@ -82,7 +82,7 @@ describe('pendaftaran usaha dengan username/email + password', () => {
     const cookie = (step1.headers['set-cookie'] as string).split(';')[0]!;
     expect(cookie).toMatch(/^registration_draft=/);
     // Belum ada identitas; draf hanya menyimpan hash bcrypt, bukan password.
-    expect(await prismaAdmin.googleIdentity.count({ where: { username: data.username } })).toBe(0);
+    expect(await prismaAdmin.accountIdentity.count({ where: { username: data.username } })).toBe(0);
     const draft = await prismaAdmin.registrationDraft.findFirstOrThrow({ where: { email: data.email } });
     expect(JSON.stringify(draft.data)).not.toContain(PASSWORD);
 
@@ -90,35 +90,35 @@ describe('pendaftaran usaha dengan username/email + password', () => {
     expect(draftInfo.json().data.email).toBe(data.email);
 
     const slug = `${PREFIX}-${randomUUID().slice(0, 8)}`;
-    const step2 = await post('/api/v1/public/register/google', business(slug), { cookie });
+    const step2 = await post('/api/v1/public/register', business(slug), { cookie });
     expect(step2.statusCode).toBe(200);
     expect(step2.json().data.redirectUrl).toContain(slug);
 
-    const identity = await prismaAdmin.googleIdentity.findUniqueOrThrow({ where: { username: data.username } });
-    expect(identity).toMatchObject({ email: data.email, emailVerified: false, googleSub: null });
+    const identity = await prismaAdmin.accountIdentity.findUniqueOrThrow({ where: { username: data.username } });
+    expect(identity).toMatchObject({ email: data.email, emailVerified: false });
     expect(identity.passwordHash).toMatch(/^\$2[aby]\$12\$/);
     const tenant = await prismaAdmin.tenant.findUniqueOrThrow({ where: { slug } });
-    const link = await prismaAdmin.staffGoogleIdentity.findFirstOrThrow({ where: { tenantId: tenant.id } });
+    const link = await prismaAdmin.staffIdentity.findFirstOrThrow({ where: { tenantId: tenant.id } });
     expect(link.identityId).toBe(identity.id);
     expect((await prismaAdmin.staff.findUniqueOrThrow({ where: { id: link.staffId } })).role).toBe('OWNER');
     expect((await prismaAdmin.registrationDraft.findUniqueOrThrow({ where: { id: draft.id } })).data).toEqual({ identityId: identity.id });
     expect(fakeOutbox().at(-1)).toMatchObject({ to: data.email, subject: 'Verifikasi email akun LOKA' });
 
     // Kirim ulang langkah 2 (mis. klik ganda) memulihkan handoff yang sama, tanpa tenant atau identitas ganda.
-    const replay = await post('/api/v1/public/register/google', { ...business(slug), draftToken: cookie.split('=')[1] });
+    const replay = await post('/api/v1/public/register', { ...business(slug), draftToken: cookie.split('=')[1] });
     expect(replay.statusCode).toBe(200);
     expect(replay.json().data.redirectUrl).toBe(step2.json().data.redirectUrl);
-    expect(await prismaAdmin.googleIdentity.count({ where: { username: data.username } })).toBe(1);
+    expect(await prismaAdmin.accountIdentity.count({ where: { username: data.username } })).toBe(1);
 
     const login = await post('/api/v1/auth/password/login', { identifier: data.username, password: PASSWORD });
     expect(login.statusCode).toBe(200);
     expect(login.json().data.redirectUrl).toBe('/pilih-tenant');
   });
 
-  it('username atau email yang sudah dipakai ditolak per kolom; email akun Google juga dihitung', async () => {
+  it('username atau email yang sudah dipakai ditolak per kolom', async () => {
     const taken = account();
-    await prismaAdmin.googleIdentity.create({
-      data: { googleSub: `${PREFIX}-sub-${randomUUID()}`, email: taken.email.toUpperCase(), emailVerified: true, name: 'G', username: taken.username },
+    await prismaAdmin.accountIdentity.create({
+      data: { email: taken.email.toUpperCase(), emailVerified: true, name: 'G', username: taken.username },
     });
     const byUsername = await post('/api/v1/public/register/password', { ...account(), username: taken.username });
     expect(byUsername.statusCode).toBe(409);
@@ -132,11 +132,11 @@ describe('pendaftaran usaha dengan username/email + password', () => {
     const data = account();
     const step1 = await post('/api/v1/public/register/password', data);
     const cookie = (step1.headers['set-cookie'] as string).split(';')[0]!;
-    await prismaAdmin.googleIdentity.create({
+    await prismaAdmin.accountIdentity.create({
       data: { email: `${PREFIX}other-${randomUUID().slice(0, 6)}@example.com`, emailVerified: false, name: 'x', username: data.username },
     });
     const slug = `${PREFIX}-${randomUUID().slice(0, 8)}`;
-    const step2 = await post('/api/v1/public/register/google', business(slug), { cookie });
+    const step2 = await post('/api/v1/public/register', business(slug), { cookie });
     expect(step2.statusCode).toBe(409);
     expect(await prismaAdmin.tenant.findUnique({ where: { slug } })).toBeNull();
   });
@@ -157,8 +157,8 @@ describe('pendaftaran usaha dengan username/email + password', () => {
     const data = account();
     const step1 = await post('/api/v1/public/register/password', data);
     const first = `${PREFIX}-${randomUUID().slice(0, 8)}`;
-    await post('/api/v1/public/register/google', business(first), { cookie: (step1.headers['set-cookie'] as string).split(';')[0]! });
-    const identity = await prismaAdmin.googleIdentity.findUniqueOrThrow({ where: { username: data.username } });
+    await post('/api/v1/public/register', business(first), { cookie: (step1.headers['set-cookie'] as string).split(';')[0]! });
+    const identity = await prismaAdmin.accountIdentity.findUniqueOrThrow({ where: { username: data.username } });
     const picker = `${TENANT_PICKER_COOKIE}=${await signTenantPicker(identity.id, getEnv().JWT_SECRET)}`;
 
     const added = await post('/api/v1/public/register/add-tenant', {}, { cookie: picker });
@@ -166,17 +166,17 @@ describe('pendaftaran usaha dengan username/email + password', () => {
     expect(added.json().data.redirectUrl).toBe('/daftar/usaha');
     const draftCookie = (added.headers['set-cookie'] as string).split(';')[0]!;
     const second = `${PREFIX}-${randomUUID().slice(0, 8)}`;
-    const created = await post('/api/v1/public/register/google', business(second), { cookie: draftCookie });
+    const created = await post('/api/v1/public/register', business(second), { cookie: draftCookie });
     expect(created.statusCode).toBe(200);
     expect(created.json().data.redirectUrl).toContain(second);
 
-    expect(await prismaAdmin.googleIdentity.count({ where: { email: data.email } })).toBe(1);
+    expect(await prismaAdmin.accountIdentity.count({ where: { email: data.email } })).toBe(1);
     // Nama staf pemilik di kedua usaha = nama akun (username), bukan email.
     for (const slug of [first, second]) {
       const tenant = await prismaAdmin.tenant.findUniqueOrThrow({ where: { slug } });
       expect((await prismaAdmin.staff.findFirstOrThrow({ where: { tenantId: tenant.id, role: 'OWNER' } })).name).toBe(data.username);
     }
-    const list = await app.inject({ method: 'GET', url: '/api/v1/auth/google/tenants', headers: { host: 'localhost', cookie: picker } });
+    const list = await app.inject({ method: 'GET', url: '/api/v1/auth/tenants', headers: { host: 'localhost', cookie: picker } });
     expect(list.json().data.tenants.map((tenant: { slug: string }) => tenant.slug).sort()).toEqual([first, second].sort());
   });
 

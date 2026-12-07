@@ -18,7 +18,7 @@ export function buildTenantHandoffUrl(input: {
     throw new Error('Host tujuan handoff tidak valid.');
   }
   const host = parsed.hostname;
-  const url = new URL(`${central.protocol}//${host}${port}/api/v1/auth/google/handoff`);
+  const url = new URL(`${central.protocol}//${host}${port}/api/v1/auth/handoff`);
   url.searchParams.set('code', input.code);
   return url;
 }

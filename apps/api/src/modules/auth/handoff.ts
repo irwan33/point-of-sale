@@ -16,7 +16,7 @@ const handoffSchema = z.object({ code: z.string().trim().min(20).max(128) }).str
 async function rejectHandoff(reason: string, tenantSlug: string): Promise<never> {
   await prismaAdmin.authEvent.create({
     data: {
-      eventType: 'GOOGLE_HANDOFF',
+      eventType: 'HANDOFF',
       outcome: 'FAILURE',
       tenantSlug,
       metadata: { reason },
@@ -25,11 +25,11 @@ async function rejectHandoff(reason: string, tenantSlug: string): Promise<never>
   throw badRequest('Kode handoff tidak valid atau kedaluwarsa.');
 }
 
-export async function googleHandoffRoutes(app: AppInstance): Promise<void> {
+export async function handoffRoutes(app: AppInstance): Promise<void> {
   app.get(
-    '/auth/google/handoff',
+    '/auth/handoff',
     {
-      schema: { tags: ['Auth'], summary: 'Tukar kode handoff Google', querystring: handoffSchema },
+      schema: { tags: ['Auth'], summary: 'Tukar kode handoff', querystring: handoffSchema },
       bodyLimit: 16 * 1024,
     },
     async (request, reply) => {
@@ -71,7 +71,7 @@ export async function googleHandoffRoutes(app: AppInstance): Promise<void> {
         if (staff.role !== 'OWNER' && staff.role !== 'MANAGER') {
           return { error: 'ROLE_DENIED' } as const;
         }
-        const link = await tx.staffGoogleIdentity.findFirst({
+        const link = await tx.staffIdentity.findFirst({
           where: {
             identityId: handoff.identityId,
             staffId: handoff.staffId,
@@ -109,7 +109,7 @@ export async function googleHandoffRoutes(app: AppInstance): Promise<void> {
       });
       await prismaAdmin.authEvent.create({
         data: {
-          eventType: 'GOOGLE_HANDOFF',
+          eventType: 'HANDOFF',
           outcome: 'SUCCESS',
           identityId,
           staffId: staff.id,

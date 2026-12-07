@@ -32,7 +32,7 @@ function renderCard(account: Record<string, unknown>) {
 
 describe('kartu login username/email + password', () => {
   it('staf tanpa akun membuat username, email, dan password', async () => {
-    renderCard({ linked: false, google: false, username: null, email: null, emailVerified: false, hasPassword: false });
+    renderCard({ linked: false, username: null, email: null, emailVerified: false, hasPassword: false });
     await waitFor(() => expect(document.querySelector('input[name="email"]')).not.toBeNull());
     await userEvent.type(document.querySelector('input[name="username"]')!, 'Sari.Kopi');
     await userEvent.type(document.querySelector('input[name="email"]')!, 'sari@example.com');
@@ -47,7 +47,7 @@ describe('kartu login username/email + password', () => {
   });
 
   it('mengganti password meminta password saat ini dan tidak meminta email lagi', async () => {
-    renderCard({ linked: true, google: true, username: 'sari', email: 'sari@example.com', emailVerified: true, hasPassword: true });
+    renderCard({ linked: true, username: 'sari', email: 'sari@example.com', emailVerified: true, hasPassword: true });
     await waitFor(() => expect(screen.getByTestId('account-password-status').textContent).toBe('Aktif'));
     expect(document.querySelector('input[name="email"]')).toBeNull();
     expect(document.querySelector('input[name="username"]')).toBeNull();

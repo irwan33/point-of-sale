@@ -1,4 +1,3 @@
-import { GoogleButton } from '@/components/auth/google-button';
 import { authErrorFor } from '@/lib/auth-errors';
 
 export const metadata = { referrer: 'no-referrer' };
@@ -16,7 +15,7 @@ export default async function AuthErrorPage({
       <p role="alert" data-testid="auth-error-message">
         {error.message}
       </p>
-      <GoogleButton href="/api/v1/auth/google/start?mode=LOGIN" />
+      <a href="/masuk" data-testid="auth-error-login">Masuk lagi</a>
     </main>
   );
 }

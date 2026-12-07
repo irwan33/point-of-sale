@@ -6,7 +6,6 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 
-import { GoogleButton } from '@/components/auth/google-button';
 import { PinPad } from '@/components/auth/pin-pad';
 import { useAuth } from '@/components/providers/auth-provider';
 import { STAFF_ROLE_HOME } from '@pos/shared';
@@ -14,7 +13,7 @@ import { apiFetch, getApiErrorMessage } from '@/lib/api';
 import { initials } from '@/lib/format';
 import type { PublicStaff, PublicStoreResponse, StaffDto } from '@/lib/types';
 
-export function LoginClient({ googleHref }: { googleHref: string | null }) {
+export function LoginClient({ centralLoginHref }: { centralLoginHref: string | null }) {
   const router = useRouter();
   const { login } = useAuth();
   const [selectedStaff, setSelectedStaff] = useState<PublicStaff | null>(null);
@@ -180,16 +179,17 @@ export function LoginClient({ googleHref }: { googleHref: string | null }) {
           </>
         )}
 
-        {googleHref && (
-          <div className="mt-6 border-t border-[#ececea] pt-5 text-center" data-testid="google-login">
+        {centralLoginHref && (
+          <div className="mt-6 border-t border-[#ececea] pt-5 text-center" data-testid="central-login">
             {selectedStaff && (selectedStaff.role === 'CASHIER' || selectedStaff.role === 'KITCHEN') ? (
               <p className="text-[12px] text-muted" data-testid="pin-only-message">
-                Kasir dan staf dapur masuk dengan PIN. Masuk dengan Google hanya untuk pemilik dan manajer.
+                Kasir dan staf dapur masuk dengan PIN. Masuk dengan email hanya untuk pemilik dan manajer.
               </p>
             ) : (
               <>
-                <p className="mb-3 text-[11px] text-muted">Pemilik atau manajer dapat masuk dengan Google.</p>
-                <GoogleButton href={googleHref} />
+                <a href={centralLoginHref} className="text-[12px] font-semibold text-ink underline">
+                  Pemilik atau manajer: masuk dengan email
+                </a>
               </>
             )}
           </div>

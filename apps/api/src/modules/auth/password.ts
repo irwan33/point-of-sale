@@ -23,11 +23,9 @@ import { AppError, badRequest, conflict, forbidden, unauthorized } from '../../l
 import { success } from '../../lib/http';
 import { prismaAdmin } from '../../lib/prisma';
 import { cookiesAreSecure } from '../../lib/session-cookies';
-import { revokeStaffSessions } from '../../lib/staff-sessions';
+import { revokeStaffSessions, writeStaffAudit } from '../../lib/staff-sessions';
 import { getTenantContext } from '../../lib/tenant-context';
 import type { AppInstance } from '../../types';
-
-import { writeStaffAudit } from './google-invitations';
 
 const RESET_TTL_MS = 30 * 60_000;
 const VERIFY_TTL_MS = 24 * 60 * 60_000;
@@ -118,10 +116,10 @@ export async function passwordAuthRoutes(app: AppInstance): Promise<void> {
     if (!parsed.success) throw badRequest(parsed.error.issues[0]?.message ?? 'Data tidak valid.');
     const identifier = parsed.data.identifier.toLowerCase();
     const identity = identifier.includes('@')
-      ? await prismaAdmin.googleIdentity.findFirst({
+      ? await prismaAdmin.accountIdentity.findFirst({
           where: { email: { equals: identifier, mode: 'insensitive' }, emailVerified: true, passwordHash: { not: null } },
         })
-      : await prismaAdmin.googleIdentity.findUnique({ where: { username: identifier } });
+      : await prismaAdmin.accountIdentity.findUnique({ where: { username: identifier } });
     const valid = await verifyPassword(parsed.data.password, identity?.passwordHash ?? null);
     const now = new Date();
     const fail = async (reason: string) => {
@@ -141,7 +139,7 @@ export async function passwordAuthRoutes(app: AppInstance): Promise<void> {
     if (!valid) {
       const attempts = identity.failedPasswordAttempts + 1;
       const lockMinutes = passwordLockMinutes(attempts);
-      await prismaAdmin.googleIdentity.update({
+      await prismaAdmin.accountIdentity.update({
         where: { id: identity.id },
         data: {
           failedPasswordAttempts: attempts,
@@ -151,7 +149,7 @@ export async function passwordAuthRoutes(app: AppInstance): Promise<void> {
       await fail('PASSWORD_INVALID');
       throw unauthorized(LOGIN_FAILED);
     }
-    await prismaAdmin.googleIdentity.update({
+    await prismaAdmin.accountIdentity.update({
       where: { id: identity.id },
       data: { failedPasswordAttempts: 0, passwordLockedUntil: null, lastLoginAt: now },
     });
@@ -184,7 +182,7 @@ export async function passwordAuthRoutes(app: AppInstance): Promise<void> {
       if (error instanceof EmailUnavailableError) throw emailUnavailable();
       throw error;
     }
-    const identity = await prismaAdmin.googleIdentity.findFirst({
+    const identity = await prismaAdmin.accountIdentity.findFirst({
       where: { email: { equals: parsed.data.email, mode: 'insensitive' }, emailVerified: true, passwordHash: { not: null } },
     });
     if (identity) {
@@ -217,7 +215,7 @@ export async function passwordAuthRoutes(app: AppInstance): Promise<void> {
     if (!identity) throw badRequest('Tautan atur ulang password tidak valid, sudah dipakai, atau kedaluwarsa.', { field: 'token' });
     const now = new Date();
     await prismaAdmin.$transaction(async (tx) => {
-      await tx.googleIdentity.update({
+      await tx.accountIdentity.update({
         where: { id: identity.id },
         data: { passwordHash, passwordUpdatedAt: now, failedPasswordAttempts: 0, passwordLockedUntil: null },
       });
@@ -226,7 +224,7 @@ export async function passwordAuthRoutes(app: AppInstance): Promise<void> {
         data: { usedAt: now },
       });
       // Password berubah: sesi dashboard yang sedang berjalan dari identitas ini diakhiri.
-      const links = await tx.staffGoogleIdentity.findMany({ where: { identityId: identity.id }, select: { staffId: true } });
+      const links = await tx.staffIdentity.findMany({ where: { identityId: identity.id }, select: { staffId: true } });
       for (const link of links) await revokeStaffSessions(tx, link.staffId);
       await tx.authEvent.create({ data: { eventType: 'PASSWORD_RESET', outcome: 'SUCCESS', identityId: identity.id } });
     });
@@ -241,17 +239,17 @@ export async function passwordAuthRoutes(app: AppInstance): Promise<void> {
     if (!parsed.success) throw badRequest('Tautan verifikasi tidak valid.');
     const identity = await claimAccountToken(parsed.data.token, 'EMAIL_VERIFY');
     if (!identity) throw badRequest('Tautan verifikasi tidak valid, sudah dipakai, atau kedaluwarsa.');
-    await prismaAdmin.googleIdentity.update({ where: { id: identity.id }, data: { emailVerified: true } });
+    await prismaAdmin.accountIdentity.update({ where: { id: identity.id }, data: { emailVerified: true } });
     return success({ verified: true });
   });
 
   async function accountFor(user: { sub: string; tenantId: string; role: string }) {
     if (user.role !== 'OWNER' && user.role !== 'MANAGER') throw forbidden('Akun login hanya untuk pemilik dan manajer.');
-    const link = await prismaAdmin.staffGoogleIdentity.findFirst({
+    const link = await prismaAdmin.staffIdentity.findFirst({
       where: { staffId: user.sub, tenantId: user.tenantId },
       select: { identityId: true },
     });
-    return link ? prismaAdmin.googleIdentity.findUnique({ where: { id: link.identityId } }) : null;
+    return link ? prismaAdmin.accountIdentity.findUnique({ where: { id: link.identityId } }) : null;
   }
 
   app.get('/auth/me/account', { preHandler: [app.authenticate] }, async (request, reply) => {
@@ -259,7 +257,6 @@ export async function passwordAuthRoutes(app: AppInstance): Promise<void> {
     const identity = await accountFor(request.user);
     return success({
       linked: Boolean(identity),
-      google: Boolean(identity?.googleSub),
       username: identity?.username ?? null,
       email: identity?.email ?? null,
       emailVerified: identity?.emailVerified ?? false,
@@ -294,7 +291,7 @@ export async function passwordAuthRoutes(app: AppInstance): Promise<void> {
       saved = await prismaAdmin.$transaction(async (tx) => {
         const staff = await tx.staff.findFirstOrThrow({ where: { id: user.sub, tenantId: user.tenantId } });
         const result = identity
-          ? await tx.googleIdentity.update({
+          ? await tx.accountIdentity.update({
               where: { id: identity.id },
               data: {
                 ...(body.username ? { username: body.username } : {}),
@@ -304,7 +301,7 @@ export async function passwordAuthRoutes(app: AppInstance): Promise<void> {
                 passwordLockedUntil: null,
               },
             })
-          : await tx.googleIdentity.create({
+          : await tx.accountIdentity.create({
               data: {
                 email: body.email!,
                 emailVerified: false,
@@ -315,7 +312,7 @@ export async function passwordAuthRoutes(app: AppInstance): Promise<void> {
               },
             });
         if (!identity) {
-          await tx.staffGoogleIdentity.create({ data: { tenantId: staff.tenantId, staffId: staff.id, identityId: result.id } });
+          await tx.staffIdentity.create({ data: { tenantId: staff.tenantId, staffId: staff.id, identityId: result.id } });
         }
         await writeStaffAudit(tx, {
           tenantId: staff.tenantId,

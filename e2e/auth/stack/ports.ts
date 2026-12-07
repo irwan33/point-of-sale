@@ -5,8 +5,6 @@ export const PORTS = {
   api: 3920,
   landing: 3930,
   landingSignupOff: 3931,
-  oidc: 3940,
-  oidcControl: 3941,
 } as const;
 
 export const CENTRAL = `http://localhost:${PORTS.proxy}`;

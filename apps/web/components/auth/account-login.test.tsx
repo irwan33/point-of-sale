@@ -20,13 +20,9 @@ afterEach(() => {
 });
 
 describe('halaman masuk pemilik/manajer', () => {
-  it('menampilkan Google, pemisah, username/email, password, lupa password, dan tombol Masuk berurutan', () => {
+  it('menampilkan username/email, password, lupa password, dan tombol Masuk berurutan tanpa Google', () => {
     render(<AccountLogin baseDomain="localhost" />);
-    const google = screen.getByTestId('google-button');
-    expect(google.textContent).toBe('Lanjutkan dengan Google');
-    expect(google.getAttribute('href')).toBe('/api/v1/auth/google/start?mode=LOGIN');
-    expect(screen.getByTestId('google-logo')).toBeTruthy();
-    expect(screen.getByRole('separator').textContent).toBe('Atau lanjutkan dengan username/email');
+    expect(screen.queryByTestId('google-button')).toBeNull();
     const labels = [...document.querySelectorAll('label > span:first-child')].map((node) => node.textContent);
     expect(labels).toEqual(['Username atau alamat email', 'Password']);
     expect(screen.getByRole('link', { name: 'Lupa password?' }).getAttribute('href')).toBe('/lupa-password');

@@ -43,7 +43,7 @@ describe('formulir data usaha', () => {
     for (const field of ['name', 'slug', 'pin', 'consent', 'captchaToken']) {
       expect(screen.getByTestId(`error-${field}`)).toBeTruthy();
     }
-    expect(fetchMock).not.toHaveBeenCalledWith('/api/v1/public/register/google', expect.anything());
+    expect(fetchMock).not.toHaveBeenCalledWith('/api/v1/public/register', expect.anything());
   });
 
   it('menolak PIN lemah dan konfirmasi PIN yang berbeda', async () => {
@@ -77,13 +77,13 @@ describe('formulir data usaha', () => {
     renderForm();
     await fillValid();
     await waitFor(() => expect(screen.getByTestId('slug-status').textContent).toBe('Alamat tersedia: usaha-baru.localhost'));
-    fetchMock.mockImplementation(() => json(200, { data: { redirectUrl: 'http://usaha-baru.localhost:3000/api/v1/auth/google/handoff?code=x' } }));
+    fetchMock.mockImplementation(() => json(200, { data: { redirectUrl: 'http://usaha-baru.localhost:3000/api/v1/auth/handoff?code=x' } }));
     await userEvent.click(screen.getByRole('button', { name: 'Lanjut ke pilih paket' }));
     await userEvent.click(screen.getByRole('radio', { name: /^Basic/ }));
     await userEvent.click(screen.getByRole('button', { name: 'Buat usaha' }));
-    await waitFor(() => expect(assign).toHaveBeenCalledWith('http://usaha-baru.localhost:3000/api/v1/auth/google/handoff?code=x'));
+    await waitFor(() => expect(assign).toHaveBeenCalledWith('http://usaha-baru.localhost:3000/api/v1/auth/handoff?code=x'));
     const [url, init] = fetchMock.mock.calls.at(-1) as [string, RequestInit];
-    expect(url).toBe('/api/v1/public/register/google');
+    expect(url).toBe('/api/v1/public/register');
     expect(JSON.parse(String(init.body))).toEqual({
       name: 'Usaha Baru',
       slug: 'usaha-baru',

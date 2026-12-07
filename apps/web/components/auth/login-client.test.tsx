@@ -19,43 +19,42 @@ vi.mock('@/lib/api', () => ({
 
 import { LoginClient } from './login-client';
 
-const HREF = 'http://localhost:3000/api/v1/auth/google/start?mode=LOGIN&tenant=kopisore';
+const HREF = 'http://localhost:3000/masuk';
 afterEach(cleanup);
 
-function renderLogin(googleHref: string | null = HREF) {
+function renderLogin(centralLoginHref: string | null = HREF) {
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <LoginClient googleHref={googleHref} />
+      <LoginClient centralLoginHref={centralLoginHref} />
     </QueryClientProvider>,
   );
 }
 
 describe('halaman login tenant', () => {
-  it('menampilkan tombol Masuk dengan Google di samping PIN', async () => {
+  it('menampilkan tautan masuk email pemilik/manajer di samping PIN', async () => {
     renderLogin();
     await screen.findByText('Owner Satu');
-    const button = screen.getByTestId('google-button');
-    expect(button.textContent).toBe('Masuk dengan Google');
-    expect(button.getAttribute('href')).toBe(HREF);
+    const link = screen.getByRole('link', { name: /masuk dengan email/ });
+    expect(link.getAttribute('href')).toBe(HREF);
   });
 
-  it('tetap menampilkan tombol Google untuk OWNER yang dipilih', async () => {
+  it('tetap menampilkan tautan email untuk OWNER yang dipilih', async () => {
     renderLogin();
     await userEvent.click(await screen.findByText('Owner Satu'));
-    expect(screen.getByTestId('google-button')).toBeTruthy();
+    expect(screen.getByRole('link', { name: /masuk dengan email/ })).toBeTruthy();
     expect(screen.queryByTestId('pin-only-message')).toBeNull();
   });
 
-  it.each(['Kasir Satu', 'Dapur Satu'])('menampilkan pesan PIN untuk %s tanpa tombol Google', async (name) => {
+  it.each(['Kasir Satu', 'Dapur Satu'])('menampilkan pesan PIN untuk %s tanpa tautan email', async (name) => {
     renderLogin();
     await userEvent.click(await screen.findByText(name));
     expect(screen.getByTestId('pin-only-message').textContent).toContain('masuk dengan PIN');
-    expect(screen.queryByTestId('google-button')).toBeNull();
+    expect(screen.queryByRole('link', { name: /masuk dengan email/ })).toBeNull();
   });
 
-  it('tidak menampilkan tombol Google tanpa tenant', async () => {
+  it('tidak menampilkan tautan email tanpa tenant', async () => {
     renderLogin(null);
     await screen.findByText('Owner Satu');
-    expect(screen.queryByTestId('google-login')).toBeNull();
+    expect(screen.queryByTestId('central-login')).toBeNull();
   });
 });

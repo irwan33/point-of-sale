@@ -5,13 +5,12 @@ import { Button, Field, Input } from '@pos/ui';
 import Link from 'next/link';
 import { useState, type FormEvent } from 'react';
 
-import { GoogleButton } from '@/components/auth/google-button';
 import { PasswordInput } from '@/components/auth/password-input';
 
 type FieldName = 'username' | 'email' | 'password' | 'confirm';
 type Errors = Partial<Record<FieldName | 'form', string>>;
 
-/** Langkah 1 pendaftaran usaha: Google atau username + email + password; langkah 2 (data usaha + PIN) di /daftar/usaha. */
+/** Langkah 1 pendaftaran usaha: username + email + password; langkah 2 (data usaha + PIN) di /daftar/usaha. */
 export function RegisterAccount() {
   const [values, setValues] = useState<Record<FieldName, string>>({ username: '', email: '', password: '', confirm: '' });
   const [errors, setErrors] = useState<Errors>({});
@@ -66,13 +65,7 @@ export function RegisterAccount() {
           <p className="mt-1 text-[12px] text-muted">Buat akun, lalu isi nama usaha dan PIN pemilik. Trial 14 hari tanpa kartu.</p>
         </div>
 
-        <GoogleButton href="/api/v1/auth/google/start?mode=REGISTER" mode="signup" fullWidth />
 
-        <div className="my-5 flex items-center gap-3 text-[11px] text-muted" role="separator">
-          <span className="h-px flex-1 bg-line" />
-          <span>Atau daftar dengan email</span>
-          <span className="h-px flex-1 bg-line" />
-        </div>
 
         <form className="space-y-3" onSubmit={onSubmit} noValidate data-testid="register-account-form">
           <Field label="Username" error={errors.username}>

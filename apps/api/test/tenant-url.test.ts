@@ -19,6 +19,6 @@ describe('URL handoff tenant', () => {
   it('menerima slug tenant valid di bawah domain dasar', () => {
     const url = buildTenantHandoffUrl({ ...base, slug: 'kopisore' });
     expect(url.hostname).toBe('kopisore.lokadigital.com');
-    expect(url.pathname).toBe('/api/v1/auth/google/handoff');
+    expect(url.pathname).toBe('/api/v1/auth/handoff');
   });
 });

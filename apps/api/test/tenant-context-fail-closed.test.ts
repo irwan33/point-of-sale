@@ -58,16 +58,15 @@ describe('konteks tenant gagal-tertutup', () => {
     orderNo = created.json().data.order.orderNo as string;
     expect(orderNo).toMatch(/^\S{3,32}$/);
     identityId = (
-      await prismaAdmin.googleIdentity.create({
+      await prismaAdmin.accountIdentity.create({
         data: {
-          googleSub: `fail-closed-${randomUUID()}`,
           email: 'fail-closed@example.com',
           emailVerified: true,
           name: 'Fail Closed',
         },
       })
     ).id;
-    await prismaAdmin.staffGoogleIdentity.create({ data: { tenantId, staffId: ownerId, identityId } });
+    await prismaAdmin.staffIdentity.create({ data: { tenantId, staffId: ownerId, identityId } });
     handoffCode = randomBytes(32).toString('base64url');
     handoffId = (
       await prismaAdmin.handoffCode.create({
@@ -88,8 +87,8 @@ describe('konteks tenant gagal-tertutup', () => {
     await prismaAdmin.tableSession.deleteMany({ where: { tenantId, createdAt: { gte: fixtureStartedAt } } });
     if (!identityId) return app.close();
     await prismaAdmin.handoffCode.deleteMany({ where: { identityId } });
-    await prismaAdmin.staffGoogleIdentity.deleteMany({ where: { identityId } });
-    await prismaAdmin.googleIdentity.deleteMany({ where: { id: identityId } });
+    await prismaAdmin.staffIdentity.deleteMany({ where: { identityId } });
+    await prismaAdmin.accountIdentity.deleteMany({ where: { id: identityId } });
     await app.close();
   });
 
@@ -113,7 +112,7 @@ describe('konteks tenant gagal-tertutup', () => {
   }
 
   const routes = (): Array<{ name: string; method: 'GET' | 'POST'; url: string; payload?: object }> => [
-    { name: 'handoff', method: 'GET', url: `/api/v1/auth/google/handoff?code=${handoffCode}` },
+    { name: 'handoff', method: 'GET', url: `/api/v1/auth/handoff?code=${handoffCode}` },
     { name: 'login PIN staf', method: 'POST', url: '/api/v1/auth/staff/login', payload: { staffId: ownerId, pin: '0000' } },
     { name: 'daftar staf publik', method: 'GET', url: '/api/v1/public/staff' },
     { name: 'profil toko', method: 'GET', url: '/api/v1/public/store' },

@@ -1,6 +1,6 @@
 /**
- * API untuk E2E Google: reset database `pos_e2e_test` (migrasi, RLS, seed) lalu jalankan server.
- * Dijalankan oleh webServer di playwright.google.config.ts; env lengkap diatur di sana.
+ * API untuk E2E login email: reset database `pos_e2e_test` (migrasi, RLS, seed) lalu jalankan server.
+ * Dijalankan oleh webServer di playwright.auth.config.ts; env lengkap diatur di sana.
  */
 process.env.TEST_DB_NAME = 'pos_e2e_test';
 

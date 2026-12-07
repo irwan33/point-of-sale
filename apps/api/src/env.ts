@@ -1,8 +1,6 @@
 import { parseDomainConfig, type DomainConfig } from '@pos/shared';
 import { z } from 'zod';
 
-import { createCaptchaVerifier } from './lib/captcha';
-
 export const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   API_HOST: z.string().min(1).default('0.0.0.0'),
@@ -14,12 +12,7 @@ export const envSchema = z.object({
   ADMIN_JWT_EXPIRES_IN: z.string().min(1).default('15m'),
   REFRESH_TOKEN_DAYS: z.coerce.number().int().min(1).max(365).default(30),
   CORS_ORIGIN: z.string().default(''),
-  GOOGLE_ISSUER: z.string().url().default('https://accounts.google.com'),
-  GOOGLE_CLIENT_ID: z.string().default(''),
-  GOOGLE_CLIENT_SECRET: z.string().default(''),
-  GOOGLE_REDIRECT_URI: z.string().url().default('http://localhost:3000/api/v1/auth/google/callback'),
   AUTH_CENTRAL_URL: z.string().url().default('http://localhost:3000'),
-  FAKE_OIDC_PROVIDER: z.enum(['true', 'false']).default('false').transform((value) => value === 'true'),
   FAKE_EMAIL_SENDER: z.enum(['true', 'false']).default('false').transform((value) => value === 'true'),
   FAKE_CAPTCHA: z.enum(['true', 'false']).default('true').transform((value) => value === 'true'),
   CAPTCHA_SECRET: z.string().default(''),
@@ -30,7 +23,6 @@ export const envSchema = z.object({
   CAPTCHA_ACTION: z.string().trim().default('register'),
   CAPTCHA_TIMEOUT_MS: z.coerce.number().int().min(100).max(30_000).default(5_000),
   SELF_SIGNUP_ENABLED: z.enum(['true', 'false']).default('false').transform((value) => value === 'true'),
-  GOOGLE_LOGIN_ENABLED: z.enum(['true', 'false']).default('false').transform((value) => value === 'true'),
   PUBLIC_APP_URL: z.string().url().default('http://localhost:3000'),
   COOKIE_SECURE: z
     .enum(['true', 'false'])
@@ -59,8 +51,8 @@ export type Env = z.infer<typeof envSchema> & { domain: DomainConfig };
 
 let cachedEnv: Env | null = null;
 
-export function assertNoFakeProviders(env: { NODE_ENV: string; FAKE_OIDC_PROVIDER: boolean; FAKE_EMAIL_SENDER: boolean }): void {
-  if (env.NODE_ENV === 'production' && (env.FAKE_OIDC_PROVIDER || env.FAKE_EMAIL_SENDER)) {
+export function assertNoFakeProviders(env: { NODE_ENV: string; FAKE_EMAIL_SENDER: boolean }): void {
+  if (env.NODE_ENV === 'production' && env.FAKE_EMAIL_SENDER) {
     throw new Error('Penyedia palsu tidak boleh diaktifkan di produksi.');
   }
 }
@@ -83,39 +75,11 @@ export function assertCaptchaConfiguration(env: {
   }
 }
 
-export const GOOGLE_PRODUCTION_VARIABLES = [
-  'GOOGLE_CLIENT_ID',
-  'GOOGLE_CLIENT_SECRET',
-  'GOOGLE_REDIRECT_URI',
-  'AUTH_CENTRAL_URL',
-  'BASE_DOMAIN',
-] as const;
-
-/** Di produksi login Google hanya hidup bila GOOGLE_LOGIN_ENABLED=true; dev dan tes selalu hidup. */
-export function isGoogleLoginEnabled(env: { NODE_ENV: string; GOOGLE_LOGIN_ENABLED: boolean }): boolean {
-  return env.NODE_ENV !== 'production' || env.GOOGLE_LOGIN_ENABLED;
-}
-
-/** Validasi saat start: produksi dengan login Google aktif wajib punya konfigurasi lengkap dan CAPTCHA sungguhan. */
-export function assertGoogleLoginConfiguration(
-  env: Parameters<typeof createCaptchaVerifier>[0] & { GOOGLE_LOGIN_ENABLED: boolean },
-  raw: Record<string, string | undefined>,
-): void {
-  if (env.NODE_ENV !== 'production' || !env.GOOGLE_LOGIN_ENABLED) return;
-  // Nilai default dev (localhost) tidak dihitung: variabel harus diisi eksplisit.
-  const missing = GOOGLE_PRODUCTION_VARIABLES.filter((name) => !raw[name]?.trim());
-  if (missing.length > 0) {
-    throw new Error(`Login Google aktif di produksi tetapi variabel kosong: ${missing.join(', ')}.`);
-  }
-  createCaptchaVerifier(env);
-}
-
 export function getEnv(): Env {
   if (!cachedEnv) {
     const parsed = envSchema.parse(process.env);
     assertNoFakeProviders(parsed);
     assertCaptchaConfiguration(parsed);
-    assertGoogleLoginConfiguration(parsed, process.env);
     cachedEnv = {
       ...parsed,
       domain: parseDomainConfig(process.env),

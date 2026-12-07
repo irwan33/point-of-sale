@@ -1,7 +1,7 @@
 export const LOGIN_STEPS = ['Akun', 'Usaha', 'Peran', 'PIN'] as const;
 export type LoginStep = (typeof LOGIN_STEPS)[number];
 
-/** Indikator tahapan login pemilik/manajer: Akun (Google atau password) -> Usaha -> Peran -> PIN. */
+/** Indikator tahapan login pemilik/manajer: Akun (email + password) -> Usaha -> Peran -> PIN. */
 export function LoginSteps({ current }: { current: LoginStep }) {
   const active = LOGIN_STEPS.indexOf(current);
   return (

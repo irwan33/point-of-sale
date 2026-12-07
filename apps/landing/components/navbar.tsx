@@ -7,7 +7,7 @@ import { heroContent } from '@/content/hero';
 import styles from '../app/hero.module.css';
 
 /**
- * `loginHref`: halaman /masuk di domain pusat (Google -> usaha -> peran -> PIN).
+ * `loginHref`: halaman /masuk di domain pusat (email + password + kode -> usaha -> peran -> PIN).
  * `signupHref`: halaman /daftar; null bila pendaftaran mandiri mati (tombol Daftar disembunyikan).
  */
 export function Navbar({ loginHref = heroContent.login.href, signupHref = null }: { loginHref?: string; signupHref?: string | null }) {

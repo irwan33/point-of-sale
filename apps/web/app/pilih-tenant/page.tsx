@@ -9,7 +9,7 @@ type Props = { searchParams?: Promise<{ usaha?: string; dari?: string }> };
 
 export default async function PilihTenantPage({ searchParams }: Props) {
   const params = (await searchParams) ?? {};
-  const result = await centralApi<{ email: string | null; tenants: PickerTenant[] }>('/auth/google/tenants');
+  const result = await centralApi<{ email: string | null; tenants: PickerTenant[] }>('/auth/tenants');
   const canAddTenant = selfSignupEnabled();
   if (!result.data) return <TenantPicker email={null} tenants={[]} expired />;
   if (result.data.tenants.length === 0) {

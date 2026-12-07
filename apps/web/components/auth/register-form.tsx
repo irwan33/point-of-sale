@@ -160,7 +160,7 @@ export function RegisterForm(props: {
     if (!plan) return;
     setSubmitting(true);
     try {
-      const response = await fetch('/api/v1/public/register/google', {
+      const response = await fetch('/api/v1/public/register', {
         method: 'POST',
         headers: { 'content-type': 'application/json', accept: 'application/json' },
         body: JSON.stringify({ name: name.trim(), slug, pin, consent, consentVersion: props.consentVersion, captchaToken, plan }),

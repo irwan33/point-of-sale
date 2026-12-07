@@ -1,5 +1,7 @@
 import type { Prisma } from '@pos/db';
 
+import type { prismaAdmin } from './prisma';
+
 type Tx = Prisma.TransactionClient;
 
 /** Cabut semua sesi LOKA staf: naikkan session_version, cabut refresh token, batalkan handoff. */
@@ -13,16 +15,29 @@ export async function revokeStaffSessions(tx: Tx, staffId: string): Promise<void
   await tx.handoffCode.updateMany({ where: { staffId, usedAt: null }, data: { usedAt: now } });
 }
 
-/** Jumlah metode login dashboard (D2): tautan Google + email terverifikasi. PIN tidak dihitung. */
-export async function countDashboardLoginMethods(
-  tx: Tx,
-  staffId: string,
-  options: { excludeGoogle?: boolean } = {},
-): Promise<number> {
-  const staff = await tx.staff.findUniqueOrThrow({
-    where: { id: staffId },
-    select: { email: true, emailVerifiedAt: true },
+/** Audit log tenant untuk perubahan akun staf (entitas STAFF). */
+export async function writeStaffAudit(
+  client: Tx | typeof prismaAdmin,
+  input: {
+    tenantId: string;
+    staffId: string;
+    actor: { id: string | null; name: string };
+    action: string;
+    metadata?: Prisma.InputJsonValue;
+  },
+): Promise<void> {
+  const staff = await client.staff.findUnique({ where: { id: input.staffId }, select: { storeId: true } });
+  if (!staff) return;
+  await client.auditLog.create({
+    data: {
+      tenantId: input.tenantId,
+      storeId: staff.storeId,
+      actorStaffId: input.actor.id,
+      actorName: input.actor.name,
+      action: input.action,
+      entityType: 'STAFF',
+      entityId: input.staffId,
+      metadata: input.metadata,
+    },
   });
-  const google = options.excludeGoogle ? 0 : await tx.staffGoogleIdentity.count({ where: { staffId } });
-  return google + (staff.email && staff.emailVerifiedAt ? 1 : 0);
 }

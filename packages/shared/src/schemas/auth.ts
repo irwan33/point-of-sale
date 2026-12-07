@@ -69,7 +69,7 @@ export const setAccountPasswordSchema = z
   })
   .strict();
 
-/** Daftar akun baru dengan username/email + password (langkah 1 pendaftaran mandiri tanpa Google). */
+/** Daftar akun baru dengan username/email + password (langkah 1 pendaftaran mandiri). */
 export const registerAccountSchema = z
   .object({
     username: usernameSchema,

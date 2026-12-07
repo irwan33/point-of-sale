@@ -8,7 +8,7 @@ export const metadata = { title: 'Masuk', referrer: 'same-origin' as const };
 
 /** Langkah 1 login pemilik/manajer di domain pusat. Sesi pemilih yang masih berlaku langsung ke pemilihan usaha. */
 export default async function MasukPage() {
-  const picker = await centralApi<{ tenants: unknown[] }>('/auth/google/tenants');
+  const picker = await centralApi<{ tenants: unknown[] }>('/auth/tenants');
   if (picker.data) redirect('/pilih-tenant');
   return <AccountLogin baseDomain={process.env.NEXT_PUBLIC_BASE_DOMAIN || 'domain-anda'} />;
 }

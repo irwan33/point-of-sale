@@ -35,9 +35,9 @@ export type TenantMembership = {
 
 const HANDOFF_TTL_MS = 60_000;
 
-/** Keanggotaan dashboard milik identitas Google: staf aktif OWNER/MANAGER tertaut di tenant yang tidak SUSPENDED/TERMINATED. */
+/** Keanggotaan dashboard milik identitas akun: staf aktif OWNER/MANAGER tertaut di tenant yang tidak SUSPENDED/TERMINATED. */
 export async function loadTenantMemberships(identityId: string): Promise<TenantMembership[]> {
-  const links = await prismaAdmin.staffGoogleIdentity.findMany({
+  const links = await prismaAdmin.staffIdentity.findMany({
     where: { identityId },
     select: { staffId: true, tenantId: true },
   });
@@ -81,7 +81,7 @@ export async function loadTenantMemberships(identityId: string): Promise<TenantM
 /** Usaha milik pemilik yang sedang masuk: usaha saat ini ditambah usaha lain tempat akun yang sama (tautan identitas) menjadi OWNER aktif. */
 export async function loadOwnedTenantIds(user: { sub: string; tenantId: string; role: string }): Promise<string[]> {
   if (user.role !== 'OWNER') return [user.tenantId];
-  const link = await prismaAdmin.staffGoogleIdentity.findFirst({
+  const link = await prismaAdmin.staffIdentity.findFirst({
     where: { staffId: user.sub, tenantId: user.tenantId },
     select: { identityId: true },
   });
@@ -115,13 +115,13 @@ function hashCode(code: string): string {
   return createHash('sha256').update(code).digest('hex');
 }
 
-export async function googleTenantPickerRoutes(app: AppInstance): Promise<void> {
-  app.get('/auth/google/tenants', { schema: { tags: ['Auth'], summary: 'Daftar usaha dan peran pemilih' } }, async (request, reply) => {
+export async function tenantPickerRoutes(app: AppInstance): Promise<void> {
+  app.get('/auth/tenants', { schema: { tags: ['Auth'], summary: 'Daftar usaha dan peran pemilih' } }, async (request, reply) => {
     reply.header('cache-control', 'no-store');
     const identityId = await readTenantPicker(request, getEnv().JWT_SECRET);
     if (!identityId) throw unauthorized('Sesi pemilih usaha kedaluwarsa.');
     const [identity, tenants] = await Promise.all([
-      prismaAdmin.googleIdentity.findUnique({ where: { id: identityId }, select: { email: true } }),
+      prismaAdmin.accountIdentity.findUnique({ where: { id: identityId }, select: { email: true } }),
       loadTenantMemberships(identityId),
     ]);
     return success({
@@ -132,7 +132,7 @@ export async function googleTenantPickerRoutes(app: AppInstance): Promise<void> 
 
   // Langkah terakhir login pemilik/manajer: usaha + peran (staf) + PIN staf itu, lalu handoff ke subdomain tenant.
   app.post(
-    '/auth/google/select-tenant',
+    '/auth/select-tenant',
     {
       schema: { tags: ['Auth'], summary: 'Pilih usaha dan peran, verifikasi PIN, lalu handoff' },
       bodyLimit: 1024,
@@ -143,7 +143,7 @@ export async function googleTenantPickerRoutes(app: AppInstance): Promise<void> 
       const env = getEnv();
       const fail = async (reason: string, identityId: string | null, staffId?: string) => {
         await prismaAdmin.authEvent.create({
-          data: { eventType: 'GOOGLE_TENANT_SELECT', outcome: 'FAILURE', identityId, staffId, metadata: { reason } },
+          data: { eventType: 'TENANT_SELECT', outcome: 'FAILURE', identityId, staffId, metadata: { reason } },
         });
       };
       if (hasForeignOrigin(request, env.AUTH_CENTRAL_URL)) {
@@ -153,7 +153,7 @@ export async function googleTenantPickerRoutes(app: AppInstance): Promise<void> 
       const identityId = await readTenantPicker(request, env.JWT_SECRET);
       if (!identityId) {
         await fail('PICKER_SESSION_INVALID', null);
-        throw unauthorized('Sesi pemilih usaha kedaluwarsa. Masuk lagi dengan Google.');
+        throw unauthorized('Sesi pemilih usaha kedaluwarsa. Masuk lagi.');
       }
       const parsed = selectSchema.safeParse(request.body);
       if (!parsed.success) throw badRequest('PIN harus 4 digit angka.', { field: 'pin' });
@@ -170,7 +170,7 @@ export async function googleTenantPickerRoutes(app: AppInstance): Promise<void> 
         staff,
         pin: parsed.data.pin,
         ip: request.ip,
-        source: 'GOOGLE_PIN',
+        source: 'PICKER_PIN',
       });
       if (!pinCheck.valid) {
         await fail(pinCheck.ipLimited ? 'PIN_IP_LIMITED' : pinCheck.locked ? 'PIN_LOCKED' : 'PIN_INVALID', identityId, staff.id);
@@ -194,7 +194,7 @@ export async function googleTenantPickerRoutes(app: AppInstance): Promise<void> 
       });
       await prismaAdmin.authEvent.create({
         data: {
-          eventType: 'GOOGLE_TENANT_SELECT',
+          eventType: 'TENANT_SELECT',
           outcome: 'SUCCESS',
           identityId,
           staffId: staff.id,
@@ -213,18 +213,18 @@ export async function googleTenantPickerRoutes(app: AppInstance): Promise<void> 
     },
   );
 
-  // Ganti usaha dari dashboard: sesi tenant + tautan Google -> kode sekali pakai -> pemilih usaha di domain pusat.
-  app.post('/auth/google/switch', { preHandler: [app.authenticate] }, async (request, reply) => {
+  // Ganti usaha dari dashboard: sesi tenant + tautan akun -> kode sekali pakai -> pemilih usaha di domain pusat.
+  app.post('/auth/switch', { preHandler: [app.authenticate] }, async (request, reply) => {
     reply.header('cache-control', 'no-store');
     const env = getEnv();
     const tenant = getTenantContext();
     const { sub, tenantId } = request.user;
     if (!tenant?.tenantSlug || tenant.tenantId !== tenantId) throw badRequest('Ganti usaha harus dari subdomain tenant.');
-    const link = await prismaAdmin.staffGoogleIdentity.findFirst({
+    const link = await prismaAdmin.staffIdentity.findFirst({
       where: { staffId: sub, tenantId },
       select: { identityId: true },
     });
-    if (!link) throw forbidden('Tautkan akun Google di Pengaturan > Akun saya untuk berganti usaha.');
+    if (!link) throw forbidden('Buat akun login di Pengaturan > Akun saya untuk berganti usaha.');
     const code = randomBytes(32).toString('base64url');
     const issuedAt = new Date();
     await prismaAdmin.handoffCode.create({
@@ -239,18 +239,18 @@ export async function googleTenantPickerRoutes(app: AppInstance): Promise<void> 
         expiresAt: new Date(issuedAt.getTime() + HANDOFF_TTL_MS),
       },
     });
-    const url = new URL('/api/v1/auth/google/resume', env.AUTH_CENTRAL_URL);
+    const url = new URL('/api/v1/auth/resume', env.AUTH_CENTRAL_URL);
     url.searchParams.set('code', code);
     return success({ redirectUrl: url.toString() });
   });
 
-  app.get('/auth/google/resume', { schema: { tags: ['Auth'], summary: 'Buka pemilih usaha dari kode ganti usaha' } }, async (request, reply) => {
+  app.get('/auth/resume', { schema: { tags: ['Auth'], summary: 'Buka pemilih usaha dari kode ganti usaha' } }, async (request, reply) => {
     reply.header('cache-control', 'no-store');
     reply.header('referrer-policy', 'no-referrer');
     const env = getEnv();
     const reject = async (reason: string) => {
       await prismaAdmin.authEvent.create({
-        data: { eventType: 'GOOGLE_TENANT_SWITCH', outcome: 'FAILURE', metadata: { reason } },
+        data: { eventType: 'TENANT_SWITCH', outcome: 'FAILURE', metadata: { reason } },
       });
       return redirectToAuthError(reply, reason);
     };
@@ -265,13 +265,13 @@ export async function googleTenantPickerRoutes(app: AppInstance): Promise<void> 
     });
     if (claimed.count !== 1) return reject('CODE_INVALID');
     const handoff = await prismaAdmin.handoffCode.findUniqueOrThrow({ where: { codeHash } });
-    const stillLinked = await prismaAdmin.staffGoogleIdentity.count({
+    const stillLinked = await prismaAdmin.staffIdentity.count({
       where: { identityId: handoff.identityId, staffId: handoff.staffId, tenantId: handoff.tenantId },
     });
     if (stillLinked !== 1) return reject('IDENTITY_BINDING_INVALID');
     await prismaAdmin.authEvent.create({
       data: {
-        eventType: 'GOOGLE_TENANT_SWITCH',
+        eventType: 'TENANT_SWITCH',
         outcome: 'SUCCESS',
         identityId: handoff.identityId,
         staffId: handoff.staffId,

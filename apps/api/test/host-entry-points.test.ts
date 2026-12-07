@@ -18,11 +18,10 @@ const HOST_VARIANTS = [
 ];
 
 const ENTRY_POINTS: Array<{ method: 'GET' | 'POST'; url: string; payload?: object }> = [
-  { method: 'GET', url: '/api/v1/auth/google/start?mode=LOGIN' },
-  { method: 'GET', url: '/api/v1/auth/google/callback?code=abc&state=def' },
-  { method: 'GET', url: '/api/v1/auth/google/health' },
-  { method: 'GET', url: '/api/v1/auth/google/handoff?code=abcdefghijklmnopqrstuvwxyz' },
-  { method: 'POST', url: '/api/v1/public/register/google', payload: {} },
+  { method: 'POST', url: '/api/v1/auth/password/login', payload: { identifier: 'host', password: 'password-host-1' } },
+  { method: 'GET', url: '/api/v1/auth/tenants' },
+  { method: 'GET', url: '/api/v1/auth/handoff?code=abcdefghijklmnopqrstuvwxyz' },
+  { method: 'POST', url: '/api/v1/public/register', payload: {} },
   { method: 'POST', url: '/api/v1/public/newsletter', payload: { email: 'host@example.com' } },
   { method: 'GET', url: '/api/v1/public/store' },
   { method: 'POST', url: '/api/v1/auth/staff/login', payload: {} },
@@ -43,7 +42,7 @@ describe('Host di titik masuk API', () => {
 
   it.each(HOST_VARIANTS)('menolak Host %s dengan 404 di semua titik masuk tanpa efek samping', async (host) => {
     const before = await Promise.all([
-      prismaAdmin.oAuthTransaction.count(),
+      prismaAdmin.handoffCode.count(),
       prismaAdmin.authEvent.count(),
       prismaAdmin.newsletterSubscriber.count(),
     ]);
@@ -60,7 +59,7 @@ describe('Host di titik masuk API', () => {
     }
     expect(
       await Promise.all([
-        prismaAdmin.oAuthTransaction.count(),
+        prismaAdmin.handoffCode.count(),
         prismaAdmin.authEvent.count(),
         prismaAdmin.newsletterSubscriber.count(),
       ]),
@@ -68,7 +67,7 @@ describe('Host di titik masuk API', () => {
   });
 
   it('menerima Host valid sebagai kontrol positif', async () => {
-    const central = await app.inject({ method: 'GET', url: '/api/v1/auth/google/health', headers: { host: 'localhost:3000' } });
+    const central = await app.inject({ method: 'GET', url: '/api/v1/public/register/slug?slug=host-baru', headers: { host: 'localhost:3000' } });
     expect(central.statusCode).toBe(200);
     const tenant = await app.inject({ method: 'GET', url: '/api/v1/public/store', headers: { host: 'kopisore.localhost:3000' } });
     expect(tenant.statusCode).toBe(200);

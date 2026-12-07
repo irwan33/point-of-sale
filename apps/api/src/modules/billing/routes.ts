@@ -19,7 +19,7 @@ import { success, paginationMeta } from '../../lib/http';
 import { prisma, prismaAdmin } from '../../lib/prisma';
 import { readInvoiceProof, removeInvoiceProof, storeInvoiceProof } from '../../lib/storage';
 import type { AppInstance } from '../../types';
-import { loadOwnedTenantIds } from '../auth/google-tenant-picker';
+import { loadOwnedTenantIds } from '../auth/tenant-picker';
 import {
   invoiceDetailInclude,
   listActiveBankAccounts,

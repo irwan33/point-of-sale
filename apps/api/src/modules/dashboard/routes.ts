@@ -14,7 +14,7 @@ import {
 import { getStoreContext, getStoreTimezone } from '../../lib/store';
 import { addDays, startOfLocalDay, timezoneOffsetMinutes, todayRange, toTimezoneCode } from '../../lib/time';
 import type { AppInstance } from '../../types';
-import { loadOwnedTenantIds } from '../auth/google-tenant-picker';
+import { loadOwnedTenantIds } from '../auth/tenant-picker';
 
 
 function startOfLocalMonth(

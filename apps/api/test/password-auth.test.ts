@@ -26,10 +26,10 @@ describe('login username/email + password', () => {
   async function cleanFixtures() {
     const staff = await prismaAdmin.staff.findMany({ where: { name: { startsWith: STAFF_PREFIX } }, select: { id: true } });
     const staffIds = staff.map((member) => member.id);
-    const links = await prismaAdmin.staffGoogleIdentity.findMany({ where: { staffId: { in: staffIds } } });
+    const links = await prismaAdmin.staffIdentity.findMany({ where: { staffId: { in: staffIds } } });
     await prismaAdmin.handoffCode.deleteMany({ where: { staffId: { in: staffIds } } });
-    await prismaAdmin.staffGoogleIdentity.deleteMany({ where: { staffId: { in: staffIds } } });
-    await prismaAdmin.googleIdentity.deleteMany({
+    await prismaAdmin.staffIdentity.deleteMany({ where: { staffId: { in: staffIds } } });
+    await prismaAdmin.accountIdentity.deleteMany({
       where: { OR: [{ id: { in: links.map((link) => link.identityId) } }, { email: { startsWith: PREFIX } }] },
     });
     await prismaAdmin.refreshToken.deleteMany({ where: { userId: { in: staffIds } } });
@@ -86,7 +86,7 @@ describe('login username/email + password', () => {
     });
   }
 
-  /** Staf tanpa Google membuat akun password lalu memverifikasi email dari kotak keluar palsu. */
+  /** Staf membuat akun password lalu memverifikasi email dari kotak keluar palsu. */
   async function verifiedAccount() {
     const staff = await manager();
     const username = `${PREFIX}${randomUUID().slice(0, 8)}`;
@@ -98,29 +98,28 @@ describe('login username/email + password', () => {
     return { staff, username, email };
   }
 
-  it('membuat akun password untuk staf tanpa Google, menautkannya, dan mengirim verifikasi email', async () => {
+  it('membuat akun password untuk staf, menautkannya, dan mengirim verifikasi email', async () => {
     const staff = await manager();
     const username = `${PREFIX}${randomUUID().slice(0, 8)}`;
     const response = await setPassword(staff, { username, email: `${username}@example.com`, password: PASSWORD });
     expect(response.statusCode).toBe(200);
     expect(response.json().data).toMatchObject({ username, emailVerified: false, verificationSent: true });
-    const identity = await prismaAdmin.googleIdentity.findUniqueOrThrow({ where: { username } });
-    expect(identity.googleSub).toBeNull();
+    const identity = await prismaAdmin.accountIdentity.findUniqueOrThrow({ where: { username } });
     expect(identity.passwordHash).toMatch(/^\$2[aby]\$12\$/);
     expect(identity.passwordHash).not.toContain(PASSWORD);
-    expect(await prismaAdmin.staffGoogleIdentity.count({ where: { staffId: staff.id, identityId: identity.id } })).toBe(1);
+    expect(await prismaAdmin.staffIdentity.count({ where: { staffId: staff.id, identityId: identity.id } })).toBe(1);
     expect(fakeOutbox().at(-1)!.to).toBe(`${username}@example.com`);
   });
 
-  it('login dengan username membuka pemilih usaha dengan cookie pemilih, sama seperti Google', async () => {
+  it('login dengan username membuka pemilih usaha dengan cookie pemilih', async () => {
     const { username, staff } = await verifiedAccount();
     const response = await central('/api/v1/auth/password/login', { identifier: username.toUpperCase(), password: PASSWORD });
     expect(response.statusCode).toBe(200);
     expect(response.json().data.redirectUrl).toBe('/pilih-tenant');
     const cookie = picker(response)!;
-    const list = await app.inject({ method: 'GET', url: '/api/v1/auth/google/tenants', headers: { host: 'localhost', cookie } });
+    const list = await app.inject({ method: 'GET', url: '/api/v1/auth/tenants', headers: { host: 'localhost', cookie } });
     expect(list.json().data.tenants).toEqual([expect.objectContaining({ slug: 'kopisore', roles: [{ staffId: staff.id, role: 'MANAGER' }] })]);
-    const selected = await central('/api/v1/auth/google/select-tenant', { tenant: 'kopisore', staffId: staff.id, pin: '7395' }, { cookie });
+    const selected = await central('/api/v1/auth/select-tenant', { tenant: 'kopisore', staffId: staff.id, pin: '7395' }, { cookie });
     expect(selected.statusCode).toBe(200);
   });
 
@@ -154,7 +153,7 @@ describe('login username/email + password', () => {
     for (let attempt = 0; attempt < 5; attempt += 1) {
       expect((await central('/api/v1/auth/password/login', { identifier: username, password: 'salah-sekali-123' })).statusCode).toBe(401);
     }
-    const identity = await prismaAdmin.googleIdentity.findUniqueOrThrow({ where: { username } });
+    const identity = await prismaAdmin.accountIdentity.findUniqueOrThrow({ where: { username } });
     expect(identity.failedPasswordAttempts).toBe(5);
     expect(identity.passwordLockedUntil!.getTime()).toBeGreaterThan(Date.now());
     const locked = await central('/api/v1/auth/password/login', { identifier: username, password: PASSWORD });
@@ -169,23 +168,6 @@ describe('login username/email + password', () => {
     expect(foreign.statusCode).toBe(403);
     const tenantHost = await central('/api/v1/auth/password/login', { identifier: username, password: PASSWORD }, { host: 'kopisore.localhost' });
     expect(tenantHost.statusCode).toBe(400);
-  });
-
-  it('pengguna Google menambah password ke identitas yang sama tanpa membuat akun baru', async () => {
-    const staff = await manager();
-    const sub = `${PREFIX}google-${randomUUID()}`;
-    const identity = await prismaAdmin.googleIdentity.create({
-      data: { googleSub: sub, email: `${PREFIX}${randomUUID().slice(0, 6)}@example.com`, emailVerified: true, name: 'G' },
-    });
-    await prismaAdmin.staffGoogleIdentity.create({ data: { tenantId: staff.tenantId, staffId: staff.id, identityId: identity.id } });
-    const before = await prismaAdmin.googleIdentity.count();
-    const username = `${PREFIX}${randomUUID().slice(0, 8)}`;
-    const response = await setPassword(staff, { username, password: PASSWORD });
-    expect(response.statusCode).toBe(200);
-    expect(response.json().data).toMatchObject({ emailVerified: true, verificationSent: false });
-    expect(await prismaAdmin.googleIdentity.count()).toBe(before);
-    expect((await prismaAdmin.googleIdentity.findUniqueOrThrow({ where: { id: identity.id } })).username).toBe(username);
-    expect((await central('/api/v1/auth/password/login', { identifier: identity.email, password: PASSWORD })).statusCode).toBe(200);
   });
 
   it('mengganti password wajib password saat ini yang benar', async () => {

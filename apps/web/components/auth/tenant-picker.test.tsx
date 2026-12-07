@@ -38,13 +38,13 @@ const step = () => screen.getByTestId('login-steps').querySelector('[aria-curren
 
 describe('pemilih usaha, peran, dan PIN', () => {
   it('satu usaha dengan satu peran langsung ke PIN, lalu mengirim usaha + peran + PIN dan membuka handoff', async () => {
-    fetchMock.mockReturnValue(json(200, { data: { redirectUrl: 'http://kopisore.localhost:3000/api/v1/auth/google/handoff?code=x' } }));
+    fetchMock.mockReturnValue(json(200, { data: { redirectUrl: 'http://kopisore.localhost:3000/api/v1/auth/handoff?code=x' } }));
     render(<TenantPicker email="a@example.com" tenants={[kopisore]} />);
     expect(step()).toContain('PIN');
     await typePin('7395');
-    await waitFor(() => expect(assign).toHaveBeenCalledWith('http://kopisore.localhost:3000/api/v1/auth/google/handoff?code=x'));
+    await waitFor(() => expect(assign).toHaveBeenCalledWith('http://kopisore.localhost:3000/api/v1/auth/handoff?code=x'));
     const [url, init] = fetchMock.mock.calls[0]!;
-    expect(url).toBe('/api/v1/auth/google/select-tenant');
+    expect(url).toBe('/api/v1/auth/select-tenant');
     expect(JSON.parse(init.body)).toEqual({ tenant: 'kopisore', staffId: 'owner-1', pin: '7395' });
     expect(screen.getByTestId('pin-success').textContent).toContain('Membuka dashboard');
   });
@@ -90,7 +90,7 @@ describe('pemilih usaha, peran, dan PIN', () => {
   });
 
   it('sesi pemilih kedaluwarsa menampilkan tautan kembali ke halaman masuk', async () => {
-    fetchMock.mockReturnValue(json(401, { error: { message: 'Sesi pemilih usaha kedaluwarsa. Masuk lagi dengan Google.' } }));
+    fetchMock.mockReturnValue(json(401, { error: { message: 'Sesi pemilih usaha kedaluwarsa. Masuk lagi.' } }));
     render(<TenantPicker email={null} tenants={[kopisore]} />);
     await typePin('7395');
     await waitFor(() => expect(screen.getByTestId('picker-expired')).toBeTruthy());

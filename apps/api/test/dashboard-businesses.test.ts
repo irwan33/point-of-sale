@@ -23,7 +23,7 @@ describe('omset semua usaha milik pemilik (beranda)', () => {
     if (role === 'MANAGER') {
       staffId = (await prismaAdmin.staff.create({ data: { tenantId: created.tenant.id, storeId: created.storeId, name: 'Manajer', role: 'MANAGER', pinHash: 'x' } })).id;
     }
-    if (role) await prismaAdmin.staffGoogleIdentity.create({ data: { tenantId: created.tenant.id, staffId, identityId } });
+    if (role) await prismaAdmin.staffIdentity.create({ data: { tenantId: created.tenant.id, staffId, identityId } });
     for (const [index, total] of revenue.entries()) {
       // Semua pesanan lunas dibuat sekarang (masuk hari ini dan bulan ini); pesanan batal di bawah tidak dihitung.
       const createdAt = new Date();
@@ -71,18 +71,18 @@ describe('omset semua usaha milik pemilik (beranda)', () => {
 
   beforeAll(async () => {
     app = await buildApp();
-    identityId = (await prismaAdmin.googleIdentity.create({ data: { email: `omset-${randomUUID()}@example.com`, emailVerified: true, name: 'Pemilik' } })).id;
+    identityId = (await prismaAdmin.accountIdentity.create({ data: { email: `omset-${randomUUID()}@example.com`, emailVerified: true, name: 'Pemilik' } })).id;
     await business('a', 'OWNER', [100_000, 20_000]);
     await business('b', 'OWNER', [50_000]);
     await business('m', 'MANAGER', [700_000]);
-    identityId = (await prismaAdmin.googleIdentity.create({ data: { email: `omset-${randomUUID()}@example.com`, emailVerified: true, name: 'Lain' } })).id;
+    identityId = (await prismaAdmin.accountIdentity.create({ data: { email: `omset-${randomUUID()}@example.com`, emailVerified: true, name: 'Lain' } })).id;
     await business('lain', 'OWNER', [300_000]);
   });
 
   afterAll(async () => {
-    const links = await prismaAdmin.staffGoogleIdentity.findMany({ where: { tenantId: { in: tenantIds } }, select: { identityId: true } });
-    await prismaAdmin.staffGoogleIdentity.deleteMany({ where: { tenantId: { in: tenantIds } } });
-    await prismaAdmin.googleIdentity.deleteMany({ where: { id: { in: links.map((link) => link.identityId) } } });
+    const links = await prismaAdmin.staffIdentity.findMany({ where: { tenantId: { in: tenantIds } }, select: { identityId: true } });
+    await prismaAdmin.staffIdentity.deleteMany({ where: { tenantId: { in: tenantIds } } });
+    await prismaAdmin.accountIdentity.deleteMany({ where: { id: { in: links.map((link) => link.identityId) } } });
     await prismaAdmin.order.deleteMany({ where: { tenantId: { in: tenantIds } } });
     await prismaAdmin.tenant.deleteMany({ where: { id: { in: tenantIds } } });
     await app.close();
@@ -101,7 +101,7 @@ describe('omset semua usaha milik pemilik (beranda)', () => {
 
   it('manajer ditolak 403; pemilik tanpa tautan akun hanya melihat usahanya sendiri', async () => {
     expect((await get('m')).statusCode).toBe(403);
-    await prismaAdmin.staffGoogleIdentity.deleteMany({ where: { tenantId: owners.lain!.tenantId } });
+    await prismaAdmin.staffIdentity.deleteMany({ where: { tenantId: owners.lain!.tenantId } });
     const alone = (await get('lain')).json().data;
     expect(alone.businesses).toHaveLength(1);
     expect(alone.totalToday).toBe(300_000);

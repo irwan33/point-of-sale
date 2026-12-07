@@ -11,7 +11,6 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:oidc": "vitest run --config vitest.oidc.config.ts",
     "cleanup:auth": "tsx scripts/cleanup-auth.ts"
   },
   "dependencies": {
@@ -29,8 +28,7 @@
     "fastify-type-provider-zod": "^4.0.0",
     "jose": "6.2.15",
     "qrcode": "^1.5.4",
-    "zod": "^3.23.8",
-    "openid-client": "6.8.9"
+    "zod": "^3.23.8"
   },
   "devDependencies": {
     "@pos/config": "workspace:*",

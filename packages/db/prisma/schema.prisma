@@ -1526,22 +1526,6 @@ model NewsletterSubscriber {
   @@map("newsletter_subscribers")
 }
 
-model OAuthTransaction {
-  id         String    @id @default(uuid()) @db.Uuid
-  stateHash  String    @unique @map("state_hash") @db.VarChar(64)
-  nonce      String    @db.VarChar(128)
-  mode       String    @db.VarChar(20)
-  tenantSlug  String?   @map("tenant_slug") @db.VarChar(63)
-  browserHash String?   @map("browser_hash") @db.VarChar(64)
-  invitationHash String? @map("invitation_hash") @db.VarChar(64)
-  expiresAt   DateTime  @map("expires_at") @db.Timestamptz(3)
-  usedAt     DateTime? @map("used_at") @db.Timestamptz(3)
-  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
-
-  @@index([expiresAt])
-  @@map("oauth_transactions")
-}
-
 model AuthEvent {
   id         String   @id @default(uuid()) @db.Uuid
   eventType  String   @map("event_type") @db.VarChar(80)
@@ -1559,9 +1543,7 @@ model AuthEvent {
 model RegistrationDraft {
   id         String    @id @default(uuid()) @db.Uuid
   tokenHash  String    @unique @map("token_hash") @db.VarChar(64)
-  stateHash  String?   @unique @map("state_hash") @db.VarChar(64)
   email      String    @db.VarChar(200)
-  googleSub  String?   @map("google_sub") @db.VarChar(255)
   data       Json?
   createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   expiresAt  DateTime  @map("expires_at") @db.Timestamptz(3)
@@ -1585,10 +1567,9 @@ model ConsentRecord {
   @@map("consent_records")
 }
 
-/// Identitas akun global pemilik/manajer: Google (googleSub) dan/atau username/email + password.
-model GoogleIdentity {
+/// Identitas akun global pemilik/manajer: email + password (username lama tetap boleh dipakai login).
+model AccountIdentity {
   id                     String         @id @default(uuid()) @db.Uuid
-  googleSub              String?        @unique @map("google_sub") @db.VarChar(255)
   email                  String         @db.VarChar(200)
   emailVerified          Boolean        @map("email_verified")
   name                   String         @db.VarChar(200)
@@ -1601,7 +1582,7 @@ model GoogleIdentity {
   lastLoginAt            DateTime       @default(now()) @map("last_login_at") @db.Timestamptz(3)
   accountTokens          AccountToken[]
 
-  @@map("google_identities")
+  @@map("account_identities")
 }
 
 model AccountToken {
@@ -1613,14 +1594,14 @@ model AccountToken {
   expiresAt  DateTime       @map("expires_at") @db.Timestamptz(3)
   usedAt     DateTime?      @map("used_at") @db.Timestamptz(3)
   createdAt  DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
-  identity   GoogleIdentity @relation(fields: [identityId], references: [id], onDelete: Cascade)
+  identity   AccountIdentity @relation(fields: [identityId], references: [id], onDelete: Cascade)
 
   @@index([identityId])
   @@index([expiresAt])
   @@map("account_tokens")
 }
 
-model StaffGoogleIdentity {
+model StaffIdentity {
   id         String   @id @default(uuid()) @db.Uuid
   tenantId   String   @map("tenant_id") @db.Uuid
   staffId    String   @unique @map("staff_id") @db.Uuid
@@ -1630,25 +1611,7 @@ model StaffGoogleIdentity {
   @@unique([identityId, staffId])
   @@index([tenantId])
   @@index([staffId])
-  @@map("staff_google_identities")
-}
-
-model StaffInvitation {
-  id               String    @id @default(uuid()) @db.Uuid
-  tenantId         String    @map("tenant_id") @db.Uuid
-  staffId          String    @map("staff_id") @db.Uuid
-  email            String    @db.VarChar(200)
-  role             StaffRole
-  tokenHash        String    @unique @map("token_hash") @db.VarChar(64)
-  createdByStaffId String    @map("created_by_staff_id") @db.Uuid
-  expiresAt        DateTime  @map("expires_at") @db.Timestamptz(3)
-  usedAt           DateTime? @map("used_at") @db.Timestamptz(3)
-  revokedAt        DateTime? @map("revoked_at") @db.Timestamptz(3)
-  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
-
-  @@index([tenantId])
-  @@index([staffId])
-  @@map("staff_invitations")
+  @@map("staff_identities")
 }
 
 model HandoffCode {

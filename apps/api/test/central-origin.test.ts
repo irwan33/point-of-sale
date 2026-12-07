@@ -6,29 +6,22 @@ import { prismaAdmin } from '../src/lib/prisma';
 
 type TestApp = Awaited<ReturnType<typeof buildApp>>;
 const CENTRAL_ORIGIN = 'http://localhost:3000';
-const INVITATION = 'A'.repeat(43);
 let ip = 0;
 
-// Semua endpoint pusat yang mengubah data: /daftar/usaha, /pilih-tenant, dan /undangan (Konfirmasi -> start INVITE).
+// Endpoint pusat yang mengubah data: /daftar/usaha dan /pilih-tenant.
 const endpoints = [
   {
-    name: 'POST /public/register/google (/daftar/usaha)',
-    request: { method: 'POST', url: '/api/v1/public/register/google', payload: { name: 'Origin Null' } },
+    name: 'POST /public/register (/daftar/usaha)',
+    request: { method: 'POST', url: '/api/v1/public/register', payload: { name: 'Origin Null' } },
   },
   {
-    name: 'POST /auth/google/select-tenant (/pilih-tenant)',
+    name: 'POST /auth/select-tenant (/pilih-tenant)',
     request: {
       method: 'POST',
-      url: '/api/v1/auth/google/select-tenant',
+      url: '/api/v1/auth/select-tenant',
       payload: { tenant: 'kopisore', staffId: '00000000-0000-4000-8000-000000000000', pin: '7395' },
     },
   },
-  {
-    name: 'GET /auth/google/start?mode=INVITE (/undangan)',
-    request: { method: 'GET', url: `/api/v1/auth/google/start?mode=INVITE&invitation=${INVITATION}` },
-  },
-  { name: 'GET /auth/google/start?mode=LOGIN', request: { method: 'GET', url: '/api/v1/auth/google/start?mode=LOGIN' } },
-  { name: 'GET /auth/google/start?mode=REGISTER', request: { method: 'GET', url: '/api/v1/auth/google/start?mode=REGISTER' } },
 ] as const;
 
 describe('pemeriksaan Origin di app pusat', () => {
@@ -49,11 +42,11 @@ describe('pemeriksaan Origin di app pusat', () => {
   }
 
   it.each(endpoints)('menolak Origin: null pada $name tanpa efek samping', async (endpoint) => {
-    const before = await prismaAdmin.oAuthTransaction.count();
+    const before = await prismaAdmin.handoffCode.count();
     const response = await send(endpoint, 'null');
     expect(response.statusCode).toBe(403);
     expect(response.headers['set-cookie']).toBeUndefined();
-    expect(await prismaAdmin.oAuthTransaction.count()).toBe(before);
+    expect(await prismaAdmin.handoffCode.count()).toBe(before);
   });
 
   it.each(endpoints)('Origin pusat lolos pemeriksaan Origin pada $name (kontrol)', async (endpoint) => {
@@ -63,7 +56,7 @@ describe('pemeriksaan Origin di app pusat', () => {
   it('Origin: null di /pilih-tenant ditolak 403 juga untuk navigasi browser, tanpa redirect sesi', async () => {
     const response = await app.inject({
       method: 'POST',
-      url: '/api/v1/auth/google/select-tenant',
+      url: '/api/v1/auth/select-tenant',
       headers: { host: 'localhost', origin: 'null', accept: 'text/html' },
       payload: { tenant: 'kopisore', staffId: '00000000-0000-4000-8000-000000000000', pin: '7395' },
     });

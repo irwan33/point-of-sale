@@ -26,7 +26,7 @@ describe('halaman /daftar/usaha', () => {
     expect(screen.getByTestId('draft-missing').textContent).toContain('kedaluwarsa');
   });
 
-  it('menampilkan formulir dengan email Google, versi dokumen, dan CAPTCHA palsu', async () => {
+  it('menampilkan formulir dengan email akun, versi dokumen, dan CAPTCHA palsu', async () => {
     process.env.SELF_SIGNUP_ENABLED = 'true';
     process.env.FAKE_CAPTCHA = 'true';
     centralApi.mockResolvedValue({ status: 200, data: { email: 'pemilik@example.com' } });

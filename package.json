@@ -29,7 +29,7 @@
     "test:e2e": "playwright test",
     "test:e2e:headed": "playwright test --headed",
     "test:routing": "node scripts/verify-routing.mjs",
-    "test:e2e:google": "playwright test --config playwright.google.config.ts"
+    "test:e2e:auth": "playwright test --config playwright.auth.config.ts"
   },
   "devDependencies": {
     "@playwright/test": "1.49.1",

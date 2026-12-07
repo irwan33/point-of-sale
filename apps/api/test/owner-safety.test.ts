@@ -28,8 +28,8 @@ describe('minimal satu OWNER aktif per tenant', () => {
   });
 
   afterAll(async () => {
-    await prismaAdmin.staffGoogleIdentity.deleteMany({ where: { tenantId: { in: tenantIds } } });
-    await prismaAdmin.googleIdentity.deleteMany({ where: { id: { in: identityIds } } });
+    await prismaAdmin.staffIdentity.deleteMany({ where: { tenantId: { in: tenantIds } } });
+    await prismaAdmin.accountIdentity.deleteMany({ where: { id: { in: identityIds } } });
     await prismaAdmin.tenant.deleteMany({ where: { id: { in: tenantIds } } });
     await app.close();
   });
@@ -91,25 +91,6 @@ describe('minimal satu OWNER aktif per tenant', () => {
     const response = await patch(slug, owner, `/api/v1/staff/${owner.id}/status`, { isActive: false });
     expect(response.statusCode).toBe(409);
     expect(await activeOwners(owner.tenantId)).toBe(1);
-  });
-
-  it('menolak melepas tautan Google terakhir dari OWNER aktif terakhir', async () => {
-    const { slug, owners } = await tenantWithOwners(1);
-    const [owner] = owners as [StaffRow];
-    const identity = await prismaAdmin.googleIdentity.create({
-      data: { googleSub: `owner-safety-${owner.id}`, email: `os-${owner.id}@example.com`, emailVerified: true, name: 'OS' },
-    });
-    identityIds.push(identity.id);
-    await prismaAdmin.staffGoogleIdentity.create({
-      data: { tenantId: owner.tenantId, staffId: owner.id, identityId: identity.id },
-    });
-    const response = await app.inject({
-      method: 'DELETE',
-      url: `/api/v1/staff/${owner.id}/google-identity`,
-      headers: { host: `${slug}.localhost`, authorization: bearer(owner) },
-    });
-    expect(response.statusCode).toBe(409);
-    expect(await prismaAdmin.staffGoogleIdentity.count({ where: { staffId: owner.id } })).toBe(1);
   });
 
   it('menurunkan satu dari dua OWNER sebagai kontrol positif', async () => {

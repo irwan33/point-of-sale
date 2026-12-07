@@ -17,7 +17,7 @@ describe('halaman /pilih-tenant', () => {
   it('menampilkan usaha dengan peran dan jumlah outlet dari API pemilih', async () => {
     centralApi.mockResolvedValue({ status: 200, data: { email: 'pemilik@example.com', tenants } });
     render(await PilihTenantPage({}));
-    expect(centralApi).toHaveBeenCalledWith('/auth/google/tenants');
+    expect(centralApi).toHaveBeenCalledWith('/auth/tenants');
     expect(screen.getByTestId('tenant-kopisore').textContent).toContain('Kopi Sore');
     expect(screen.getByTestId('tenant-kopisore').textContent).toContain('Pemilik · 3 outlet');
     expect(screen.getByTestId('tenant-roti').textContent).toContain('Manajer · 1 outlet');

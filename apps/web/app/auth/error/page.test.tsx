@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import AuthErrorPage from './page';
@@ -11,9 +11,6 @@ async function renderPage(code?: string) {
 
 describe('halaman galat login', () => {
   it.each([
-    ['akun_belum_terdaftar', 'Akun belum terdaftar', 'belum terhubung ke usaha'],
-    ['email_belum_terverifikasi', 'Email belum terverifikasi', 'Verifikasi email di Google'],
-    ['login_dibatalkan', 'Login dibatalkan', 'membatalkan proses masuk'],
     ['sesi_kedaluwarsa', 'Sesi kedaluwarsa', 'Mulai lagi proses masuk'],
     ['tautan_tidak_valid', 'Tautan tidak valid', 'Minta tautan baru'],
     ['terlalu_banyak_percobaan', 'Terlalu banyak percobaan', 'Tunggu beberapa menit'],
@@ -33,26 +30,9 @@ describe('halaman galat login', () => {
   );
 });
 
-describe('tombol Google', () => {
-  it('mengikuti panduan merek Google tema terang', async () => {
+describe('tautan masuk', () => {
+  it('mengarah ke halaman masuk email', async () => {
     await renderPage('sesi_kedaluwarsa');
-    const button = screen.getByTestId('google-button');
-    expect(button.getAttribute('href')).toBe('/api/v1/auth/google/start?mode=LOGIN');
-    expect(button.textContent).toBe('Masuk dengan Google');
-    expect(button.style.background).toBe('rgb(255, 255, 255)');
-    expect(button.style.border).toBe('1px solid rgb(116, 119, 117)');
-    expect(button.style.color).toBe('rgb(31, 31, 31)');
-    expect(button.style.height).toBe('40px');
-    expect(button.style.borderRadius).toBe('4px');
-    expect(button.style.fontWeight).toBe('500');
-    expect(button.style.fontSize).toBe('14px');
-    const logo = within(button).getByTestId('google-logo');
-    expect(logo.getAttribute('aria-hidden')).toBe('true');
-    expect([...logo.querySelectorAll('path')].map((path) => path.getAttribute('fill'))).toEqual([
-      '#EA4335',
-      '#4285F4',
-      '#FBBC05',
-      '#34A853',
-    ]);
+    expect(screen.getByTestId('auth-error-login').getAttribute('href')).toBe('/masuk');
   });
 });

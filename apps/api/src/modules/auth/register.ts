@@ -83,8 +83,8 @@ function isTenantSlugConflict(error: unknown): boolean {
 const slugAttempts = new Map<string, { count: number; resetAt: number }>();
 const slugQuerySchema = z.object({ slug: z.string().max(100) });
 
-export async function googleRegisterRoutes(app: AppInstance): Promise<void> {
-  // Draf aktif dari cookie host-only untuk halaman /daftar/usaha (email Google yang akan menjadi OWNER).
+export async function signupRoutes(app: AppInstance): Promise<void> {
+  // Draf aktif dari cookie host-only untuk halaman /daftar/usaha (email akun yang akan menjadi OWNER).
   app.get('/public/register/draft', async (request, reply) => {
     if (!getEnv().SELF_SIGNUP_ENABLED) throw notFound('Pendaftaran mandiri tidak tersedia.');
     reply.header('cache-control', 'no-store');
@@ -124,7 +124,7 @@ export async function googleRegisterRoutes(app: AppInstance): Promise<void> {
     return success(taken ? { available: false, reason: 'taken' } : { available: true });
   });
 
-  // Langkah 1 pendaftaran tanpa Google: username + email + password -> draf -> /daftar/usaha (langkah sama dengan Google).
+  // Langkah 1 pendaftaran: username + email + password -> draf -> /daftar/usaha.
   app.post(
     '/public/register/password',
     { schema: { tags: ['Public'], summary: 'Daftar akun username/email + password' }, bodyLimit: 2048 },
@@ -140,10 +140,10 @@ export async function googleRegisterRoutes(app: AppInstance): Promise<void> {
       }
       assertRateLimit(accountAttempts, request.ip);
       const { username, email, password } = parsed.data;
-      // Satu orang satu akun: email yang sudah dipakai identitas mana pun (Google atau password) ditolak.
+      // Satu orang satu akun: email yang sudah dipakai identitas mana pun ditolak.
       const [usernameTaken, emailTaken] = await Promise.all([
-        prismaAdmin.googleIdentity.count({ where: { username } }),
-        prismaAdmin.googleIdentity.count({ where: { email: { equals: email, mode: 'insensitive' } } }),
+        prismaAdmin.accountIdentity.count({ where: { username } }),
+        prismaAdmin.accountIdentity.count({ where: { email: { equals: email, mode: 'insensitive' } } }),
       ]);
       if (usernameTaken) throw conflict('Username sudah dipakai.', { field: 'username' });
       if (emailTaken) throw conflict('Email sudah terdaftar. Silakan masuk atau gunakan Lupa password.', { field: 'email' });
@@ -168,7 +168,7 @@ export async function googleRegisterRoutes(app: AppInstance): Promise<void> {
     },
   );
 
-  // Tambah usaha dari pemilih usaha: akun yang sudah masuk (Google atau password) langsung ke langkah data usaha.
+  // Tambah usaha dari pemilih usaha: akun yang sudah masuk langsung ke langkah data usaha.
   app.post(
     '/public/register/add-tenant',
     {
@@ -182,7 +182,7 @@ export async function googleRegisterRoutes(app: AppInstance): Promise<void> {
       if (hasForeignOrigin(request, env.AUTH_CENTRAL_URL)) throw forbidden();
       reply.header('cache-control', 'no-store');
       const identityId = await readTenantPicker(request, env.JWT_SECRET);
-      const identity = identityId ? await prismaAdmin.googleIdentity.findUnique({ where: { id: identityId } }) : null;
+      const identity = identityId ? await prismaAdmin.accountIdentity.findUnique({ where: { id: identityId } }) : null;
       if (!identity) throw unauthorized('Sesi berakhir. Masuk lagi untuk menambah usaha.');
       const draftToken = randomBytes(32).toString('base64url');
       const issuedAt = new Date();
@@ -190,7 +190,6 @@ export async function googleRegisterRoutes(app: AppInstance): Promise<void> {
         data: {
           tokenHash: createHash('sha256').update(draftToken).digest('hex'),
           email: identity.email,
-          googleSub: identity.googleSub,
           data: { identityId: identity.id },
           createdAt: issuedAt,
           expiresAt: new Date(issuedAt.getTime() + REGISTRATION_DRAFT_COOKIE_SECONDS * 1000),
@@ -205,8 +204,8 @@ export async function googleRegisterRoutes(app: AppInstance): Promise<void> {
   );
 
   app.post(
-    '/public/register/google',
-    { schema: { tags: ['Public'], summary: 'Daftar tenant dengan Google' }, bodyLimit: 16 * 1024 },
+    '/public/register',
+    { schema: { tags: ['Public'], summary: 'Buat usaha dari draf pendaftaran' }, bodyLimit: 16 * 1024 },
     async (request, reply) => {
       if (!getEnv().SELF_SIGNUP_ENABLED) throw notFound('Pendaftaran mandiri tidak tersedia.');
       if (hasForeignOrigin(request, getEnv().AUTH_CENTRAL_URL)) throw forbidden();
@@ -268,9 +267,9 @@ export async function googleRegisterRoutes(app: AppInstance): Promise<void> {
       const identityId = draftData?.identityId;
       const account = identityId ? undefined : draftData?.account;
       if (!identityId && !account) throw badRequest('Identitas pendaftaran tidak ditemukan.');
-      // Nama staf pemilik = nama akun (nama Google atau username), bukan email; kolom staf maksimal 60 karakter.
+      // Nama staf pemilik = nama akun (username atau nama akun), bukan email; kolom staf maksimal 60 karakter.
       const identityName = identityId
-        ? (await prismaAdmin.googleIdentity.findUnique({ where: { id: identityId }, select: { name: true } }))?.name.trim()
+        ? (await prismaAdmin.accountIdentity.findUnique({ where: { id: identityId }, select: { name: true } }))?.name.trim()
         : undefined;
       const ownerName = (account?.username ?? (identityName || draft.email)).slice(0, 60);
 
@@ -325,7 +324,7 @@ export async function googleRegisterRoutes(app: AppInstance): Promise<void> {
           });
           const tenant = provisioning.tenant;
           const ownerIdentity = account
-            ? await tx.googleIdentity.create({
+            ? await tx.accountIdentity.create({
                 data: {
                   email: account.email,
                   emailVerified: false,
@@ -352,7 +351,7 @@ export async function googleRegisterRoutes(app: AppInstance): Promise<void> {
               setupTokenExpiresAt: null,
             },
           });
-          await tx.staffGoogleIdentity.create({
+          await tx.staffIdentity.create({
             data: { tenantId: tenant.id, staffId: provisioning.ownerId, identityId: ownerIdentityId },
           });
           await tx.consentRecord.create({
@@ -370,7 +369,7 @@ export async function googleRegisterRoutes(app: AppInstance): Promise<void> {
           });
           await tx.authEvent.create({
             data: {
-              eventType: account ? 'PASSWORD_REGISTRATION' : 'GOOGLE_REGISTRATION',
+              eventType: account ? 'PASSWORD_REGISTRATION' : 'ADD_TENANT',
               outcome: 'SUCCESS',
               tenantSlug: tenant.slug,
               identityId: ownerIdentityId,
