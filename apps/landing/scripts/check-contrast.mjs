@@ -24,14 +24,15 @@ function colorValue(value) {
   return hex?.[0] ?? null;
 }
 
-const acid = '#d2e823';
-const paper = '#f3efe3';
+// Tema gelap: aksen kuning-hijau tidak boleh menjadi teks di atas warna terang, atau sebaliknya.
+const acid = colorValue(tokens.get('acid') ?? '');
+const text = colorValue(tokens.get('text') ?? '');
 const white = '#ffffff';
 const forbidden = new Set([
-  `${acid}|${paper}`,
+  `${acid}|${text}`,
   `${acid}|${white}`,
   `${white}|${acid}`,
-  `${paper}|${acid}`,
+  `${text}|${acid}`,
 ]);
 
 const violations = [];
@@ -48,10 +49,15 @@ for (const match of source.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
   }
 }
 
+// Pasangan teks/latar yang benar-benar dipakai tema gelap; ambang WCAG AA 4,5:1.
 const requiredPairs = [
+  ['text', 'paper'],
+  ['text', 'paper-split'],
+  ['text', 'card'],
+  ['muted', 'paper'],
+  ['acid', 'paper'],
   ['footer-text', 'ink'],
   ['ink', 'acid'],
-  ['ink', 'card'],
   ['placeholder', 'ink'],
 ];
 for (const [fgName, bgName] of requiredPairs) {
@@ -82,4 +88,4 @@ if (violations.length > 0) {
   process.exit(1);
 }
 
-console.log('Kontras CSS lulus: tidak ada acid sebagai teks di krem/putih atau putih/krem di atas acid.');
+console.log('Kontras CSS lulus: semua pasangan teks/latar tema gelap >= 4.5:1, tanpa aksen di atas warna terang.');

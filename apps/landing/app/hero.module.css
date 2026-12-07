@@ -442,7 +442,8 @@
   align-items: end;
   margin-bottom: clamp(2rem, 5vw, 3.4rem);
 }
-.planGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; align-items: stretch; }
+/* Kartu paket di tengah: kolom selebar kartu, sebanyak jumlah paket. */
+.planGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 24rem)); justify-content: center; gap: 1.2rem; align-items: stretch; }
 .planCard {
   display: flex;
   flex-direction: column;

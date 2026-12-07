@@ -1,4 +1,10 @@
-# UbyKasir Landing Design Specification — Neo-Brutalist Acid
+# UbyKasir Landing Design Specification
+
+## ARAH VISUAL AKTIF (2026-12-07, menang atas bagian di bawah)
+
+Gaya gelap mengikuti referensi pemilik: latar gelap terbelah (panel kiri `--paper-split` 28%, sisanya `--paper`) dengan cahaya hangat; panel kaca hijau zaitun (`--glass`, border kuning-hijau tipis, blur); tombol utama gradasi kuning-hijau (`--cta`), tombol sekunder garis tipis; bola gradasi oranye (`--orange-from` ke `--orange-to`); judul sans tebal besar (Space Grotesk 700, huruf biasa); gambar produk di bingkai lingkaran zaitun tebal; baris angka statistik di panel kaca dengan lencana lingkaran bergaris. Angka statistik wajib dari konfigurasi paket (`@pos/shared`), bukan klaim pemasaran. Token warna di `app/globals.css` (`--ink` tetap warna gelap untuk teks di atas aksen; teks di latar gelap memakai `--text`). Logo navbar `public/brand/uby-kasir-dark-bg.png`. Kartu paket di tengah (kolom 24rem sebanyak jumlah paket). Bagian "Neo-Brutalist Acid" di bawah adalah riwayat: konten dan struktur bagian masih berlaku, gaya visualnya tidak.
+
+## RIWAYAT: Neo-Brutalist Acid
 
 Dokumen ini menjadi acuan semua tugas landing berikutnya di `apps/landing`.
 Spesifikasi ini menggantikan arah visual sebelumnya: krem-terakota dan dark-oranye.
