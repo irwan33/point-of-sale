@@ -38,12 +38,11 @@ export const usernameSchema = z
   .toLowerCase()
   .regex(/^[a-z0-9][a-z0-9._-]{2,39}$/, 'Username 3–40 karakter: huruf kecil, angka, titik, garis bawah, atau strip.');
 
-/** bcrypt hanya memakai 72 byte pertama, jadi batas atas dihitung dalam byte. */
+/** 10-128 karakter tanpa aturan komposisi (NIST 800-63B); password umum ditolak di server. */
 export const passwordSchema = z
   .string()
   .min(10, 'Password minimal 10 karakter.')
-  .refine((value) => new TextEncoder().encode(value).length <= 72, 'Password maksimal 72 byte.')
-  .refine((value) => /[A-Za-z]/.test(value) && /\d/.test(value), 'Password harus memuat huruf dan angka.');
+  .max(128, 'Password maksimal 128 karakter.');
 
 export const passwordLoginSchema = z
   .object({
@@ -58,12 +57,15 @@ export const resetPasswordSchema = z
   .object({ token: z.string().trim().min(20).max(128), password: passwordSchema })
   .strict();
 
-export const accountTokenSchema = z.object({ token: z.string().trim().min(20).max(128) }).strict();
+export const accountEmailSchema = z.string().trim().toLowerCase().email('Email tidak valid.').max(200);
+export const verificationCodeSchema = z.string().trim().regex(/^\d{6}$/, 'Kode harus 6 digit angka.');
+
+/** Minta kode ke email (verifikasi email akun, lupa password). */
+export const emailCodeRequestSchema = z.object({ email: accountEmailSchema }).strict();
+export const emailCodeConfirmSchema = z.object({ email: accountEmailSchema, code: verificationCodeSchema }).strict();
 
 export const setAccountPasswordSchema = z
   .object({
-    username: usernameSchema.optional(),
-    email: z.string().trim().toLowerCase().email('Email tidak valid.').max(200).optional(),
     currentPassword: z.string().max(200).optional(),
     password: passwordSchema,
   })

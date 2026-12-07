@@ -4,7 +4,7 @@ import { ownerPinSchema, registerAccountSchema, RESERVED_TENANT_SLUGS, SIGNUP_PL
 import { z } from 'zod';
 
 import { getEnv } from '../../env';
-import { hashPassword } from '../../lib/account-password';
+import { assertPasswordAllowed, hashPassword } from '../../lib/account-password';
 import {
   REGISTRATION_DRAFT_COOKIE,
   REGISTRATION_DRAFT_COOKIE_SECONDS,
@@ -26,7 +26,6 @@ import {
 import { buildTenantHandoffUrl } from '../../lib/tenant-url';
 import type { AppInstance } from '../../types';
 
-import { sendVerification } from './password';
 
 const REGISTRATION_WINDOW_MS = 15 * 60_000;
 const REGISTRATION_MAX_ATTEMPTS = 5;
@@ -140,6 +139,7 @@ export async function signupRoutes(app: AppInstance): Promise<void> {
       }
       assertRateLimit(accountAttempts, request.ip);
       const { username, email, password } = parsed.data;
+      assertPasswordAllowed(password);
       // Satu orang satu akun: email yang sudah dipakai identitas mana pun ditolak.
       const [usernameTaken, emailTaken] = await Promise.all([
         prismaAdmin.accountIdentity.count({ where: { username } }),
@@ -378,7 +378,6 @@ export async function signupRoutes(app: AppInstance): Promise<void> {
           });
           return { tenant, newAccount: ownerIdentity };
         });
-        if (result.newAccount) await sendVerification(result.newAccount).catch(() => false);
         return redirectToTenant(result.tenant.slug);
       } catch (error) {
         if (isTenantSlugConflict(error)) throw conflict('Slug tenant sudah digunakan.', { field: 'slug' });

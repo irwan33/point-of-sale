@@ -80,7 +80,7 @@ export function RegisterAccount() {
           <Field label="Konfirmasi password" error={errors.confirm}>
             <PasswordInput name="confirm" autoComplete="new-password" value={values.confirm} onChange={set('confirm')} aria-invalid={Boolean(errors.confirm)} />
           </Field>
-          <p className="text-[11px] text-muted">Minimal 10 karakter, berisi huruf dan angka.</p>
+          <p className="text-[11px] text-muted">10-128 karakter. Hindari password yang umum.</p>
           {errors.form && (
             <p role="alert" data-testid="register-error" className="text-center text-[11px] text-out">
               {errors.form}

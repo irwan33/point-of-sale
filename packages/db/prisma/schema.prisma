@@ -1570,7 +1570,7 @@ model ConsentRecord {
 /// Identitas akun global pemilik/manajer: email + password (username lama tetap boleh dipakai login).
 model AccountIdentity {
   id                     String         @id @default(uuid()) @db.Uuid
-  email                  String         @db.VarChar(200)
+  email                  String         @unique @db.VarChar(200)
   emailVerified          Boolean        @map("email_verified")
   name                   String         @db.VarChar(200)
   username               String?        @unique @db.VarChar(40)

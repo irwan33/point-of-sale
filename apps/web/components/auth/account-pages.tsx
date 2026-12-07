@@ -111,7 +111,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
         </p>
       ) : (
         <form className="space-y-3" onSubmit={onSubmit} noValidate>
-          <Field label="Password baru" hint="Minimal 10 karakter, memuat huruf dan angka." error={error}>
+          <Field label="Password baru" hint="10-128 karakter. Hindari password yang umum." error={error}>
             <PasswordInput name="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} />
           </Field>
           <Field label="Konfirmasi password baru">
@@ -121,46 +121,6 @@ export function ResetPasswordForm({ token }: { token: string }) {
             {submitting ? 'Menyimpan…' : 'Simpan password'}
           </Button>
         </form>
-      )}
-      {BACK}
-    </Card>
-  );
-}
-
-/** Verifikasi dijalankan lewat tombol (POST), bukan saat halaman dibuka, agar pemindai tautan email tidak memakai token. */
-export function VerifyEmail({ token }: { token: string }) {
-  const [state, setState] = useState<'idle' | 'loading' | 'done' | 'error'>('idle');
-  const [message, setMessage] = useState('');
-
-  async function verify() {
-    setState('loading');
-    try {
-      const result = await postJson('/api/v1/auth/email/verify', { token });
-      setState(result.ok ? 'done' : 'error');
-      setMessage(result.message ?? '');
-    } catch {
-      setState('error');
-      setMessage('Tidak dapat menghubungi server. Coba lagi.');
-    }
-  }
-
-  return (
-    <Card title="Verifikasi email">
-      {state === 'done' ? (
-        <p role="status" data-testid="verify-done" className="text-center text-[12px] text-muted">
-          Email terverifikasi. Sekarang Anda bisa masuk dengan email dan memakai lupa password.
-        </p>
-      ) : (
-        <>
-          {state === 'error' && (
-            <p role="alert" className="mb-3 text-center text-[11px] text-out">
-              {message || 'Verifikasi gagal.'}
-            </p>
-          )}
-          <Button variant="dark" className="w-full" onClick={() => void verify()} disabled={state === 'loading'} data-testid="verify-button">
-            {state === 'loading' ? 'Memverifikasi…' : 'Verifikasi email saya'}
-          </Button>
-        </>
       )}
       {BACK}
     </Card>

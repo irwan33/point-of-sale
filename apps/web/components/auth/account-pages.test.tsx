@@ -2,7 +2,7 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { ForgotPasswordForm, ResetPasswordForm, VerifyEmail } from './account-pages';
+import { ForgotPasswordForm, ResetPasswordForm } from './account-pages';
 
 const fetchMock = vi.fn();
 const json = (status: number, body: unknown) => Promise.resolve({ ok: status < 400, status, json: async () => body });
@@ -56,11 +56,4 @@ describe('halaman akun', () => {
     expect(JSON.parse(fetchMock.mock.calls[0]![1].body)).toEqual({ token: 't'.repeat(43), password: 'password-baru-2027' });
   });
 
-  it('verifikasi email tidak memanggil server sebelum tombol ditekan', async () => {
-    fetchMock.mockReturnValue(json(200, { data: { verified: true } }));
-    render(<VerifyEmail token={'v'.repeat(43)} />);
-    expect(fetchMock).not.toHaveBeenCalled();
-    await userEvent.click(screen.getByTestId('verify-button'));
-    await waitFor(() => expect(screen.getByTestId('verify-done')).toBeTruthy());
-  });
 });

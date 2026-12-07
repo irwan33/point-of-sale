@@ -5,7 +5,6 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app';
 import { getEnv, resetEnvCache } from '../src/env';
 import { signTenantPicker, TENANT_PICKER_COOKIE } from '../src/lib/browser-auth';
-import { fakeOutbox } from '../src/lib/email';
 import { prismaAdmin } from '../src/lib/prisma';
 
 type TestApp = Awaited<ReturnType<typeof buildApp>>;
@@ -81,7 +80,7 @@ describe('pendaftaran usaha dengan username/email + password', () => {
     expect(step1.json().data.redirectUrl).toBe('/daftar/usaha');
     const cookie = (step1.headers['set-cookie'] as string).split(';')[0]!;
     expect(cookie).toMatch(/^registration_draft=/);
-    // Belum ada identitas; draf hanya menyimpan hash bcrypt, bukan password.
+    // Belum ada identitas; draf hanya menyimpan hash argon2id, bukan password.
     expect(await prismaAdmin.accountIdentity.count({ where: { username: data.username } })).toBe(0);
     const draft = await prismaAdmin.registrationDraft.findFirstOrThrow({ where: { email: data.email } });
     expect(JSON.stringify(draft.data)).not.toContain(PASSWORD);
@@ -96,13 +95,12 @@ describe('pendaftaran usaha dengan username/email + password', () => {
 
     const identity = await prismaAdmin.accountIdentity.findUniqueOrThrow({ where: { username: data.username } });
     expect(identity).toMatchObject({ email: data.email, emailVerified: false });
-    expect(identity.passwordHash).toMatch(/^\$2[aby]\$12\$/);
+    expect(identity.passwordHash).toMatch(/^\$argon2id\$/);
     const tenant = await prismaAdmin.tenant.findUniqueOrThrow({ where: { slug } });
     const link = await prismaAdmin.staffIdentity.findFirstOrThrow({ where: { tenantId: tenant.id } });
     expect(link.identityId).toBe(identity.id);
     expect((await prismaAdmin.staff.findUniqueOrThrow({ where: { id: link.staffId } })).role).toBe('OWNER');
     expect((await prismaAdmin.registrationDraft.findUniqueOrThrow({ where: { id: draft.id } })).data).toEqual({ identityId: identity.id });
-    expect(fakeOutbox().at(-1)).toMatchObject({ to: data.email, subject: 'Verifikasi email akun LOKA' });
 
     // Kirim ulang langkah 2 (mis. klik ganda) memulihkan handoff yang sama, tanpa tenant atau identitas ganda.
     const replay = await post('/api/v1/public/register', { ...business(slug), draftToken: cookie.split('=')[1] });
@@ -118,7 +116,7 @@ describe('pendaftaran usaha dengan username/email + password', () => {
   it('username atau email yang sudah dipakai ditolak per kolom', async () => {
     const taken = account();
     await prismaAdmin.accountIdentity.create({
-      data: { email: taken.email.toUpperCase(), emailVerified: true, name: 'G', username: taken.username },
+      data: { email: taken.email.toLowerCase(), emailVerified: true, name: 'G', username: taken.username },
     });
     const byUsername = await post('/api/v1/public/register/password', { ...account(), username: taken.username });
     expect(byUsername.statusCode).toBe(409);

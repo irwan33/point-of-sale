@@ -1,16 +1,13 @@
 import { createHash, randomBytes } from 'node:crypto';
 
-import { Prisma } from '@pos/db';
 import {
-  accountTokenSchema,
   forgotPasswordSchema,
   passwordLoginSchema,
   resetPasswordSchema,
-  setAccountPasswordSchema,
 } from '@pos/shared';
 
 import { getEnv } from '../../env';
-import { hashPassword, passwordLockMinutes, verifyPassword } from '../../lib/account-password';
+import { assertPasswordAllowed, hashPassword, needsRehash, passwordLockMinutes, verifyPassword } from '../../lib/account-password';
 import {
   hasForeignOrigin,
   serializeCentralCookie,
@@ -19,31 +16,21 @@ import {
   TENANT_PICKER_TTL_SECONDS,
 } from '../../lib/browser-auth';
 import { createEmailSender } from '../../lib/email';
-import { AppError, badRequest, conflict, forbidden, unauthorized } from '../../lib/errors';
+import { badRequest, forbidden, unauthorized } from '../../lib/errors';
 import { success } from '../../lib/http';
 import { prismaAdmin } from '../../lib/prisma';
 import { cookiesAreSecure } from '../../lib/session-cookies';
-import { revokeStaffSessions, writeStaffAudit } from '../../lib/staff-sessions';
+import { revokeStaffSessions } from '../../lib/staff-sessions';
 import { getTenantContext } from '../../lib/tenant-context';
 import type { AppInstance } from '../../types';
 
 const RESET_TTL_MS = 30 * 60_000;
-const VERIFY_TTL_MS = 24 * 60 * 60_000;
 const LOGIN_FAILED = 'Username/email atau password salah.';
 
-type TokenPurpose = 'PASSWORD_RESET' | 'EMAIL_VERIFY';
+type TokenPurpose = 'PASSWORD_RESET';
 
 function hashToken(token: string): string {
   return createHash('sha256').update(token).digest('hex');
-}
-
-function emailUnavailable(): AppError {
-  return new AppError('EMAIL_UNAVAILABLE', 'Pengiriman email belum tersedia. Hubungi admin LOKA.', 503);
-}
-
-function uniqueTarget(error: unknown): string {
-  if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== 'P2002') return '';
-  return JSON.stringify(error.meta?.target ?? '');
 }
 
 /** Token akun sekali pakai: acak 256-bit di tautan, hanya hash di database; token lama dengan tujuan sama dibatalkan. */
@@ -62,24 +49,11 @@ async function issueAccountToken(identity: { id: string; email: string }, purpos
         tokenHash: hashToken(token),
         email: identity.email.toLowerCase(),
         createdAt: now,
-        expiresAt: new Date(now.getTime() + (purpose === 'PASSWORD_RESET' ? RESET_TTL_MS : VERIFY_TTL_MS)),
+        expiresAt: new Date(now.getTime() + RESET_TTL_MS),
       },
     }),
   ]);
   return token;
-}
-
-export async function sendVerification(identity: { id: string; email: string }): Promise<boolean> {
-  const env = getEnv();
-  const sender = createEmailSender(env);
-  const token = await issueAccountToken(identity, 'EMAIL_VERIFY');
-  const link = new URL(`/verifikasi-email/${token}`, env.AUTH_CENTRAL_URL);
-  await sender.send({
-    to: identity.email,
-    subject: 'Verifikasi email akun LOKA',
-    text: `Buka tautan ini untuk memverifikasi email akun Anda (berlaku 24 jam):\n${link.toString()}`,
-  });
-  return true;
 }
 
 /** Klaim token (sekali pakai, belum kedaluwarsa, email identitas belum berubah sejak token dibuat). */
@@ -146,7 +120,13 @@ export async function passwordAuthRoutes(app: AppInstance): Promise<void> {
     }
     await prismaAdmin.accountIdentity.update({
       where: { id: identity.id },
-      data: { failedPasswordAttempts: 0, passwordLockedUntil: null, lastLoginAt: now },
+      data: {
+        failedPasswordAttempts: 0,
+        passwordLockedUntil: null,
+        lastLoginAt: now,
+        // Hash bcrypt lama diganti argon2id saat login berhasil.
+        ...(needsRehash(identity.passwordHash) ? { passwordHash: await hashPassword(parsed.data.password) } : {}),
+      },
     });
     await prismaAdmin.authEvent.create({
       data: { eventType: 'PASSWORD_LOGIN', outcome: 'SUCCESS', identityId: identity.id },
@@ -199,6 +179,7 @@ export async function passwordAuthRoutes(app: AppInstance): Promise<void> {
       const issue = parsed.error.issues[0];
       throw badRequest(issue?.path[0] === 'password' ? issue.message : 'Tautan tidak valid.', { field: issue?.path[0] });
     }
+    assertPasswordAllowed(parsed.data.password);
     const passwordHash = await hashPassword(parsed.data.password);
     const identity = await claimAccountToken(parsed.data.token, 'PASSWORD_RESET');
     if (!identity) throw badRequest('Tautan atur ulang password tidak valid, sudah dipakai, atau kedaluwarsa.', { field: 'token' });
@@ -218,116 +199,5 @@ export async function passwordAuthRoutes(app: AppInstance): Promise<void> {
       await tx.authEvent.create({ data: { eventType: 'PASSWORD_RESET', outcome: 'SUCCESS', identityId: identity.id } });
     });
     return success({ reset: true });
-  });
-
-  app.post('/auth/email/verify', { config: authRateLimit, bodyLimit: 1024 }, async (request, reply) => {
-    reply.header('cache-control', 'no-store');
-    reply.header('referrer-policy', 'no-referrer');
-    assertCentral(request);
-    const parsed = accountTokenSchema.safeParse(request.body);
-    if (!parsed.success) throw badRequest('Tautan verifikasi tidak valid.');
-    const identity = await claimAccountToken(parsed.data.token, 'EMAIL_VERIFY');
-    if (!identity) throw badRequest('Tautan verifikasi tidak valid, sudah dipakai, atau kedaluwarsa.');
-    await prismaAdmin.accountIdentity.update({ where: { id: identity.id }, data: { emailVerified: true } });
-    return success({ verified: true });
-  });
-
-  async function accountFor(user: { sub: string; tenantId: string; role: string }) {
-    if (user.role !== 'OWNER' && user.role !== 'MANAGER') throw forbidden('Akun login hanya untuk pemilik dan manajer.');
-    const link = await prismaAdmin.staffIdentity.findFirst({
-      where: { staffId: user.sub, tenantId: user.tenantId },
-      select: { identityId: true },
-    });
-    return link ? prismaAdmin.accountIdentity.findUnique({ where: { id: link.identityId } }) : null;
-  }
-
-  app.get('/auth/me/account', { preHandler: [app.authenticate] }, async (request, reply) => {
-    reply.header('cache-control', 'no-store');
-    const identity = await accountFor(request.user);
-    return success({
-      linked: Boolean(identity),
-      username: identity?.username ?? null,
-      email: identity?.email ?? null,
-      emailVerified: identity?.emailVerified ?? false,
-      hasPassword: Boolean(identity?.passwordHash),
-    });
-  });
-
-  // Mengatur username + password pada identitas staf yang login. Tanpa identitas: membuat akun baru (email belum terverifikasi).
-  app.post('/auth/me/password', { preHandler: [app.authenticate], config: authRateLimit, bodyLimit: 2048 }, async (request, reply) => {
-    reply.header('cache-control', 'no-store');
-    const parsed = setAccountPasswordSchema.safeParse(request.body);
-    if (!parsed.success) {
-      const issue = parsed.error.issues[0];
-      throw badRequest(issue?.message ?? 'Data tidak valid.', { field: issue?.path[0] });
-    }
-    const user = request.user;
-    const identity = await accountFor(user);
-    const body = parsed.data;
-    if (identity?.passwordHash) {
-      // Mengganti password lama wajib membuktikan password saat ini.
-      if (!body.currentPassword || !(await verifyPassword(body.currentPassword, identity.passwordHash))) {
-        throw badRequest('Password saat ini salah.', { field: 'currentPassword' });
-      }
-    }
-    if (!identity && (!body.email || !body.username)) {
-      throw badRequest('Username dan email wajib diisi untuk membuat akun.', { field: !body.username ? 'username' : 'email' });
-    }
-    const passwordHash = await hashPassword(body.password);
-    const now = new Date();
-    let saved;
-    try {
-      saved = await prismaAdmin.$transaction(async (tx) => {
-        const staff = await tx.staff.findFirstOrThrow({ where: { id: user.sub, tenantId: user.tenantId } });
-        const result = identity
-          ? await tx.accountIdentity.update({
-              where: { id: identity.id },
-              data: {
-                ...(body.username ? { username: body.username } : {}),
-                passwordHash,
-                passwordUpdatedAt: now,
-                failedPasswordAttempts: 0,
-                passwordLockedUntil: null,
-              },
-            })
-          : await tx.accountIdentity.create({
-              data: {
-                email: body.email!,
-                emailVerified: false,
-                name: staff.name,
-                username: body.username!,
-                passwordHash,
-                passwordUpdatedAt: now,
-              },
-            });
-        if (!identity) {
-          await tx.staffIdentity.create({ data: { tenantId: staff.tenantId, staffId: staff.id, identityId: result.id } });
-        }
-        await writeStaffAudit(tx, {
-          tenantId: staff.tenantId,
-          staffId: staff.id,
-          actor: { id: staff.id, name: staff.name },
-          action: identity?.passwordHash ? 'ACCOUNT_PASSWORD_CHANGED' : 'ACCOUNT_PASSWORD_SET',
-          metadata: { identityId: result.id },
-        });
-        return result;
-      });
-    } catch (error) {
-      const target = uniqueTarget(error);
-      if (target.includes('username')) throw conflict('Username sudah dipakai.', { field: 'username' });
-      if (target) throw conflict('Email sudah dipakai akun lain.', { field: 'email' });
-      throw error;
-    }
-    const verificationSent = saved.emailVerified ? false : await sendVerification(saved);
-    return success({ username: saved.username, email: saved.email, emailVerified: saved.emailVerified, verificationSent });
-  });
-
-  app.post('/auth/me/email/verify', { preHandler: [app.authenticate], config: authRateLimit }, async (request, reply) => {
-    reply.header('cache-control', 'no-store');
-    const identity = await accountFor(request.user);
-    if (!identity) throw badRequest('Akun login belum dibuat.');
-    if (identity.emailVerified) return success({ verificationSent: false });
-    if (!(await sendVerification(identity))) throw emailUnavailable();
-    return success({ verificationSent: true });
   });
 }

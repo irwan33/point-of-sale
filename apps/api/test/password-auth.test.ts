@@ -86,29 +86,69 @@ describe('login username/email + password', () => {
     });
   }
 
-  /** Staf membuat akun password lalu memverifikasi email dari kotak keluar palsu. */
+  const lastCode = (to: string) => fakeOutbox().filter((message) => message.to === to).at(-1)!.text.match(/\b(\d{6})\b/)![1]!;
+  const challenge = (response: { headers: Record<string, unknown> }) =>
+    setCookies(response).find((cookie) => cookie.startsWith('auth_challenge='))!.split(';')[0]!;
+
+  function me(staff: Awaited<ReturnType<typeof manager>>, url: string, body: Record<string, unknown>, cookie?: string) {
+    return app.inject({
+      method: 'POST',
+      url,
+      headers: { host: 'kopisore.localhost', authorization: bearer(staff), ...(cookie ? { cookie } : {}) },
+      payload: body,
+      remoteAddress: `10.89.0.${++ip % 250}`,
+    });
+  }
+
+  /** OWNER/MANAGER lama (PIN) menambah email lewat kode lalu mengatur password; username lama diisi langsung (akun warisan). */
   async function verifiedAccount() {
     const staff = await manager();
     const username = `${PREFIX}${randomUUID().slice(0, 8)}`;
     const email = `${username}@example.com`;
-    const created = await setPassword(staff, { username, email, password: PASSWORD });
-    expect(created.statusCode).toBe(200);
-    const link = fakeOutbox().at(-1)!.text.match(/verifikasi-email\/([A-Za-z0-9_-]+)/)![1]!;
-    expect((await central('/api/v1/auth/email/verify', { token: link })).statusCode).toBe(200);
-    return { staff, username, email };
+    const sent = await me(staff, '/api/v1/auth/me/email/code', { email });
+    expect(sent.statusCode).toBe(200);
+    const confirmed = await me(staff, '/api/v1/auth/me/email/confirm', { email, code: lastCode(email) }, challenge(sent));
+    expect(confirmed.statusCode).toBe(200);
+    expect((await setPassword(staff, { password: PASSWORD })).statusCode).toBe(200);
+    await prismaAdmin.accountIdentity.update({ where: { email }, data: { username } });
+    return { staff: await prismaAdmin.staff.findUniqueOrThrow({ where: { id: staff.id } }), username, email };
   }
 
-  it('membuat akun password untuk staf, menautkannya, dan mengirim verifikasi email', async () => {
+  it('OWNER lama menambah email terverifikasi lewat kode: identitas baru tertaut, kode tidak tersimpan', async () => {
     const staff = await manager();
-    const username = `${PREFIX}${randomUUID().slice(0, 8)}`;
-    const response = await setPassword(staff, { username, email: `${username}@example.com`, password: PASSWORD });
-    expect(response.statusCode).toBe(200);
-    expect(response.json().data).toMatchObject({ username, emailVerified: false, verificationSent: true });
-    const identity = await prismaAdmin.accountIdentity.findUniqueOrThrow({ where: { username } });
-    expect(identity.passwordHash).toMatch(/^\$2[aby]\$12\$/);
-    expect(identity.passwordHash).not.toContain(PASSWORD);
+    const email = `${PREFIX}${randomUUID().slice(0, 8)}@Example.com`;
+    const sent = await me(staff, '/api/v1/auth/me/email/code', { email });
+    expect(sent.statusCode).toBe(200);
+    const code = lastCode(email.toLowerCase());
+    const wrong = await me(staff, '/api/v1/auth/me/email/confirm', { email, code: code === '000000' ? '111111' : '000000' }, challenge(sent));
+    expect(wrong.statusCode).toBe(400);
+    expect(await prismaAdmin.staffIdentity.count({ where: { staffId: staff.id } })).toBe(0);
+    const confirmed = await me(staff, '/api/v1/auth/me/email/confirm', { email, code }, challenge(sent));
+    expect(confirmed.statusCode).toBe(200);
+    const identity = await prismaAdmin.accountIdentity.findUniqueOrThrow({ where: { email: email.toLowerCase() } });
+    expect(identity).toMatchObject({ emailVerified: true, passwordHash: null });
     expect(await prismaAdmin.staffIdentity.count({ where: { staffId: staff.id, identityId: identity.id } })).toBe(1);
-    expect(fakeOutbox().at(-1)!.to).toBe(`${username}@example.com`);
+    expect(JSON.stringify(await prismaAdmin.verificationCode.findMany({ where: { email: email.toLowerCase() } }))).not.toContain(code);
+  });
+
+  it('password disimpan sebagai argon2id; mengganti password menaikkan session_version dan JWT lama ditolak', async () => {
+    const { staff, email } = await verifiedAccount();
+    const identity = await prismaAdmin.accountIdentity.findUniqueOrThrow({ where: { email } });
+    expect(identity.passwordHash).toMatch(/^\$argon2id\$v=19\$m=19456,t=2,p=1\$/);
+    const oldToken = bearer(staff);
+    const changed = await setPassword(staff, { currentPassword: PASSWORD, password: 'password-baru-2027' });
+    expect(changed.statusCode).toBe(200);
+    expect((await prismaAdmin.staff.findUniqueOrThrow({ where: { id: staff.id } })).sessionVersion).toBe(staff.sessionVersion + 1);
+    const after = await app.inject({ method: 'GET', url: '/api/v1/auth/me', headers: { host: 'kopisore.localhost', authorization: oldToken } });
+    expect(after.statusCode).toBe(401);
+  });
+
+  it('hash bcrypt lama tetap bisa login dan diganti argon2id', async () => {
+    const { username, email } = await verifiedAccount();
+    const bcrypt = await import('bcryptjs');
+    await prismaAdmin.accountIdentity.update({ where: { email }, data: { passwordHash: await bcrypt.hash(PASSWORD, 4) } });
+    expect((await central('/api/v1/auth/password/login', { identifier: username, password: PASSWORD })).statusCode).toBe(200);
+    expect((await prismaAdmin.accountIdentity.findUniqueOrThrow({ where: { email } })).passwordHash).toMatch(/^\$argon2id\$/);
   });
 
   it('login dengan username membuka pemilih usaha dengan cookie pemilih', async () => {
@@ -126,15 +166,6 @@ describe('login username/email + password', () => {
   it('login dengan email terverifikasi berhasil', async () => {
     const { email } = await verifiedAccount();
     expect((await central('/api/v1/auth/password/login', { identifier: email, password: PASSWORD })).statusCode).toBe(200);
-  });
-
-  it('login dengan email yang belum terverifikasi ditolak dengan pesan umum', async () => {
-    const staff = await manager();
-    const username = `${PREFIX}${randomUUID().slice(0, 8)}`;
-    await setPassword(staff, { username, email: `${username}@example.com`, password: PASSWORD });
-    const response = await central('/api/v1/auth/password/login', { identifier: `${username}@example.com`, password: PASSWORD });
-    expect(response.statusCode).toBe(401);
-    expect(response.json().error.message).toBe('Username/email atau password salah.');
   });
 
   it('password salah dan akun tidak dikenal membalas pesan yang sama tanpa cookie', async () => {
@@ -181,26 +212,24 @@ describe('login username/email + password', () => {
 
   it.each([
     ['terlalu pendek', 'pendek1'],
-    ['tanpa angka', 'hanyahurufsaja'],
-    ['lebih dari 72 byte', `a1${'é'.repeat(40)}`],
+    ['lebih dari 128 karakter', 'a'.repeat(129)],
+    ['umum (daftar SecLists)', 'Password123'],
   ])('menolak password %s', async (_label, password) => {
-    const staff = await manager();
-    const response = await setPassword(staff, { username: `${PREFIX}${randomUUID().slice(0, 8)}`, email: `${PREFIX}x@example.com`, password });
+    const { staff } = await verifiedAccount();
+    const response = await setPassword(staff, { currentPassword: PASSWORD, password });
     expect(response.statusCode).toBe(400);
     expect(response.json().error.details.field).toBe('password');
   });
 
-  it('menolak username yang sudah dipakai', async () => {
-    const { username } = await verifiedAccount();
-    const other = await manager();
-    const response = await setPassword(other, { username, email: `${PREFIX}${randomUUID().slice(0, 6)}@example.com`, password: PASSWORD });
-    expect(response.statusCode).toBe(409);
-    expect(response.json().error.details.field).toBe('username');
+  it('menerima password panjang tanpa angka atau simbol (tanpa aturan komposisi)', async () => {
+    const { staff } = await verifiedAccount();
+    expect((await setPassword(staff, { currentPassword: PASSWORD, password: 'kuda baterai staples benar' })).statusCode).toBe(200);
   });
 
   it('kasir tidak dapat membuat akun login', async () => {
     const cashier = await manager('CASHIER');
-    expect((await setPassword(cashier, { username: `${PREFIX}kasir`, email: `${PREFIX}kasir@example.com`, password: PASSWORD })).statusCode).toBe(403);
+    expect((await setPassword(cashier, { password: PASSWORD })).statusCode).toBe(403);
+    expect((await me(cashier, '/api/v1/auth/me/email/code', { email: `${PREFIX}kasir@example.com` })).statusCode).toBe(403);
   });
 
   it('lupa password: respons sama untuk email terdaftar atau tidak; tautan mengganti password sekali pakai dan mengakhiri sesi', async () => {
