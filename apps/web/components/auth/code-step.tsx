@@ -7,7 +7,8 @@ export type CodePurpose = 'REGISTER' | 'LOGIN' | 'RESET';
 export type ApiBody = { data?: Record<string, unknown>; error?: { message?: string; details?: { field?: string } } };
 
 const RESEND_SECONDS = 60;
-const ACCENT_BUTTON = 'border-[#2f9a7a] bg-[#2f9a7a] hover:bg-[#277f66] disabled:border-[#e2e2e2] disabled:bg-[#e2e2e2] disabled:text-[#9a9a9a]';
+// !important: Button menggabungkan kelas tanpa tailwind-merge, jadi warna aksen harus mengalahkan varian `dark`.
+const ACCENT_BUTTON = '!border-[#2f9a7a] !bg-[#2f9a7a] hover:!bg-[#277f66] disabled:!border-[#e2e2e2] disabled:!bg-[#e2e2e2] disabled:!text-[#9a9a9a]';
 
 export async function postJson(url: string, payload: unknown): Promise<{ ok: boolean; status: number; body: ApiBody }> {
   const response = await fetch(url, {
@@ -108,7 +109,7 @@ export function CodeStep(props: {
             value={code}
             onChange={(event) => setCode(event.target.value.replace(/\D/g, ''))}
             aria-invalid={Boolean(error)}
-            className="h-12 border-[#2f9a7a] text-[18px] tracking-[0.35em] placeholder:tracking-[0.25em]"
+            className="h-12 !border-[#2f9a7a] text-[18px] tracking-[0.35em] placeholder:tracking-[0.25em]"
           />
           {error && (
             <p role="alert" className="text-[12px] text-out">

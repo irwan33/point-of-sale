@@ -3,11 +3,16 @@ import type { ReactNode } from 'react';
 
 const BENEFITS = ['Trial 14 hari tanpa kartu kredit', 'Masuk aman dengan kode ke email', 'Kasir, stok, dan laporan dalam satu aplikasi'];
 
-function Wordmark({ className }: { className?: string }) {
+/** Logo Uby kasir: varian asli ("Uby" terang) untuk panel hijau, varian hijau untuk kartu putih. */
+function Logo({ onDark, className }: { onDark?: boolean; className?: string }) {
   return (
-    <span className={`font-extrabold tracking-tight ${className ?? ''}`} aria-label="LOKA">
-      loka
-    </span>
+    <img
+      src={onDark ? '/brand/uby-kasir.png' : '/brand/uby-kasir-light-bg.png'}
+      alt="Uby kasir"
+      width={1006}
+      height={498}
+      className={className}
+    />
   );
 }
 
@@ -22,8 +27,7 @@ export function AuthShell({ title, children, footer }: { title: string; children
         <div className="absolute -left-24 -top-24 h-80 w-80 rounded-full bg-white/10" />
         <div className="absolute -bottom-32 right-[-6rem] h-96 w-96 rounded-full bg-white/10" />
         <div className="relative mx-auto w-full max-w-lg">
-          <p className="text-[12px] font-semibold uppercase tracking-[0.2em] text-white/80">aplikasi kasir usaha</p>
-          <Wordmark className="text-[44px] leading-none" />
+          <Logo onDark className="h-auto w-52" />
           <h2 className="mt-10 text-[38px] font-extrabold leading-tight">Kelola usaha lebih rapi, mulai hari ini.</h2>
           <ul className="mt-10 space-y-5">
             {BENEFITS.map((item) => (
@@ -42,7 +46,7 @@ export function AuthShell({ title, children, footer }: { title: string; children
       <section className="flex flex-1 flex-col items-center justify-center px-4 py-10 sm:px-8">
         <div className="w-full max-w-md rounded-2xl bg-surface p-6 shadow-sm ring-1 ring-[#ececea] sm:p-10">
           <div className="mb-6 text-center">
-            <Wordmark className="text-[40px] leading-none text-[#2f9a7a]" />
+            <Logo className="mx-auto h-auto w-40" />
             <h1 className="mt-4 text-[24px] font-bold tracking-tight text-ink">{title}</h1>
           </div>
           {children}
