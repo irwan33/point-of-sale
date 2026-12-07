@@ -1,5 +1,5 @@
 export const heroContent = {
-  brand: 'LOKA',
+  brand: 'UbyKasir',
   brandNote: 'POS & manajemen kafe',
   headerCta: 'Minta demo',
   navLabel: 'Navigasi utama',
@@ -16,23 +16,23 @@ export const heroContent = {
   ],
   eyebrow: 'Untuk pemilik kafe di Indonesia',
   titleLines: ['Kasir yang rapi.', 'Stok yang jelas.', 'Untung yang terbaca.'],
-  lede: 'LOKA menyatukan kasir, inventori, resep, HPP, dan laporan keuangan. Satu alur kerja untuk melihat apa yang terjual, bahan yang terpakai, dan angka yang tersisa.',
+  lede: 'UbyKasir menyatukan kasir, inventori, resep, HPP, dan laporan keuangan. Satu alur kerja untuk melihat apa yang terjual, bahan yang terpakai, dan angka yang tersisa.',
   primaryCta: {
     label: 'Coba trial',
-    href: 'mailto:?subject=Trial%20LOKA',
+    href: 'mailto:?subject=Trial%20UbyKasir',
   },
   secondaryCta: {
     label: 'Minta demo',
-    href: 'mailto:?subject=Demo%20LOKA',
+    href: 'mailto:?subject=Demo%20UbyKasir',
   },
-  meta: ['LOKA untuk kafe di Indonesia.'],
+  meta: ['UbyKasir untuk kafe di Indonesia.'],
   visual: {
     image: '/landing/pos.webp',
-    alt: 'Tampilan kasir LOKA dengan katalog produk, keranjang, dan ringkasan pesanan.',
-    label: 'Tampilan kasir LOKA',
+    alt: 'Tampilan kasir UbyKasir dengan katalog produk, keranjang, dan ringkasan pesanan.',
+    label: 'Tampilan kasir UbyKasir',
     pathLabel: 'Alur kerja',
     path: ['Kasir', 'Inventori', 'Resep & HPP', 'Laporan'],
-    stamp: 'LOKA / POS',
+    stamp: 'UbyKasir / POS',
     caption: 'Dirancang untuk meja kasir dan pemilik yang ingin melihat angka tanpa menunggu tutup buku.',
   },
   masalah: {

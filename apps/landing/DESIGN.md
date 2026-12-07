@@ -1,4 +1,4 @@
-# LOKA Landing Design Specification — Neo-Brutalist Acid
+# UbyKasir Landing Design Specification — Neo-Brutalist Acid
 
 Dokumen ini menjadi acuan semua tugas landing berikutnya di `apps/landing`.
 Spesifikasi ini menggantikan arah visual sebelumnya: krem-terakota dan dark-oranye.
@@ -95,7 +95,7 @@ Hasil hitung kontras:
 
 ### Konsep
 
-Landing LOKA adalah “acid zine untuk operasional kafe”: komposisi neo-brutalis yang tegas, blok warna acid, border hitam, bayangan keras, dan tipografi besar. Kesan utama: cepat, jujur, dan mudah dipindai, bukan dashboard korporat yang lembut.
+Landing UbyKasir adalah “acid zine untuk operasional kafe”: komposisi neo-brutalis yang tegas, blok warna acid, border hitam, bayangan keras, dan tipografi besar. Kesan utama: cepat, jujur, dan mudah dipindai, bukan dashboard korporat yang lembut.
 
 Satu signature moment: marquee manfaat yang dapat dijeda, dipadukan glitch singkat pada judul tampilan. Semua efek lain mendukung hierarki dan tidak boleh mengalahkan keterbacaan.
 

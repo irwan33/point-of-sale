@@ -50,7 +50,7 @@ describe('validasi start produksi', () => {
     CAPTCHA_SECRET: 'secret-turnstile',
     FAKE_EMAIL_SENDER: 'false',
     SMTP_HOST: 'smtp.loka.example',
-    SMTP_FROM: 'LOKA <no-reply@loka.example>',
+    SMTP_FROM: 'UbyKasir <no-reply@loka.example>',
     VERIFICATION_CODE_KEY: 'k'.repeat(32),
   };
   const saved = { ...process.env };

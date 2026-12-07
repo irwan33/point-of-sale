@@ -247,7 +247,7 @@ export function TenantPicker(props: {
                   </div>
                 )}
                 <p className="mt-4 text-center text-[10px] text-faint">
-                  Lupa PIN? Manajer: minta pemilik mengatur ulang PIN di menu Staf. Pemilik: hubungi admin LOKA.
+                  Lupa PIN? Manajer: minta pemilik mengatur ulang PIN di menu Staf. Pemilik: hubungi admin UbyKasir.
                 </p>
               </>
             )}

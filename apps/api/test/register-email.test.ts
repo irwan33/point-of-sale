@@ -125,7 +125,7 @@ describe('pendaftaran usaha dengan email + password + kode (Langkah 1-4)', () =>
     expect(takenRes.json()).toEqual(freshRes.json());
     expect(Object.keys(cookiesOf(takenRes)).sort()).toEqual(Object.keys(cookiesOf(freshRes)).sort());
     const notice = messagesTo(taken.email).at(-1)!;
-    expect(notice.subject).toBe('Email Anda sudah terdaftar di LOKA');
+    expect(notice.subject).toBe('Email Anda sudah terdaftar di UbyKasir');
     expect(notice.text).not.toMatch(/\b\d{6}\b/);
     expect(await prismaAdmin.accountIdentity.count({ where: { email: taken.email } })).toBe(1);
   });

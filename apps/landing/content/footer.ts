@@ -1,5 +1,5 @@
 export const footerContent = {
-  businessName: 'LOKA',
+  businessName: 'UbyKasir',
   tagline: 'POS, stok, resep, HPP, dan laporan keuangan untuk kafe dan F&B.',
   columns: [
     {
@@ -45,11 +45,11 @@ export const footerContent = {
   legal: {
     privacy: {
       title: 'Kebijakan Privasi',
-      body: 'Halaman ini sedang disiapkan. Hubungi kontak LOKA untuk pertanyaan privasi.',
+      body: 'Halaman ini sedang disiapkan. Hubungi kontak UbyKasir untuk pertanyaan privasi.',
     },
     terms: {
       title: 'Syarat Layanan',
-      body: 'Halaman ini sedang disiapkan. Hubungi kontak LOKA untuk pertanyaan layanan.',
+      body: 'Halaman ini sedang disiapkan. Hubungi kontak UbyKasir untuk pertanyaan layanan.',
     },
   },
 } as const;

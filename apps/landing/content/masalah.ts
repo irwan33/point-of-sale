@@ -37,7 +37,7 @@ export const masalahContent = {
   ],
   cta: {
     badge: 'LANJUT',
-    title: 'Lihat cara LOKA menjawabnya',
+    title: 'Lihat cara UbyKasir menjawabnya',
     href: '#fitur',
   },
 } as const;

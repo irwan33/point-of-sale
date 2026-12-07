@@ -60,7 +60,7 @@ export function AuthShell({ title, children, footer }: { title: string; children
             Syarat Layanan
           </Link>
         </nav>
-        <p className="mt-3 text-[12px] text-faint">© {new Date().getFullYear()} LOKA</p>
+        <p className="mt-3 text-[12px] text-faint">© {new Date().getFullYear()} UbyKasir</p>
       </section>
     </main>
   );

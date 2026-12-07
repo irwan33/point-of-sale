@@ -49,9 +49,9 @@ function draftReady(data: unknown): boolean {
 
 export function registeredNotice(centralUrl: string) {
   return {
-    subject: 'Email Anda sudah terdaftar di LOKA',
+    subject: 'Email Anda sudah terdaftar di UbyKasir',
     text: [
-      'Seseorang (mungkin Anda) mencoba mendaftar dengan email ini, tetapi email ini sudah punya akun LOKA.',
+      'Seseorang (mungkin Anda) mencoba mendaftar dengan email ini, tetapi email ini sudah punya akun UbyKasir.',
       `Silakan masuk di ${new URL('/masuk', centralUrl).toString()} atau gunakan "Lupa password" di halaman itu.`,
       'Abaikan email ini bila Anda tidak memintanya.',
     ].join('\n'),

@@ -24,9 +24,9 @@ export async function sendAccountAccessNotice(input: { email: string; tenantName
   const env = getEnv();
   await createEmailSender(env).send({
     to: input.email,
-    subject: `Akses ${input.role === 'OWNER' ? 'pemilik' : 'manajer'} LOKA untuk ${input.tenantName}`,
+    subject: `Akses ${input.role === 'OWNER' ? 'pemilik' : 'manajer'} UbyKasir untuk ${input.tenantName}`,
     text: [
-      `Email ini ditambahkan sebagai ${input.role === 'OWNER' ? 'pemilik' : 'manajer'} usaha "${input.tenantName}" di LOKA.`,
+      `Email ini ditambahkan sebagai ${input.role === 'OWNER' ? 'pemilik' : 'manajer'} usaha "${input.tenantName}" di UbyKasir.`,
       `Untuk masuk pertama kali, buka ${new URL('/lupa-password', env.AUTH_CENTRAL_URL).toString()} dan atur password dengan kode yang dikirim ke email ini.`,
       'Abaikan email ini bila Anda tidak mengenal usaha tersebut.',
     ].join('\n'),

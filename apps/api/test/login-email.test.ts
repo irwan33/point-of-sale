@@ -156,7 +156,7 @@ describe('login email + password + kode, atur password, pemilih usaha, MANAGER',
     expect(missing.statusCode).toBe(known.statusCode);
     expect(missing.json()).toEqual(known.json());
     expect(Object.keys(cookiesOf(missing))).toEqual(Object.keys(cookiesOf(known)));
-    expect(messagesTo(email).at(-1)!.subject).toBe('Kode atur password LOKA');
+    expect(messagesTo(email).at(-1)!.subject).toBe('Kode atur password UbyKasir');
     expect(messagesTo(unknown)).toHaveLength(0);
   });
 

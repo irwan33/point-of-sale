@@ -4,7 +4,7 @@ import type { prismaAdmin } from './prisma';
 
 type Tx = Prisma.TransactionClient;
 
-/** Cabut semua sesi LOKA staf: naikkan session_version, cabut refresh token, batalkan handoff. */
+/** Cabut semua sesi UbyKasir staf: naikkan session_version, cabut refresh token, batalkan handoff. */
 export async function revokeStaffSessions(tx: Tx, staffId: string): Promise<void> {
   const now = new Date();
   await tx.staff.update({ where: { id: staffId }, data: { sessionVersion: { increment: 1 } } });

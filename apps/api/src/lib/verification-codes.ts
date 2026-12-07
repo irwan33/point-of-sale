@@ -18,10 +18,10 @@ export const CHALLENGE_COOKIE_SECONDS = 15 * 60;
 const HOUR_MS = 60 * 60_000;
 
 const SUBJECTS: Record<CodePurpose, string> = {
-  REGISTER: 'Kode verifikasi pendaftaran LOKA',
-  LOGIN: 'Kode masuk LOKA',
-  RESET: 'Kode atur password LOKA',
-  VERIFY_EMAIL: 'Kode verifikasi email LOKA',
+  REGISTER: 'Kode verifikasi pendaftaran UbyKasir',
+  LOGIN: 'Kode masuk UbyKasir',
+  RESET: 'Kode atur password UbyKasir',
+  VERIFY_EMAIL: 'Kode verifikasi email UbyKasir',
 };
 
 export function normalizeEmail(email: string): string {
@@ -47,7 +47,7 @@ function codeText(code: string): string {
     `Kode verifikasi Anda: ${code}`,
     '',
     `Kode berlaku ${CODE_TTL_MS / 60_000} menit dan hanya bisa dipakai sekali.`,
-    'Jangan bagikan kode ini kepada siapa pun, termasuk staf LOKA.',
+    'Jangan bagikan kode ini kepada siapa pun, termasuk staf UbyKasir.',
     'Abaikan email ini bila Anda tidak memintanya.',
   ].join('\n');
 }
