@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { createCaptchaVerifier, TurnstileVerifier } from '../src/lib/captcha';
 import { assertNoFakeProviders, getEnv, resetEnvCache } from '../src/env';
+import { createEmailSender, SmtpEmailSender } from '../src/lib/email';
 
 describe('guard autentikasi produksi', () => {
   it('menolak pengirim email palsu di produksi', () => {
@@ -12,7 +13,14 @@ describe('guard autentikasi produksi', () => {
   it('menolak start aplikasi produksi dengan CAPTCHA palsu atau secret kosong', () => {
     const saved = { ...process.env };
     const boot = (captcha: Record<string, string>) => {
-      process.env = { ...saved, NODE_ENV: 'production', ...captcha };
+      process.env = {
+        ...saved,
+        NODE_ENV: 'production',
+        SMTP_HOST: 'smtp.loka.example',
+        SMTP_FROM: 'no-reply@loka.example',
+        VERIFICATION_CODE_KEY: 'k'.repeat(32),
+        ...captcha,
+      };
       resetEnvCache();
       return () => getEnv();
     };
@@ -41,6 +49,9 @@ describe('validasi start produksi', () => {
     FAKE_CAPTCHA: 'false',
     CAPTCHA_SECRET: 'secret-turnstile',
     FAKE_EMAIL_SENDER: 'false',
+    SMTP_HOST: 'smtp.loka.example',
+    SMTP_FROM: 'LOKA <no-reply@loka.example>',
+    VERIFICATION_CODE_KEY: 'k'.repeat(32),
   };
   const saved = { ...process.env };
   const boot = (overrides: Record<string, string | undefined>) => {
@@ -78,6 +89,22 @@ describe('validasi start produksi', () => {
 
   it('menolak start produksi dengan pengirim email palsu', () => {
     expect(() => boot({ FAKE_EMAIL_SENDER: 'true' })).toThrow(/Penyedia palsu/);
+  });
+
+  it.each(['SMTP_HOST', 'SMTP_FROM'])('menolak start produksi tanpa %s', (name) => {
+    expect(() => boot({ [name]: '' })).toThrow(new RegExp(`SMTP produksi kosong: ${name}`));
+  });
+
+  it('menolak start produksi dengan SMTP_USER tanpa SMTP_PASS', () => {
+    expect(() => boot({ SMTP_USER: 'user' })).toThrow(/SMTP_USER dan SMTP_PASS/);
+  });
+
+  it('menolak start produksi tanpa kunci HMAC kode verifikasi', () => {
+    expect(() => boot({ VERIFICATION_CODE_KEY: 'pendek' })).toThrow(/VERIFICATION_CODE_KEY/);
+  });
+
+  it('produksi memakai adapter SMTP, bukan kotak keluar palsu', () => {
+    expect(createEmailSender(boot({}))).toBeInstanceOf(SmtpEmailSender);
   });
 
   it('SELF_SIGNUP_ENABLED default false', () => {

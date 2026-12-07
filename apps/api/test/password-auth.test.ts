@@ -239,16 +239,4 @@ describe('login username/email + password', () => {
     expect((await central('/api/v1/auth/password/reset', { token: first, password: 'password-baru-2027' })).statusCode).toBe(400);
   });
 
-  it('lupa password membalas 503 bila penyedia email belum dipasang', async () => {
-    process.env.FAKE_EMAIL_SENDER = 'false';
-    resetEnvCache();
-    try {
-      const response = await central('/api/v1/auth/password/forgot', { email: `${PREFIX}x@example.com` });
-      expect(response.statusCode).toBe(503);
-      expect(response.json().error.code).toBe('EMAIL_UNAVAILABLE');
-    } finally {
-      process.env.FAKE_EMAIL_SENDER = 'true';
-      resetEnvCache();
-    }
-  });
 });

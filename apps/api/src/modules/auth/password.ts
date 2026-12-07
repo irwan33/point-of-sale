@@ -18,7 +18,7 @@ import {
   TENANT_PICKER_COOKIE,
   TENANT_PICKER_TTL_SECONDS,
 } from '../../lib/browser-auth';
-import { createEmailSender, EmailUnavailableError } from '../../lib/email';
+import { createEmailSender } from '../../lib/email';
 import { AppError, badRequest, conflict, forbidden, unauthorized } from '../../lib/errors';
 import { success } from '../../lib/http';
 import { prismaAdmin } from '../../lib/prisma';
@@ -71,12 +71,7 @@ async function issueAccountToken(identity: { id: string; email: string }, purpos
 
 export async function sendVerification(identity: { id: string; email: string }): Promise<boolean> {
   const env = getEnv();
-  let sender;
-  try {
-    sender = createEmailSender(env);
-  } catch {
-    return false;
-  }
+  const sender = createEmailSender(env);
   const token = await issueAccountToken(identity, 'EMAIL_VERIFY');
   const link = new URL(`/verifikasi-email/${token}`, env.AUTH_CENTRAL_URL);
   await sender.send({
@@ -175,13 +170,7 @@ export async function passwordAuthRoutes(app: AppInstance): Promise<void> {
     const parsed = forgotPasswordSchema.safeParse(request.body);
     if (!parsed.success) throw badRequest(parsed.error.issues[0]?.message ?? 'Email tidak valid.');
     const env = getEnv();
-    let sender;
-    try {
-      sender = createEmailSender(env);
-    } catch (error) {
-      if (error instanceof EmailUnavailableError) throw emailUnavailable();
-      throw error;
-    }
+    const sender = createEmailSender(env);
     const identity = await prismaAdmin.accountIdentity.findFirst({
       where: { email: { equals: parsed.data.email, mode: 'insensitive' }, emailVerified: true, passwordHash: { not: null } },
     });

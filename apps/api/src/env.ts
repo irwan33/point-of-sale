@@ -14,6 +14,15 @@ export const envSchema = z.object({
   CORS_ORIGIN: z.string().default(''),
   AUTH_CENTRAL_URL: z.string().url().default('http://localhost:3000'),
   FAKE_EMAIL_SENDER: z.enum(['true', 'false']).default('false').transform((value) => value === 'true'),
+  // SMTP: wajib di produksi (divalidasi saat start); di dev/tes kosong = kotak keluar palsu di memori.
+  SMTP_HOST: z.string().trim().default(''),
+  SMTP_PORT: z.coerce.number().int().min(1).max(65_535).default(587),
+  SMTP_SECURE: z.enum(['true', 'false']).default('false').transform((value) => value === 'true'),
+  SMTP_USER: z.string().default(''),
+  SMTP_PASS: z.string().default(''),
+  SMTP_FROM: z.string().trim().default(''),
+  // Kunci HMAC kode verifikasi. Wajib di produksi; dev/tes memakai turunan JWT_SECRET bila kosong.
+  VERIFICATION_CODE_KEY: z.string().default(''),
   FAKE_CAPTCHA: z.enum(['true', 'false']).default('true').transform((value) => value === 'true'),
   CAPTCHA_SECRET: z.string().default(''),
   CAPTCHA_SITEVERIFY_URL: z.string().url().default('https://challenges.cloudflare.com/turnstile/v0/siteverify'),
@@ -75,11 +84,28 @@ export function assertCaptchaConfiguration(env: {
   }
 }
 
+/** Produksi: SMTP lengkap dan kunci HMAC kode verifikasi terpisah wajib ada sebelum API menerima permintaan. */
+export function assertEmailConfiguration(env: {
+  NODE_ENV: string;
+  SMTP_HOST: string;
+  SMTP_FROM: string;
+  SMTP_USER: string;
+  SMTP_PASS: string;
+  VERIFICATION_CODE_KEY: string;
+}): void {
+  if (env.NODE_ENV !== 'production') return;
+  const missing = (['SMTP_HOST', 'SMTP_FROM'] as const).filter((name) => !env[name]);
+  if (missing.length > 0) throw new Error(`Konfigurasi SMTP produksi kosong: ${missing.join(', ')}.`);
+  if (Boolean(env.SMTP_USER) !== Boolean(env.SMTP_PASS)) throw new Error('SMTP_USER dan SMTP_PASS harus diisi berdua.');
+  if (env.VERIFICATION_CODE_KEY.length < 32) throw new Error('VERIFICATION_CODE_KEY minimal 32 karakter di produksi.');
+}
+
 export function getEnv(): Env {
   if (!cachedEnv) {
     const parsed = envSchema.parse(process.env);
     assertNoFakeProviders(parsed);
     assertCaptchaConfiguration(parsed);
+    assertEmailConfiguration(parsed);
     cachedEnv = {
       ...parsed,
       domain: parseDomainConfig(process.env),

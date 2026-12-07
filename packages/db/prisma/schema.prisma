@@ -1630,6 +1630,25 @@ model HandoffCode {
   @@map("handoff_codes")
 }
 
+/// Kode verifikasi email 6 digit: HMAC kode, terikat email + tujuan + cookie challenge; satu baris per pengiriman.
+model VerificationCode {
+  id            String    @id @default(uuid()) @db.Uuid
+  email         String    @db.VarChar(200)
+  purpose       String    @db.VarChar(20)
+  codeHmac      String    @map("code_hmac") @db.VarChar(64)
+  challengeHash String    @unique @map("challenge_hash") @db.VarChar(64)
+  ip            String    @db.VarChar(64)
+  attempts      Int       @default(0)
+  expiresAt     DateTime  @map("expires_at") @db.Timestamptz(3)
+  usedAt        DateTime? @map("used_at") @db.Timestamptz(3)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([email, createdAt])
+  @@index([ip, createdAt])
+  @@index([expiresAt])
+  @@map("verification_codes")
+}
+
 model CaptchaRedemption {
   tokenHash String   @id @map("token_hash") @db.VarChar(64)
   expiresAt DateTime @map("expires_at") @db.Timestamptz(3)
