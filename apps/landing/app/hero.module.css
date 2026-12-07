@@ -72,24 +72,10 @@
   color: var(--ink);
   text-decoration: none;
 }
-.brandMark {
-  display: grid;
-  place-items: center;
-  width: 2.2rem;
-  height: 2.2rem;
-  border-radius: 50%;
-  background: var(--ink);
-  color: var(--paper);
-  font-size: 0.61rem;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-}
-.brandName {
-  font-family: var(--display);
-  font-size: 1.32rem;
-  font-weight: 400;
-  letter-spacing: -0.02em;
-  line-height: 1;
+.brandLogo {
+  display: block;
+  width: auto;
+  height: 2.6rem;
 }
 .brandNote {
   display: block;

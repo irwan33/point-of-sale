@@ -42,11 +42,10 @@ export function Navbar({ loginHref = heroContent.login.href, signupHref = null }
     <header className={styles.header}>
       <div className={styles.headerInner}>
         <a href="#hero" className={styles.brand} aria-label={`${heroContent.brand} beranda`}>
-          <span className={styles.brandMark}>LOKA</span>
-          <span>
-            <span className={styles.brandName}>{heroContent.brand}</span>
-            <span className={styles.brandNote}>{heroContent.brandNote}</span>
-          </span>
+          {/* img biasa: /_next/image sengaja 404 lewat proxy (test:routing). */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/brand/uby-kasir-light-bg.png" alt="Uby kasir" width={1006} height={498} className={styles.brandLogo} />
+          <span className={styles.brandNote}>{heroContent.brandNote}</span>
         </a>
 
         <nav className={styles.desktopNav} aria-label={heroContent.navLabel}>
