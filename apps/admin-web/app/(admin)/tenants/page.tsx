@@ -42,6 +42,7 @@ interface CreateForm {
   name: string;
   slug: string;
   ownerName: string;
+  ownerEmail: string;
   planId: string;
   trialDays: string;
 }
@@ -61,6 +62,7 @@ const emptyCreate: CreateForm = {
   name: '',
   slug: '',
   ownerName: '',
+  ownerEmail: '',
   planId: '',
   trialDays: '14',
 };
@@ -131,6 +133,7 @@ export default function AdminTenantsPage() {
           name: createForm.name,
           slug: createForm.slug,
           ownerName: createForm.ownerName,
+          ...(createForm.ownerEmail.trim() ? { ownerEmail: createForm.ownerEmail.trim() } : {}),
           planId: createForm.planId,
           trialDays: Number(createForm.trialDays) || 14,
         },
@@ -453,6 +456,14 @@ export default function AdminTenantsPage() {
                   ownerName: event.target.value,
                 }))
               }
+            />
+          </Field>
+          <Field label="Email pemilik (opsional)" hint="Untuk login email; pemilik mengatur password lewat kode di halaman Lupa password.">
+            <Input
+              type="email"
+              name="ownerEmail"
+              value={createForm.ownerEmail}
+              onChange={(event) => setCreateForm((current) => ({ ...current, ownerEmail: event.target.value }))}
             />
           </Field>
           <Field label="Paket">

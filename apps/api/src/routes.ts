@@ -15,6 +15,7 @@ import { entitlementRoutes } from './modules/entitlements/routes';
 import { assertFeature, getEntitlements } from './lib/entitlements';
 import { featureForRoute } from './lib/feature-routes';
 import { accountRoutes } from './modules/auth/account';
+import { codeRoutes } from './modules/auth/codes';
 import { authRoutes } from './modules/auth/routes';
 import { handoffRoutes } from './modules/auth/handoff';
 import { signupRoutes } from './modules/auth/register';
@@ -229,6 +230,7 @@ export async function registerRoutes(app: AppInstance): Promise<void> {
   await tenantPickerRoutes(app);
   await passwordAuthRoutes(app);
   await accountRoutes(app);
+  await codeRoutes(app);
   await entitlementRoutes(app);
   await billingRoutes(app);
   await adminAuthRoutes(app);

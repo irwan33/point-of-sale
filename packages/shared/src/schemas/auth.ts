@@ -71,11 +71,8 @@ export const setAccountPasswordSchema = z
   })
   .strict();
 
-/** Daftar akun baru dengan username/email + password (langkah 1 pendaftaran mandiri). */
-export const registerAccountSchema = z
-  .object({
-    username: usernameSchema,
-    email: z.string().trim().toLowerCase().email('Email tidak valid.').max(200),
-    password: passwordSchema,
-  })
-  .strict();
+/** Langkah 1 pendaftaran mandiri: email + password (akun baru dibuat di langkah akhir). */
+export const registerStartSchema = z.object({ email: accountEmailSchema, password: passwordSchema }).strict();
+
+export const CODE_PURPOSES = ['REGISTER', 'LOGIN', 'RESET'] as const;
+export const resendCodeSchema = z.object({ email: accountEmailSchema, purpose: z.enum(CODE_PURPOSES) }).strict();

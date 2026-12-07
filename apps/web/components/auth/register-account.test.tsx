@@ -19,24 +19,25 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function fill(values: { username?: string; email?: string; password?: string; confirm?: string }) {
+async function fill(values: { email?: string; password?: string; confirm?: string }) {
   const input = (name: string) => document.querySelector(`input[name="${name}"]`) as HTMLInputElement;
-  for (const [name, value] of Object.entries({ username: 'kopisore', email: 'pemilik@example.com', password: 'rahasia2026x', confirm: 'rahasia2026x', ...values })) {
+  for (const [name, value] of Object.entries({ email: 'pemilik@example.com', password: 'rahasia2026x', confirm: 'rahasia2026x', ...values })) {
     if (value) await userEvent.type(input(name), value);
   }
   await userEvent.click(screen.getByTestId('register-account-submit'));
 }
 
-describe('pendaftaran akun', () => {
-  it('menampilkan formulir username, email, password, konfirmasi, dan tautan masuk tanpa Google', () => {
+describe('pendaftaran akun (Langkah 1-2 dari 4)', () => {
+  it('Langkah 1: email, password, konfirmasi, dan tautan masuk tanpa Google', () => {
     render(<RegisterAccount />);
     expect(screen.queryByTestId('google-button')).toBeNull();
+    expect(screen.getByTestId('register-step').textContent).toBe('Langkah 1 dari 4 · Email dan password');
     const labels = [...document.querySelectorAll('label > span:first-child')].map((node) => node.textContent);
-    expect(labels).toEqual(['Username', 'Email', 'Password', 'Konfirmasi password']);
+    expect(labels).toEqual(['Email', 'Password', 'Konfirmasi password']);
     expect(screen.getByRole('link', { name: 'Masuk' }).getAttribute('href')).toBe('/masuk');
   });
 
-  it('konfirmasi berbeda dan password lemah ditolak tanpa request', async () => {
+  it('konfirmasi berbeda dan password pendek ditolak tanpa request', async () => {
     render(<RegisterAccount />);
     await fill({ password: 'pendek', confirm: 'lain' });
     expect(screen.getByText('Konfirmasi password tidak sama.')).toBeTruthy();
@@ -44,22 +45,40 @@ describe('pendaftaran akun', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('berhasil: kirim akun tanpa konfirmasi lalu buka /daftar/usaha', async () => {
-    fetchMock.mockReturnValue(json(200, { data: { redirectUrl: '/daftar/usaha' } }));
+  it('kirim email + password, lalu Langkah 2 kode 6 digit membuka /daftar/usaha', async () => {
+    fetchMock.mockReturnValueOnce(json(200, { data: { sent: true } }));
     render(<RegisterAccount />);
     await fill({});
-    await waitFor(() => expect(assign).toHaveBeenCalledWith('/daftar/usaha'));
+    expect(await screen.findByTestId('code-form')).toBeTruthy();
+    expect(screen.getByTestId('register-step').textContent).toBe('Langkah 2 dari 4 · Kode verifikasi');
     const [url, init] = fetchMock.mock.calls[0]!;
-    expect(url).toBe('/api/v1/public/register/password');
-    expect(JSON.parse(init.body)).toEqual({ username: 'kopisore', email: 'pemilik@example.com', password: 'rahasia2026x' });
+    expect(url).toBe('/api/v1/public/register/start');
+    expect(JSON.parse(init.body)).toEqual({ email: 'pemilik@example.com', password: 'rahasia2026x' });
+    expect((screen.getByTestId('code-resend') as HTMLButtonElement).disabled).toBe(true);
+    fetchMock.mockReturnValueOnce(json(200, { data: { redirectUrl: '/daftar/usaha' } }));
+    await userEvent.type(document.querySelector('input[name="code"]')!, '123456');
+    await userEvent.click(screen.getByTestId('code-submit'));
+    await waitFor(() => expect(assign).toHaveBeenCalledWith('/daftar/usaha'));
+    expect(JSON.parse(fetchMock.mock.calls[1]![1].body)).toEqual({ email: 'pemilik@example.com', code: '123456' });
+  });
+
+  it('kode salah menampilkan galat tanpa pindah halaman', async () => {
+    fetchMock.mockReturnValueOnce(json(200, { data: { sent: true } }));
+    render(<RegisterAccount />);
+    await fill({});
+    await screen.findByTestId('code-form');
+    fetchMock.mockReturnValueOnce(json(400, { error: { message: 'Kode salah, kedaluwarsa, atau sudah dipakai.' } }));
+    await userEvent.type(document.querySelector('input[name="code"]')!, '000000');
+    await userEvent.click(screen.getByTestId('code-submit'));
+    expect(await screen.findByText('Kode salah, kedaluwarsa, atau sudah dipakai.')).toBeTruthy();
+    expect(assign).not.toHaveBeenCalled();
   });
 
   it('galat server per kolom tampil di kolom itu', async () => {
-    fetchMock.mockReturnValue(json(409, { error: { message: 'Email sudah terdaftar.', details: { field: 'email' } } }));
+    fetchMock.mockReturnValue(json(400, { error: { message: 'Password ini terlalu umum.', details: { field: 'password' } } }));
     render(<RegisterAccount />);
     await fill({});
-    expect(await screen.findByText('Email sudah terdaftar.')).toBeTruthy();
-    expect(document.querySelector('input[name="email"]')!.getAttribute('aria-invalid')).toBe('true');
-    expect(assign).not.toHaveBeenCalled();
+    expect(await screen.findByText('Password ini terlalu umum.')).toBeTruthy();
+    expect(document.querySelector('input[name="password"]')!.getAttribute('aria-invalid')).toBe('true');
   });
 });

@@ -1,6 +1,6 @@
 import { createHash, createHmac, randomBytes } from 'node:crypto';
 
-import { ownerPinSchema, registerAccountSchema, RESERVED_TENANT_SLUGS, SIGNUP_PLAN_CODES } from '@pos/shared';
+import { emailCodeConfirmSchema, ownerPinSchema, registerStartSchema, RESERVED_TENANT_SLUGS, SIGNUP_PLAN_CODES } from '@pos/shared';
 import { z } from 'zod';
 
 import { getEnv } from '../../env';
@@ -18,6 +18,7 @@ import { hashPin } from '../../lib/password';
 import { success } from '../../lib/http';
 import { Prisma, prismaAdmin } from '../../lib/prisma';
 import { cookiesAreSecure, readCookie } from '../../lib/session-cookies';
+import { CHALLENGE_COOKIE, CHALLENGE_COOKIE_SECONDS, issueCode, verifyCode } from '../../lib/verification-codes';
 import {
   assertTenantSlug,
   createTenant,
@@ -33,8 +34,29 @@ const ipAttempts = new Map<string, { count: number; resetAt: number }>();
 const emailAttempts = new Map<string, { count: number; resetAt: number }>();
 const accountAttempts = new Map<string, { count: number; resetAt: number }>();
 
-/** Akun password yang belum dibuat: disimpan di draf dan baru menjadi identitas saat usaha dibuat. */
-type PendingAccount = { username: string; email: string; passwordHash: string };
+/** Akun yang belum dibuat: hanya hash password di draf; `verifiedAt` diisi setelah kode REGISTER benar (Langkah 2). */
+type PendingAccount = { email: string; passwordHash: string; verifiedAt?: string };
+
+function draftHash(token: string): string {
+  return createHash('sha256').update(token).digest('hex');
+}
+
+/** Draf yang boleh lanjut ke Langkah 3-4: akun baru yang emailnya terverifikasi, atau Tambah usaha dari akun yang masuk. */
+function draftReady(data: unknown): boolean {
+  const value = data as { identityId?: string; account?: PendingAccount } | null;
+  return Boolean(value?.identityId || value?.account?.verifiedAt);
+}
+
+export function registeredNotice(centralUrl: string) {
+  return {
+    subject: 'Email Anda sudah terdaftar di LOKA',
+    text: [
+      'Seseorang (mungkin Anda) mencoba mendaftar dengan email ini, tetapi email ini sudah punya akun LOKA.',
+      `Silakan masuk di ${new URL('/masuk', centralUrl).toString()} atau gunakan "Lupa password" di halaman itu.`,
+      'Abaikan email ini bila Anda tidak memintanya.',
+    ].join('\n'),
+  };
+}
 
 const registerSchema = z.object({
   draftToken: z.string().trim().min(20).max(200).optional(),
@@ -93,7 +115,7 @@ export async function signupRoutes(app: AppInstance): Promise<void> {
           where: { tokenHash: createHash('sha256').update(draftToken).digest('hex') },
         })
       : null;
-    if (!draft || draft.consumedAt || draft.expiresAt <= new Date()) {
+    if (!draft || draft.consumedAt || draft.expiresAt <= new Date() || !draftReady(draft.data)) {
       throw notFound('Sesi pendaftaran kedaluwarsa.');
     }
     return success({ email: draft.email });
@@ -123,47 +145,84 @@ export async function signupRoutes(app: AppInstance): Promise<void> {
     return success(taken ? { available: false, reason: 'taken' } : { available: true });
   });
 
-  // Langkah 1 pendaftaran: username + email + password -> draf -> /daftar/usaha.
+  // Langkah 1: email + password -> draf 24 jam (hanya hash password) + kode REGISTER. Email yang sudah terdaftar
+  // mendapat respons dan cookie yang sama ("kode dikirim"), tetapi email-nya memberi tahu bahwa akun sudah ada.
   app.post(
-    '/public/register/password',
-    { schema: { tags: ['Public'], summary: 'Daftar akun username/email + password' }, bodyLimit: 2048 },
+    '/public/register/start',
+    { schema: { tags: ['Public'], summary: 'Daftar: email + password, kirim kode' }, bodyLimit: 2048 },
     async (request, reply) => {
       const env = getEnv();
       if (!env.SELF_SIGNUP_ENABLED) throw notFound('Pendaftaran mandiri tidak tersedia.');
       if (hasForeignOrigin(request, env.AUTH_CENTRAL_URL)) throw forbidden();
       reply.header('cache-control', 'no-store');
-      const parsed = registerAccountSchema.safeParse(request.body);
+      const parsed = registerStartSchema.safeParse(request.body);
       if (!parsed.success) {
         const issue = parsed.error.issues[0];
         throw badRequest(issue?.message ?? 'Data akun tidak valid.', { field: issue?.path[0] });
       }
-      assertRateLimit(accountAttempts, request.ip);
-      const { username, email, password } = parsed.data;
+      const { email, password } = parsed.data;
       assertPasswordAllowed(password);
-      // Satu orang satu akun: email yang sudah dipakai identitas mana pun ditolak.
-      const [usernameTaken, emailTaken] = await Promise.all([
-        prismaAdmin.accountIdentity.count({ where: { username } }),
-        prismaAdmin.accountIdentity.count({ where: { email: { equals: email, mode: 'insensitive' } } }),
+      assertRateLimit(accountAttempts, request.ip);
+      const [registered, passwordHash] = await Promise.all([
+        prismaAdmin.accountIdentity.count({ where: { email } }),
+        hashPassword(password),
       ]);
-      if (usernameTaken) throw conflict('Username sudah dipakai.', { field: 'username' });
-      if (emailTaken) throw conflict('Email sudah terdaftar. Silakan masuk atau gunakan Lupa password.', { field: 'email' });
-
-      const account: PendingAccount = { username, email, passwordHash: await hashPassword(password) };
+      const { challenge } = await issueCode({
+        email,
+        purpose: 'REGISTER',
+        ip: request.ip,
+        ...(registered ? { notice: registeredNotice(env.AUTH_CENTRAL_URL) } : {}),
+      });
       const draftToken = randomBytes(32).toString('base64url');
       const issuedAt = new Date();
+      const account: PendingAccount = { email, passwordHash };
       await prismaAdmin.registrationDraft.create({
         data: {
-          tokenHash: createHash('sha256').update(draftToken).digest('hex'),
+          tokenHash: draftHash(draftToken),
           email,
           data: { account },
           createdAt: issuedAt,
           expiresAt: new Date(issuedAt.getTime() + REGISTRATION_DRAFT_COOKIE_SECONDS * 1000),
         },
       });
-      reply.header(
-        'set-cookie',
-        serializeCentralCookie(REGISTRATION_DRAFT_COOKIE, draftToken, REGISTRATION_DRAFT_COOKIE_SECONDS, cookiesAreSecure()),
-      );
+      const secure = cookiesAreSecure();
+      reply.header('set-cookie', [
+        serializeCentralCookie(REGISTRATION_DRAFT_COOKIE, draftToken, REGISTRATION_DRAFT_COOKIE_SECONDS, secure),
+        serializeCentralCookie(CHALLENGE_COOKIE, challenge, CHALLENGE_COOKIE_SECONDS, secure),
+      ]);
+      return success({ sent: true });
+    },
+  );
+
+  // Langkah 2: kode REGISTER (terikat email, tujuan, dan cookie challenge) menandai draf terverifikasi.
+  app.post(
+    '/public/register/verify',
+    {
+      schema: { tags: ['Public'], summary: 'Daftar: verifikasi kode email' },
+      bodyLimit: 1024,
+      config: { rateLimit: { max: getEnv().AUTH_RATE_LIMIT_MAX * 4, timeWindow: '1 minute' } },
+    },
+    async (request, reply) => {
+      const env = getEnv();
+      if (!env.SELF_SIGNUP_ENABLED) throw notFound('Pendaftaran mandiri tidak tersedia.');
+      if (hasForeignOrigin(request, env.AUTH_CENTRAL_URL)) throw forbidden();
+      reply.header('cache-control', 'no-store');
+      const parsed = emailCodeConfirmSchema.safeParse(request.body);
+      if (!parsed.success) throw badRequest('Kode harus 6 digit angka.', { field: 'code' });
+      const { email, code } = parsed.data;
+      const draftToken = readCookie(request.headers.cookie, REGISTRATION_DRAFT_COOKIE);
+      const draft = draftToken ? await prismaAdmin.registrationDraft.findUnique({ where: { tokenHash: draftHash(draftToken) } }) : null;
+      const account = (draft?.data as { account?: PendingAccount } | null)?.account;
+      const valid = await verifyCode({ email, purpose: 'REGISTER', challenge: readCookie(request.headers.cookie, CHALLENGE_COOKIE), code });
+      if (!valid) throw badRequest('Kode salah, kedaluwarsa, atau sudah dipakai.', { field: 'code' });
+      if (!draft || !account || draft.email !== email || draft.consumedAt || draft.expiresAt <= new Date()) {
+        throw badRequest('Sesi pendaftaran kedaluwarsa. Mulai lagi pendaftaran.', { field: 'session' });
+      }
+      await prismaAdmin.registrationDraft.update({
+        where: { id: draft.id },
+        data: { data: { account: { ...account, verifiedAt: new Date().toISOString() } } },
+      });
+      reply.header('set-cookie', serializeCentralCookie(CHALLENGE_COOKIE, '', 0, cookiesAreSecure()));
       return success({ redirectUrl: '/daftar/usaha' });
     },
   );
@@ -263,15 +322,15 @@ export async function signupRoutes(app: AppInstance): Promise<void> {
       if (!draft) throw badRequest('Sesi pendaftaran kedaluwarsa.');
       assertRateLimit(emailAttempts, draft.email.trim().toLowerCase());
       const draftData = draft.data as { identityId?: string; account?: PendingAccount } | null;
-      // Draf akun password baru mendapat identityId saat usaha dibuat (lihat transaksi di bawah).
+      // Draf akun baru mendapat identityId saat usaha dibuat (lihat transaksi di bawah); email wajib sudah terverifikasi.
       const identityId = draftData?.identityId;
       const account = identityId ? undefined : draftData?.account;
-      if (!identityId && !account) throw badRequest('Identitas pendaftaran tidak ditemukan.');
+      if (!identityId && !account?.verifiedAt) throw badRequest('Verifikasi email lebih dulu.', { field: 'session' });
       // Nama staf pemilik = nama akun (username atau nama akun), bukan email; kolom staf maksimal 60 karakter.
       const identityName = identityId
         ? (await prismaAdmin.accountIdentity.findUnique({ where: { id: identityId }, select: { name: true } }))?.name.trim()
         : undefined;
-      const ownerName = (account?.username ?? (identityName || draft.email)).slice(0, 60);
+      const ownerName = (identityName || draft.email.split('@')[0] || draft.email).slice(0, 60);
 
       if (draft.consumedAt) {
         if (!draft.tenantId) throw conflict('Registrasi sebelumnya tidak dapat dipulihkan.');
@@ -323,13 +382,13 @@ export async function signupRoutes(app: AppInstance): Promise<void> {
             now: claimedAt,
           });
           const tenant = provisioning.tenant;
+          // Akun dibuat hanya di sini, dalam transaksi yang sama dengan tenant (email sudah dibuktikan lewat kode).
           const ownerIdentity = account
             ? await tx.accountIdentity.create({
                 data: {
                   email: account.email,
-                  emailVerified: false,
-                  name: account.username,
-                  username: account.username,
+                  emailVerified: true,
+                  name: ownerName,
                   passwordHash: account.passwordHash,
                   passwordUpdatedAt: claimedAt,
                 },
@@ -383,7 +442,7 @@ export async function signupRoutes(app: AppInstance): Promise<void> {
         if (isTenantSlugConflict(error)) throw conflict('Slug tenant sudah digunakan.', { field: 'slug' });
         // Username/email direbut orang lain antara langkah 1 dan pembuatan usaha.
         if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
-          throw conflict('Username atau email sudah dipakai akun lain. Daftar ulang dengan data lain.', { field: 'session' });
+          throw conflict('Email sudah terdaftar. Silakan masuk atau gunakan Lupa password.', { field: 'session' });
         }
         throw error;
       }

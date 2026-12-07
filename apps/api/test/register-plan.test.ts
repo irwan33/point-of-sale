@@ -6,6 +6,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app';
 import { resetEnvCache } from '../src/env';
 import { prismaAdmin } from '../src/lib/prisma';
+import { cookieJar, lastCode } from './helpers/auth-flow';
 
 const PREFIX = 'regplan';
 let ipCounter = 0;
@@ -53,10 +54,12 @@ describe('Langkah 3 pendaftaran: paket wajib dipilih dan divalidasi server', () 
     });
 
   async function draftCookie() {
-    const key = randomUUID().slice(0, 8);
-    const res = await post('/api/v1/public/register/password', { username: `${PREFIX}${key}`, email: `${PREFIX}${key}@example.com`, password: 'rahasia-usaha-2026' });
-    expect(res.statusCode).toBe(200);
-    return { cookie: (res.headers['set-cookie'] as string).split(';')[0]!, email: `${PREFIX}${key}@example.com` };
+    const email = `${PREFIX}${randomUUID().slice(0, 8)}@example.com`;
+    const start = await post('/api/v1/public/register/start', { email, password: 'rahasia-usaha-2026' });
+    expect(start.statusCode).toBe(200);
+    const verify = await post('/api/v1/public/register/verify', { email, code: lastCode(email) }, cookieJar(start));
+    expect(verify.statusCode).toBe(200);
+    return { cookie: cookieJar(start, verify), email };
   }
 
   function business(plan?: unknown) {

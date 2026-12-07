@@ -47,6 +47,8 @@ export const createTenantSchema = z.object({
   name: z.string().trim().min(2, 'Nama tenant minimal 2 karakter').max(120),
   slug: z.string().trim().max(200).optional(),
   ownerName: z.string().trim().max(80).default(''),
+  // Opsional: email pemilik untuk login email; pemilik mengatur password lewat kode di /lupa-password.
+  ownerEmail: z.string().trim().toLowerCase().email('Email pemilik tidak valid.').max(200).optional(),
   planId: uuidSchema,
   trialDays: z.number().int().min(1).max(90).default(14),
   notes: z.string().trim().max(2000).default(''),

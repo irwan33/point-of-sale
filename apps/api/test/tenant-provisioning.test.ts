@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { fakeOutbox } from '../src/lib/email';
+
 import { buildApp } from '../src/app';
 import { prismaAdmin } from '../src/lib/prisma';
 import { createTenant } from '../src/lib/tenant-provisioning';
@@ -50,6 +52,7 @@ describe.runIf(dbAvailable)('provisioning tenant baru', () => {
   });
 
   afterAll(async () => {
+    await prismaAdmin.accountIdentity.deleteMany({ where: { email: { startsWith: 'admin-owner-' } } });
     if (createdTenantIds.length > 0) {
       await prismaAdmin.tenant.deleteMany({ where: { id: { in: createdTenantIds } } });
     }
@@ -242,6 +245,26 @@ describe.runIf(dbAvailable)('provisioning tenant baru', () => {
     });
     expect(suspended.statusCode).toBe(403);
     expect(suspended.json().error.message).toContain('tidak aktif');
+  });
+
+  it('form admin dengan email pemilik: identitas email tertaut ke OWNER tanpa password, pemberitahuan tanpa kode', async () => {
+    const email = `admin-owner-${Date.now()}@example.com`;
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/v1/admin/tenants',
+      headers: { host: 'admin.localhost', authorization: `Bearer ${adminToken}` },
+      payload: { name: `Email Owner ${Date.now()}`, ownerName: 'Pemilik Email', ownerEmail: email.toUpperCase(), planId, trialDays: 14 },
+    });
+    expect(response.statusCode).toBe(200);
+    const tenantId = response.json().data.id as string;
+    createdTenantIds.push(tenantId);
+    const owner = await prismaAdmin.staff.findFirstOrThrow({ where: { tenantId, role: 'OWNER' } });
+    const identity = await prismaAdmin.accountIdentity.findUniqueOrThrow({ where: { email } });
+    expect(identity).toMatchObject({ emailVerified: false, passwordHash: null });
+    expect(await prismaAdmin.staffIdentity.count({ where: { staffId: owner.id, identityId: identity.id } })).toBe(1);
+    const notice = fakeOutbox().filter((message) => message.to === email).at(-1)!;
+    expect(notice.text).toContain('/lupa-password');
+    expect(notice.text).not.toMatch(/\b\d{6}\b/);
   });
 
   it('rollback penuh jika pembuatan store gagal di tengah provisioning', async () => {

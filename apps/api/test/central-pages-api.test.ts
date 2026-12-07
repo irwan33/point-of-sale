@@ -34,7 +34,7 @@ describe('API pendukung halaman pusat', () => {
       remoteAddress: `10.98.0.${++ip}`,
     });
 
-  async function draft(data: { consumedAt?: Date; expiresAt?: Date } = {}) {
+  async function draft(data: { consumedAt?: Date; expiresAt?: Date; verified?: boolean } = {}) {
     const token = randomBytes(32).toString('base64url');
     const row = await prismaAdmin.registrationDraft.create({
       data: {
@@ -42,6 +42,8 @@ describe('API pendukung halaman pusat', () => {
         email: `draft-${randomUUID().slice(0, 6)}@example.com`,
         expiresAt: data.expiresAt ?? new Date(Date.now() + 60_000),
         consumedAt: data.consumedAt ?? null,
+        // Draf baru tampil di /daftar/usaha hanya setelah kode email benar (Langkah 2).
+        data: { account: { email: 'x', passwordHash: 'x', ...(data.verified === false ? {} : { verifiedAt: new Date().toISOString() }) } },
       },
     });
     draftIds.push(row.id);
@@ -60,6 +62,7 @@ describe('API pendukung halaman pusat', () => {
     ['tanpa cookie', async () => undefined],
     ['draf kedaluwarsa', async () => `registration_draft=${(await draft({ expiresAt: new Date(Date.now() - 1000) })).token}`],
     ['draf sudah dipakai', async () => `registration_draft=${(await draft({ consumedAt: new Date() })).token}`],
+    ['draf belum diverifikasi kode', async () => `registration_draft=${(await draft({ verified: false })).token}`],
     ['token tidak dikenal', async () => `registration_draft=${randomBytes(32).toString('base64url')}`],
   ])('menolak draf %s dengan 404', async (_label, cookie) => {
     expect((await get('/api/v1/public/register/draft', await cookie())).statusCode).toBe(404);

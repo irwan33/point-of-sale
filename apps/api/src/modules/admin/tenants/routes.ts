@@ -28,6 +28,7 @@ import { badRequest, internalError, notFound } from '../../../lib/errors';
 import { success } from '../../../lib/http';
 import { prismaAdmin as prisma } from '../../../lib/prisma';
 import { tenantInclude, type TenantWithSubscription } from '../../../lib/query-types';
+import { linkStaffEmail, sendAccountAccessNotice } from '../../../lib/account-links';
 import type { AppInstance } from '../../../types';
 
 function addDays(date: Date, days: number): Date {
@@ -229,6 +230,14 @@ export async function adminTenantRoutes(app: AppInstance): Promise<void> {
           actorName: 'Admin platform',
         });
         const created = provisioning.tenant;
+        if (request.body.ownerEmail) {
+          await linkStaffEmail(tx, {
+            tenantId: created.id,
+            staffId: provisioning.ownerId,
+            email: request.body.ownerEmail,
+            name: request.body.ownerName || request.body.ownerEmail,
+          });
+        }
 
         return { created, provisioning };
       });
@@ -251,6 +260,9 @@ export async function adminTenantRoutes(app: AppInstance): Promise<void> {
         },
       });
 
+      if (request.body.ownerEmail) {
+        await sendAccountAccessNotice({ email: request.body.ownerEmail, tenantName: tenant.name, role: 'OWNER' });
+      }
       clearEntitlementsCache(tenant.id);
       const loaded = await loadTenant(tenant.id);
       const summary = await toTenantSummary(loaded, await getTenantUsage(tenant.id));

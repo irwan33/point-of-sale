@@ -24,6 +24,12 @@ function renderForm(fakeCaptcha = true) {
   render(<RegisterForm email="pemilik@example.com" baseDomain="localhost" consentVersion="2026-11-30" fakeCaptcha={fakeCaptcha} />);
 }
 
+/** Langkah 3: pilih paket lalu lanjut ke Langkah 4 (data usaha). */
+async function choosePlan(plan: RegExp = /^Basic/) {
+  await userEvent.click(screen.getByRole('radio', { name: plan }));
+  await userEvent.click(screen.getByRole('button', { name: 'Lanjut ke data usaha' }));
+}
+
 async function fillValid(slug = 'usaha-baru') {
   fetchMock.mockImplementation((url: string) =>
     url.startsWith('/api/v1/public/register/slug') ? json(200, { data: { available: true } }) : json(200, {}),
@@ -36,10 +42,11 @@ async function fillValid(slug = 'usaha-baru') {
   await userEvent.click(screen.getByLabelText(/Saya bukan robot/));
 }
 
-describe('formulir data usaha', () => {
+describe('formulir data usaha (Langkah 4)', () => {
   it('menampilkan galat per kolom saat dikirim kosong tanpa memanggil API registrasi', async () => {
     renderForm();
-    await userEvent.click(screen.getByRole('button', { name: 'Lanjut ke pilih paket' }));
+    await choosePlan();
+    await userEvent.click(screen.getByRole('button', { name: 'Buat usaha' }));
     for (const field of ['name', 'slug', 'pin', 'consent', 'captchaToken']) {
       expect(screen.getByTestId(`error-${field}`)).toBeTruthy();
     }
@@ -48,9 +55,10 @@ describe('formulir data usaha', () => {
 
   it('menolak PIN lemah dan konfirmasi PIN yang berbeda', async () => {
     renderForm();
+    await choosePlan();
     await userEvent.type(screen.getByLabelText('PIN pemilik (4 digit)'), '1234');
     await userEvent.type(screen.getByLabelText('Konfirmasi PIN'), '1235');
-    await userEvent.click(screen.getByRole('button', { name: 'Lanjut ke pilih paket' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Buat usaha' }));
     expect(screen.getByTestId('error-pin').textContent).toContain('lemah');
     expect(screen.getByTestId('error-pinConfirm').textContent).toBe('Konfirmasi PIN tidak sama.');
   });
@@ -61,6 +69,7 @@ describe('formulir data usaha', () => {
   ])('menampilkan status slug %s dari API', async (reason, text) => {
     fetchMock.mockImplementation(() => json(200, { data: { available: false, reason } }));
     renderForm();
+    await choosePlan();
     await userEvent.type(screen.getByLabelText('Alamat URL'), 'kopisore');
     await waitFor(() => expect(screen.getByTestId('slug-status').textContent).toContain(text));
     expect(screen.getByTestId('slug-status').getAttribute('data-available')).toBe('false');
@@ -68,18 +77,18 @@ describe('formulir data usaha', () => {
 
   it('menandai slug dengan huruf besar tidak valid tanpa memanggil API', async () => {
     renderForm();
+    await choosePlan();
     await userEvent.type(screen.getByLabelText('Alamat URL'), 'Kopi');
     expect(screen.getByTestId('slug-status').textContent).toContain('huruf kecil');
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('mengirim data dengan versi dokumen lalu membuka URL handoff', async () => {
+  it('mengirim data dengan versi dokumen dan paket lalu membuka URL handoff', async () => {
     renderForm();
+    await choosePlan();
     await fillValid();
     await waitFor(() => expect(screen.getByTestId('slug-status').textContent).toBe('Alamat tersedia: usaha-baru.localhost'));
     fetchMock.mockImplementation(() => json(200, { data: { redirectUrl: 'http://usaha-baru.localhost:3000/api/v1/auth/handoff?code=x' } }));
-    await userEvent.click(screen.getByRole('button', { name: 'Lanjut ke pilih paket' }));
-    await userEvent.click(screen.getByRole('radio', { name: /^Basic/ }));
     await userEvent.click(screen.getByRole('button', { name: 'Buat usaha' }));
     await waitFor(() => expect(assign).toHaveBeenCalledWith('http://usaha-baru.localhost:3000/api/v1/auth/handoff?code=x'));
     const [url, init] = fetchMock.mock.calls.at(-1) as [string, RequestInit];
@@ -101,18 +110,18 @@ describe('formulir data usaha', () => {
     [400, { field: 'session' }, 'Sesi pendaftaran kedaluwarsa.', 'error-form'],
   ])('memetakan galat server %s ke kolom yang tepat', async (status, details, message, testId) => {
     renderForm();
+    await choosePlan(/^Expert/);
     await fillValid();
     fetchMock.mockImplementation(() => json(status, { error: { message, details } }));
-    await userEvent.click(screen.getByRole('button', { name: 'Lanjut ke pilih paket' }));
-    await userEvent.click(screen.getByRole('radio', { name: /^Expert/ }));
     await userEvent.click(screen.getByRole('button', { name: 'Buat usaha' }));
     await waitFor(() => expect(screen.getByTestId(testId).textContent).toBe(message));
     expect(assign).not.toHaveBeenCalled();
   });
 
-  it('tidak bisa dikirim tanpa CAPTCHA palsu bila penyedia belum dikonfigurasi', () => {
+  it('tidak bisa dikirim tanpa CAPTCHA palsu bila penyedia belum dikonfigurasi', async () => {
     renderForm(false);
-    expect((screen.getByRole('button', { name: 'Lanjut ke pilih paket' }) as HTMLButtonElement).disabled).toBe(true);
+    await choosePlan();
+    expect((screen.getByRole('button', { name: 'Buat usaha' }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it('Turnstile: memuat skrip Cloudflare, merender widget dengan action register, dan token mengisi CAPTCHA', async () => {
@@ -126,41 +135,38 @@ describe('formulir data usaha', () => {
     );
     expect(document.querySelector('script[src^="https://challenges.cloudflare.com/turnstile/v0/api.js"]')).not.toBeNull();
     expect(renderWidget.mock.calls[0]?.[1]).toMatchObject({ sitekey: '1x00000000000000000000AA', action: 'register' });
-    expect((screen.getByRole('button', { name: 'Lanjut ke pilih paket' }) as HTMLButtonElement).disabled).toBe(false);
+    await choosePlan();
+    expect((screen.getByRole('button', { name: 'Buat usaha' }) as HTMLButtonElement).disabled).toBe(false);
   });
 });
 
-describe('wizard tiga langkah', () => {
+describe('wizard empat langkah', () => {
   const current = () => document.querySelector('[data-testid="wizard-steps"] [aria-current="step"]')?.textContent ?? '';
 
-  it('indikator Langkah 1, 2, 3 berurutan; Langkah 1 selesai dengan email akun', async () => {
+  it('indikator Langkah 1-4 berurutan; Langkah 1-2 selesai dengan email akun; mulai di Langkah 3', async () => {
     renderForm();
-    expect(screen.getByTestId('wizard-step-1').textContent).toContain('Langkah 1 dari 3');
+    expect(screen.getByTestId('wizard-step-1').textContent).toContain('Langkah 1 dari 4');
     expect(screen.getByTestId('wizard-step-1').textContent).toContain('pemilik@example.com');
     expect(screen.getByTestId('wizard-step-1').textContent).toContain('selesai');
-    expect(current()).toContain('Langkah 2 dari 3');
-    await fillValid();
-    await userEvent.click(screen.getByRole('button', { name: 'Lanjut ke pilih paket' }));
-    expect(current()).toContain('Langkah 3 dari 3');
+    expect(screen.getByTestId('wizard-step-2').textContent).toContain('selesai');
+    expect(current()).toContain('Langkah 3 dari 4');
+    await choosePlan();
+    expect(current()).toContain('Langkah 4 dari 4');
   });
 
-  it('tanpa pilihan bawaan: tombol Buat usaha nonaktif sampai satu kartu dipilih', async () => {
+  it('tanpa pilihan bawaan: Lanjut nonaktif sampai satu kartu dipilih; centang dan teks Dipilih', async () => {
     renderForm();
-    await fillValid();
-    await userEvent.click(screen.getByRole('button', { name: 'Lanjut ke pilih paket' }));
     expect(screen.queryByTestId('plan-selected')).toBeNull();
     for (const radio of screen.getAllByRole('radio')) expect((radio as HTMLInputElement).checked).toBe(false);
-    expect((screen.getByRole('button', { name: 'Buat usaha' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: 'Lanjut ke data usaha' }) as HTMLButtonElement).disabled).toBe(true);
     await userEvent.click(screen.getByRole('radio', { name: /^Basic/ }));
-    expect(screen.getByTestId('plan-card-BASIC').textContent).toContain('Dipilih');
-    expect((screen.getByRole('button', { name: 'Buat usaha' }) as HTMLButtonElement).disabled).toBe(false);
+    expect(screen.getByTestId('plan-card-BASIC').textContent).toContain('✓ Dipilih');
+    expect((screen.getByRole('button', { name: 'Lanjut ke data usaha' }) as HTMLButtonElement).disabled).toBe(false);
     expect(screen.getByText('Tanpa kartu kredit. Bisa diganti kapan saja di Tagihan.')).toBeTruthy();
   });
 
   it('keyboard: Spasi memilih kartu, panah memindahkan pilihan, teks Dipilih mengikuti', async () => {
     renderForm();
-    await fillValid();
-    await userEvent.click(screen.getByRole('button', { name: 'Lanjut ke pilih paket' }));
     screen.getByRole('radio', { name: /^Basic/ }).focus();
     await userEvent.keyboard(' ');
     expect(screen.getByTestId('plan-card-BASIC').getAttribute('data-selected')).toBe('true');
@@ -170,14 +176,16 @@ describe('wizard tiga langkah', () => {
     expect(screen.getByTestId('plan-card-BASIC').textContent).not.toContain('Dipilih');
   });
 
-  it('Kembali ke Langkah 2 mempertahankan nama dan slug; PIN tidak ada di URL atau storage', async () => {
+  it('Kembali ke Langkah 3 mempertahankan paket, nama, dan slug; PIN tidak ada di URL atau storage', async () => {
     window.localStorage.clear();
     window.sessionStorage.clear();
     renderForm();
+    await choosePlan();
     await fillValid();
-    await userEvent.click(screen.getByRole('button', { name: 'Lanjut ke pilih paket' }));
     await userEvent.click(screen.getByRole('button', { name: 'Kembali' }));
-    expect(current()).toContain('Langkah 2 dari 3');
+    expect(current()).toContain('Langkah 3 dari 4');
+    expect(screen.getByTestId('plan-card-BASIC').getAttribute('data-selected')).toBe('true');
+    await userEvent.click(screen.getByRole('button', { name: 'Lanjut ke data usaha' }));
     expect((screen.getByLabelText('Nama usaha') as HTMLInputElement).value).toBe('Usaha Baru');
     expect((document.querySelector('input[name="slug"]') as HTMLInputElement).value).toBe('usaha-baru');
     const stored = JSON.stringify({ ...window.localStorage }) + JSON.stringify({ ...window.sessionStorage });
