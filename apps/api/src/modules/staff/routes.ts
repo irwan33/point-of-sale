@@ -7,13 +7,14 @@ import {
   updateStaffSchema,
 } from '@pos/shared';
 
+import { linkStaffEmail, sendAccountAccessNotice } from '../../lib/account-links';
 import { actorFromUser } from '../../lib/actor';
 import { writeAudit } from '../../lib/audit';
-import { conflict, notFound } from '../../lib/errors';
+import { conflict, forbidden, notFound } from '../../lib/errors';
 import { assertUsageLimitTx } from '../../lib/entitlements';
 import { success } from '../../lib/http';
 import { hashPin } from '../../lib/password';
-import { prisma, type Prisma } from '../../lib/prisma';
+import { prisma, prismaAdmin, type Prisma } from '../../lib/prisma';
 import { serializeStaff } from '../../lib/serialization';
 import { getStoreContext } from '../../lib/store';
 import { withTenantLimitLock } from '../../lib/transaction';
@@ -119,10 +120,13 @@ export async function staffRoutes(app: AppInstance): Promise<void> {
     },
     async (request) => {
       const store = await getStoreContext();
+      const email = request.body.email;
+      // Akun MANAGER dengan email hanya dibuat oleh OWNER.
+      if (email && request.user.role !== 'OWNER') throw forbidden('Hanya pemilik yang dapat membuat akun manajer dengan email.');
       const pinHash = await hashPin(request.body.pin);
       const staff = await withTenantLimitLock(store.tenantId, async (tx) => {
         await assertUsageLimitTx(tx, store.tenantId, 'staff', 1, 'create');
-        return tx.staff.create({
+        const created = await tx.staff.create({
           data: {
             tenantId: store.tenantId,
             storeId: store.id,
@@ -134,7 +138,13 @@ export async function staffRoutes(app: AppInstance): Promise<void> {
             pinUpdatedAt: null,
           },
         });
+        if (email) await linkStaffEmail(tx, { tenantId: store.tenantId, staffId: created.id, email, name: created.name });
+        return created;
       });
+      if (email) {
+        const tenant = await prismaAdmin.tenant.findUniqueOrThrow({ where: { id: store.tenantId }, select: { name: true } });
+        await sendAccountAccessNotice({ email, tenantName: tenant.name, role: 'MANAGER' });
+      }
 
       await writeAudit(
         actorFromUser(request.user),

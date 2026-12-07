@@ -197,11 +197,14 @@ export default function SettingsPage() {
   const initializedStoreRef = useRef<string | null>(null);
   const [hours, setHours] = useState<StoreHour[]>(emptyHours);
   const [holidayForm, setHolidayForm] = useState({ date: '', note: '' });
-  const [staffForm, setStaffForm] = useState<{ name: string; role: StaffRole; pin: string }>({
+  const [staffForm, setStaffForm] = useState<{ name: string; role: StaffRole; pin: string; email: string }>({
     name: '',
     role: 'CASHIER',
     pin: '',
+    email: '',
   });
+  // Akun MANAGER dengan email hanya dibuat OWNER; manajer mengatur password lewat kode di /lupa-password.
+  const managerEmailAllowed = staff?.role === 'OWNER' && staffForm.role === 'MANAGER';
   const [pinStaff, setPinStaff] = useState<StaffDto | null>(null);
   const [newPin, setNewPin] = useState('');
 
@@ -453,11 +456,16 @@ export default function SettingsPage() {
     mutationFn: async () =>
       apiFetch<StaffDto>('/staff', {
         method: 'POST',
-        body: staffForm,
+        body: {
+          name: staffForm.name,
+          role: staffForm.role,
+          pin: staffForm.pin,
+          ...(managerEmailAllowed && staffForm.email.trim() ? { email: staffForm.email.trim().toLowerCase() } : {}),
+        },
       }),
     onSuccess: () => {
       toast('Staf ditambahkan.', 'success');
-      setStaffForm({ name: '', role: 'CASHIER', pin: '' });
+      setStaffForm({ name: '', role: 'CASHIER', pin: '', email: '' });
       void queryClient.invalidateQueries({ queryKey: ['staff'] });
     },
     onError: (error) => toast(getApiErrorMessage(error), 'error'),
@@ -1482,6 +1490,16 @@ export default function SettingsPage() {
                       }
                     />
                   </Field>
+                  {managerEmailAllowed && (
+                    <Field label="Email login manajer (opsional)" hint="Manajer mengatur password lewat kode di halaman Lupa password.">
+                      <Input
+                        type="email"
+                        name="staffEmail"
+                        value={staffForm.email}
+                        onChange={(event) => setStaffForm((current) => ({ ...current, email: event.target.value }))}
+                      />
+                    </Field>
+                  )}
                 </div>
                 <Button
                   size="sm"

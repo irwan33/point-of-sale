@@ -20,7 +20,7 @@ function setCookies(response: { headers: Record<string, unknown> }): string[] {
 const picker = (response: { headers: Record<string, unknown> }) =>
   setCookies(response).find((cookie) => cookie.startsWith('tenant_picker=ey'))?.split(';')[0];
 
-describe('login username/email + password', () => {
+describe('akun dashboard dan login username lama', () => {
   let app: TestApp;
 
   async function cleanFixtures() {
@@ -163,9 +163,11 @@ describe('login username/email + password', () => {
     expect(selected.statusCode).toBe(200);
   });
 
-  it('login dengan email terverifikasi berhasil', async () => {
+  it('jalur username lama menolak email sebagai identifier (email wajib lewat kode)', async () => {
     const { email } = await verifiedAccount();
-    expect((await central('/api/v1/auth/password/login', { identifier: email, password: PASSWORD })).statusCode).toBe(200);
+    const response = await central('/api/v1/auth/password/login', { identifier: email, password: PASSWORD });
+    expect(response.statusCode).toBe(401);
+    expect(picker(response)).toBeUndefined();
   });
 
   it('password salah dan akun tidak dikenal membalas pesan yang sama tanpa cookie', async () => {
@@ -231,41 +233,4 @@ describe('login username/email + password', () => {
     expect((await setPassword(cashier, { password: PASSWORD })).statusCode).toBe(403);
     expect((await me(cashier, '/api/v1/auth/me/email/code', { email: `${PREFIX}kasir@example.com` })).statusCode).toBe(403);
   });
-
-  it('lupa password: respons sama untuk email terdaftar atau tidak; tautan mengganti password sekali pakai dan mengakhiri sesi', async () => {
-    const { email, username, staff } = await verifiedAccount();
-    const outboxBefore = fakeOutbox().length;
-    const unknown = await central('/api/v1/auth/password/forgot', { email: `${PREFIX}tidak-ada@example.com` });
-    const known = await central('/api/v1/auth/password/forgot', { email });
-    expect(unknown.statusCode).toBe(200);
-    expect(known.json()).toEqual(unknown.json());
-    expect(fakeOutbox().length).toBe(outboxBefore + 1);
-    const token = fakeOutbox().at(-1)!.text.match(/atur-ulang-password\/([A-Za-z0-9_-]+)/)![1]!;
-    expect(JSON.stringify(await prismaAdmin.accountToken.findMany({ where: { email } }))).not.toContain(token);
-    const sessionVersion = (await prismaAdmin.staff.findUniqueOrThrow({ where: { id: staff.id } })).sessionVersion;
-
-    const reset = await central('/api/v1/auth/password/reset', { token, password: 'password-baru-2027' });
-    expect(reset.statusCode).toBe(200);
-    expect((await prismaAdmin.staff.findUniqueOrThrow({ where: { id: staff.id } })).sessionVersion).toBe(sessionVersion + 1);
-    expect((await central('/api/v1/auth/password/reset', { token, password: 'password-lain-2028' })).statusCode).toBe(400);
-    expect((await central('/api/v1/auth/password/login', { identifier: username, password: PASSWORD })).statusCode).toBe(401);
-    expect((await central('/api/v1/auth/password/login', { identifier: username, password: 'password-baru-2027' })).statusCode).toBe(200);
-  });
-
-  it('menolak tautan atur ulang yang kedaluwarsa', async () => {
-    const { email } = await verifiedAccount();
-    await central('/api/v1/auth/password/forgot', { email });
-    const token = fakeOutbox().at(-1)!.text.match(/atur-ulang-password\/([A-Za-z0-9_-]+)/)![1]!;
-    await prismaAdmin.accountToken.updateMany({ where: { email, purpose: 'PASSWORD_RESET', usedAt: null }, data: { expiresAt: new Date(Date.now() - 1_000) } });
-    expect((await central('/api/v1/auth/password/reset', { token, password: 'password-baru-2027' })).statusCode).toBe(400);
-  });
-
-  it('permintaan atur ulang baru membatalkan tautan sebelumnya', async () => {
-    const { email } = await verifiedAccount();
-    await central('/api/v1/auth/password/forgot', { email });
-    const first = fakeOutbox().at(-1)!.text.match(/atur-ulang-password\/([A-Za-z0-9_-]+)/)![1]!;
-    await central('/api/v1/auth/password/forgot', { email });
-    expect((await central('/api/v1/auth/password/reset', { token: first, password: 'password-baru-2027' })).statusCode).toBe(400);
-  });
-
 });

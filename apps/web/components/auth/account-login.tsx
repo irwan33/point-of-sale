@@ -5,17 +5,22 @@ import { Button, Field, Input } from '@pos/ui';
 import Link from 'next/link';
 import { useState, type FormEvent } from 'react';
 
+import { CodeStep, errorText, postJson } from '@/components/auth/code-step';
 import { LoginSteps } from '@/components/auth/login-steps';
 import { PasswordInput } from '@/components/auth/password-input';
 
 type Errors = Partial<Record<'identifier' | 'password' | 'form', string>>;
 
-/** Halaman masuk pemilik/manajer: username/email + password, lalu pemilih usaha -> peran -> PIN. */
+/**
+ * Masuk pemilik/manajer: email + password -> kode 6 digit ke email -> pemilih usaha -> peran -> PIN.
+ * Username akun lama (tanpa "@") tetap memakai jalur lama tanpa kode.
+ */
 export function AccountLogin({ baseDomain }: { baseDomain: string }) {
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [errors, setErrors] = useState<Errors>({});
   const [submitting, setSubmitting] = useState(false);
+  const [sentTo, setSentTo] = useState<string | null>(null);
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
@@ -29,28 +34,35 @@ export function AccountLogin({ baseDomain }: { baseDomain: string }) {
     setErrors({});
     setSubmitting(true);
     try {
-      const response = await fetch('/api/v1/auth/password/login', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', accept: 'application/json' },
-        body: JSON.stringify(parsed.data),
-      });
-      const body = (await response.json().catch(() => ({}))) as { data?: { redirectUrl?: string }; error?: { message?: string } };
-      if (response.ok && body.data?.redirectUrl) {
-        window.location.assign(body.data.redirectUrl);
+      const email = parsed.data.identifier.toLowerCase();
+      const result = email.includes('@')
+        ? await postJson('/api/v1/auth/login', { email, password: parsed.data.password })
+        : await postJson('/api/v1/auth/password/login', parsed.data);
+      const redirectUrl = result.body.data?.redirectUrl;
+      if (result.ok && typeof redirectUrl === 'string') {
+        window.location.assign(redirectUrl);
         return;
       }
-      setPassword('');
-      setErrors({
-        form:
-          response.status === 429
-            ? 'Terlalu banyak percobaan. Tunggu sebentar, lalu coba lagi.'
-            : (body.error?.message ?? 'Masuk gagal. Coba lagi.'),
-      });
-      setSubmitting(false);
+      if (result.ok) {
+        setSentTo(email);
+      } else {
+        setPassword('');
+        setErrors({ form: errorText(result.status, result.body, 'Masuk gagal. Coba lagi.') });
+      }
     } catch {
       setErrors({ form: 'Tidak dapat menghubungi server. Coba lagi.' });
-      setSubmitting(false);
     }
+    setSubmitting(false);
+  }
+
+  async function verify(code: string): Promise<string | null> {
+    const result = await postJson('/api/v1/auth/login/verify', { email: sentTo, code });
+    const redirectUrl = result.body.data?.redirectUrl;
+    if (result.ok && typeof redirectUrl === 'string') {
+      window.location.assign(redirectUrl);
+      return null;
+    }
+    return errorText(result.status, result.body, 'Kode salah, kedaluwarsa, atau sudah dipakai.');
   }
 
   return (
@@ -64,11 +76,15 @@ export function AccountLogin({ baseDomain }: { baseDomain: string }) {
 
 
 
+        {sentTo ? (
+          <CodeStep email={sentTo} purpose="LOGIN" submitLabel="Masuk" onSubmit={verify} />
+        ) : (
         <form className="space-y-3" onSubmit={onSubmit} noValidate data-testid="password-login-form">
-          <Field label="Username atau alamat email" error={errors.identifier}>
+          <Field label="Email" hint="Akun lama tanpa email: isi username." error={errors.identifier}>
             <Input
               name="identifier"
-              autoComplete="username"
+              type="email"
+              autoComplete="email"
               value={identifier}
               onChange={(event) => setIdentifier(event.target.value)}
               aria-invalid={Boolean(errors.identifier)}
@@ -94,9 +110,10 @@ export function AccountLogin({ baseDomain }: { baseDomain: string }) {
             </p>
           )}
           <Button type="submit" variant="dark" className="w-full" disabled={submitting} data-testid="password-login-submit">
-            {submitting ? 'Memeriksa…' : 'Masuk'}
+            {submitting ? 'Memeriksa…' : 'Lanjut'}
           </Button>
         </form>
+        )}
 
         <p className="mt-6 border-t border-[#ececea] pt-4 text-center text-[11px] text-muted" data-testid="staff-hint">
           Kasir dan staf dapur masuk dengan PIN di alamat usaha masing-masing, misalnya{' '}

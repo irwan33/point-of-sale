@@ -54,7 +54,19 @@ export const passwordLoginSchema = z
 export const forgotPasswordSchema = z.object({ email: z.string().trim().toLowerCase().email('Email tidak valid.').max(200) }).strict();
 
 export const resetPasswordSchema = z
-  .object({ token: z.string().trim().min(20).max(128), password: passwordSchema })
+  .object({
+    email: z.string().trim().toLowerCase().email('Email tidak valid.').max(200),
+    code: z.string().trim().regex(/^\d{6}$/, 'Kode harus 6 digit angka.'),
+    password: passwordSchema,
+  })
+  .strict();
+
+/** Login pemilik/manajer: email + password, lalu kode 6 digit. */
+export const emailLoginSchema = z
+  .object({
+    email: z.string().trim().toLowerCase().email('Email tidak valid.').max(200),
+    password: z.string().min(1, 'Isi password.').max(200),
+  })
   .strict();
 
 export const accountEmailSchema = z.string().trim().toLowerCase().email('Email tidak valid.').max(200);

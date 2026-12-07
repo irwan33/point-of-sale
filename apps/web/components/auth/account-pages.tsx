@@ -4,6 +4,7 @@ import { forgotPasswordSchema, passwordSchema } from '@pos/shared';
 import { Button, Field, Input } from '@pos/ui';
 import { useState, type FormEvent, type ReactNode } from 'react';
 
+import { CodeStep, errorText, postJson } from '@/components/auth/code-step';
 import { PasswordInput } from '@/components/auth/password-input';
 
 function Card({ title, children }: { title: string; children: ReactNode }) {
@@ -17,26 +18,21 @@ function Card({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-async function postJson(url: string, body: unknown) {
-  const response = await fetch(url, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', accept: 'application/json' },
-    body: JSON.stringify(body),
-  });
-  const json = (await response.json().catch(() => ({}))) as { error?: { message?: string } };
-  return { ok: response.ok, status: response.status, message: json.error?.message };
-}
-
 const BACK = (
   <a href="/masuk" className="mt-4 block text-center text-[11px] font-semibold text-ink underline">
     Kembali ke halaman masuk
   </a>
 );
 
+/** Lupa atau atur password (juga akun manajer/pemilik baru): kode 6 digit ke email, lalu password baru. */
 export function ForgotPasswordForm() {
   const [email, setEmail] = useState('');
   const [error, setError] = useState('');
-  const [sent, setSent] = useState(false);
+  const [sentTo, setSentTo] = useState<string | null>(null);
+  const [password, setPassword] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [passwordError, setPasswordError] = useState('');
+  const [done, setDone] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   async function onSubmit(event: FormEvent) {
@@ -47,78 +43,62 @@ export function ForgotPasswordForm() {
     setSubmitting(true);
     try {
       const result = await postJson('/api/v1/auth/password/forgot', parsed.data);
-      if (result.ok) setSent(true);
-      else setError(result.message ?? 'Permintaan gagal. Coba lagi.');
+      if (result.ok) setSentTo(parsed.data.email);
+      else setError(errorText(result.status, result.body, 'Permintaan gagal. Coba lagi.'));
     } catch {
       setError('Tidak dapat menghubungi server. Coba lagi.');
-    } finally {
-      setSubmitting(false);
     }
+    setSubmitting(false);
   }
 
-  return (
-    <Card title="Lupa password">
-      {sent ? (
-        <p role="status" data-testid="forgot-sent" className="text-center text-[12px] text-muted">
-          Jika email itu terdaftar dengan password, tautan atur ulang sudah dikirim. Tautan berlaku 30 menit.
-        </p>
-      ) : (
-        <form className="space-y-3" onSubmit={onSubmit} noValidate>
-          <p className="text-center text-[12px] text-muted">Masukkan email akun Anda. Kami kirim tautan untuk mengatur ulang password.</p>
-          <Field label="Alamat email" error={error}>
-            <Input name="email" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} />
-          </Field>
-          <Button type="submit" variant="dark" className="w-full" disabled={submitting}>
-            {submitting ? 'Mengirim…' : 'Kirim tautan'}
-          </Button>
-        </form>
-      )}
-      {BACK}
-    </Card>
-  );
-}
-
-export function ResetPasswordForm({ token }: { token: string }) {
-  const [password, setPassword] = useState('');
-  const [confirm, setConfirm] = useState('');
-  const [error, setError] = useState('');
-  const [done, setDone] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
-
-  async function onSubmit(event: FormEvent) {
-    event.preventDefault();
+  async function reset(code: string): Promise<string | null> {
     const parsed = passwordSchema.safeParse(password);
-    if (!parsed.success) return setError(parsed.error.issues[0]?.message ?? 'Password tidak valid.');
-    if (password !== confirm) return setError('Konfirmasi password tidak sama.');
-    setError('');
-    setSubmitting(true);
-    try {
-      const result = await postJson('/api/v1/auth/password/reset', { token, password });
-      if (result.ok) setDone(true);
-      else setError(result.message ?? 'Atur ulang gagal. Coba lagi.');
-    } catch {
-      setError('Tidak dapat menghubungi server. Coba lagi.');
-    } finally {
-      setSubmitting(false);
+    if (!parsed.success) {
+      setPasswordError(parsed.error.issues[0]?.message ?? 'Password tidak valid.');
+      return null;
     }
+    if (confirm !== password) {
+      setPasswordError('Konfirmasi password tidak sama.');
+      return null;
+    }
+    setPasswordError('');
+    const result = await postJson('/api/v1/auth/password/reset', { email: sentTo, code, password });
+    if (result.ok) {
+      setDone(true);
+      return null;
+    }
+    if (result.body.error?.details?.field === 'password') {
+      setPasswordError(result.body.error.message ?? 'Password tidak valid.');
+      return null;
+    }
+    return errorText(result.status, result.body, 'Kode salah, kedaluwarsa, atau sudah dipakai.');
   }
 
   return (
-    <Card title="Atur ulang password">
+    <Card title="Atur password">
       {done ? (
         <p role="status" data-testid="reset-done" className="text-center text-[12px] text-muted">
-          Password berhasil diganti. Sesi dashboard lama sudah diakhiri; masuk lagi dengan password baru.
+          Password tersimpan. Semua sesi lama sudah diakhiri; silakan masuk dengan password baru.
         </p>
-      ) : (
-        <form className="space-y-3" onSubmit={onSubmit} noValidate>
-          <Field label="Password baru" hint="10-128 karakter. Hindari password yang umum." error={error}>
+      ) : sentTo ? (
+        <CodeStep email={sentTo} purpose="RESET" submitLabel="Simpan password" onSubmit={reset}>
+          <Field label="Password baru" hint="10-128 karakter. Hindari password yang umum." error={passwordError || undefined}>
             <PasswordInput name="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} />
           </Field>
           <Field label="Konfirmasi password baru">
             <PasswordInput name="confirm" autoComplete="new-password" value={confirm} onChange={(event) => setConfirm(event.target.value)} />
           </Field>
-          <Button type="submit" variant="dark" className="w-full" disabled={submitting}>
-            {submitting ? 'Menyimpan…' : 'Simpan password'}
+        </CodeStep>
+      ) : (
+        <form className="space-y-3" onSubmit={onSubmit} noValidate data-testid="forgot-form">
+          <p className="text-center text-[12px] text-muted">
+            Masukkan email akun Anda. Kami kirim kode 6 digit untuk mengatur password (juga untuk akun yang baru dibuat).
+          </p>
+          <Field label="Alamat email" error={error || undefined}>
+            <Input name="email" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} />
+          </Field>
+          <Button type="submit" variant="dark" className="w-full" disabled={submitting} data-testid="forgot-submit">
+            {submitting ? 'Mengirim…' : 'Kirim kode'}
           </Button>
         </form>
       )}
