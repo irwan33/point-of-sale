@@ -6,12 +6,16 @@ Sudah selesai di kode (tugas penutup 2026-12-01), tinggal diverifikasi di lingku
 - Butir 1b: alur daftar = Langkah 1 Akun (email+password) -> Langkah 2 Data usaha -> Langkah 3 Pilih paket; periksa di build rilis bahwa kartu Basic/Expert menampilkan harga dari konfigurasi dan tombol Buat usaha nonaktif sebelum memilih.
 - Butir 1c: migrasi `20261204100000_feature_codes_for_basic`, `20261204110000_plan_basic`, `20261204120000_manual_hpp_and_raw_material_expense`, `20261204130000_feature_full_export` harus berjalan sebelum API baru; sesudahnya `SELECT code FROM plans` memuat BASIC dan setiap paket lama punya semua kode fitur baru (lihat `docs/plans.md`).
 - Butir 2: tenant lama tanpa subscription membalas 402 `subscription_required`, bukan 500. Sebelum peluncuran, periksa data produksi: `SELECT id, slug FROM tenants t WHERE NOT EXISTS (SELECT 1 FROM subscriptions s WHERE s.tenant_id = t.id)` harus kosong, atau buat subscription lewat admin.
-- Butir 3: E2E `pnpm test:e2e:auth` tanpa penautan lewat SQL; jalankan ulang terhadap build rilis.
+- Butir 3: E2E `pnpm test:e2e:auth` (7 tes alur email + kode) dan migrasi `20261207100000_remove_google`, `20261207110000_verification_codes`, `20261207120000_account_email_unique`, `20261207130000_drop_account_tokens` sebelum API baru; jalankan ulang terhadap build rilis.
 - Butir 5: produksi menolak start dengan CAPTCHA palsu atau tanpa `CAPTCHA_SECRET`; pengirim email palsu ditolak; `SELF_SIGNUP_ENABLED` default `false`.
 - Butir 6: endpoint pusat yang mengubah data menolak Origin asing dan `Origin: null`; `AUTH_CENTRAL_URL` produksi harus sama persis dengan origin yang dilihat browser (skema + host, tanpa garis miring).
 - Butir 7: lihat "Syarat peluncuran: state yang hanya di memori proses API" di bawah; jalankan satu instance API atau pindahkan batas laju ke penyimpanan bersama.
 
 Yang harus pemilik lakukan:
+- Penyedia email transaksional (mis. Amazon SES, Resend, Postmark, atau SMTP lain) untuk kode verifikasi daftar/masuk/atur password; isi `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` lewat secret manager. Produksi menolak start tanpa `SMTP_HOST`/`SMTP_FROM`; kotak keluar palsu ditolak di produksi.
+- Domain pengirim asli (mis. `no-reply@<BASE_DOMAIN>`) dengan SPF (izinkan penyedia), DKIM (kunci dari penyedia), dan DMARC (mulai `p=none` dengan laporan `rua`, lalu `quarantine`/`reject`); uji kiriman ke Gmail dan Outlook tidak masuk spam.
+- Kunci HMAC kode verifikasi `VERIFICATION_CODE_KEY` (acak >= 32 karakter, berbeda dari `JWT_SECRET`, simpan di secret manager; mengganti kunci membatalkan kode yang sedang berjalan, tidak memengaruhi password).
+- Setelah deploy: daftar dengan email sungguhan, masuk dengan kode, atur password, dan periksa header email (SPF/DKIM/DMARC pass).
 - Cloudflare Turnstile sudah terpasang di kode: buat widget untuk domain pusat di dasbor Cloudflare, lalu isi `TURNSTILE_SITE_KEY`, `CAPTCHA_SECRET`, `FAKE_CAPTCHA=false`, `CAPTCHA_ACTION=register` di produksi.
 - DNS: rekam A/AAAA untuk apex, `auth.`, `admin.`, dan wildcard `*.<BASE_DOMAIN>` ke reverse proxy; sertifikat TLS wildcard (DNS-01) untuk subdomain tenant.
 - Variabel lingkungan produksi lewat secret manager: `AUTH_CENTRAL_URL`, `BASE_DOMAIN`, `NEXT_PUBLIC_BASE_DOMAIN` (build web/admin/landing gagal bila kosong), `JWT_SECRET`, `ADMIN_JWT_SECRET`, `CAPTCHA_SECRET`, `FAKE_CAPTCHA=false`, `FAKE_EMAIL_SENDER=false`.
@@ -22,7 +26,7 @@ Yang harus pemilik lakukan:
 - Putuskan advisory dependensi dari audit Fase A (jspdf, xlsx, zod, postcss, glob, Prisma tooling).
 
 ## Ditunda sebelum peluncuran umum
-- Tautan email (Tugas 9a): tabel `email_login_tokens`, antarmuka pengirim email, login lewat tautan email, perubahan email staf (D4), dan pengiriman undangan lewat email belum dibuat; undangan saat ini disalin manual (D1). Butuh penyedia email transaksional (Amazon SES atau Resend) dengan SPF/DKIM/DMARC.
+- Login email: kode 6 digit sudah dibuat (`docs/login-email.md`); yang belum: mewajibkan email terverifikasi untuk OWNER/MANAGER lama (kini opsional) dan menghapus jalur username lama.
 - 2FA admin (Tugas 9b): `admin_mfa_credentials` belum dibuat; tindakan admin sensitif belum dilindungi step-up.
 - Pemulihan OWNER dengan dua admin (Tugas 9c): belum ada alur pemulihan bila OWNER kehilangan semua metode login.
 - PIN step-up: tutup periode dan kas fisik belum meminta PIN (hanya buka ulang periode); dokumen §5 mewajibkannya.
@@ -33,6 +37,7 @@ Semua di bawah hilang saat API di-restart dan tidak dibagi antar instance; denga
 - Batas laju global `@fastify/rate-limit` (`plugins/security.ts`, `RATE_LIMIT_MAX` per `RATE_LIMIT_WINDOW`) tanpa `redis`/store bersama.
 - Batas laju per rute dengan plugin yang sama: `POST /auth/staff/login`, `POST /auth/owner/setup`, `POST /admin/auth/login` (`AUTH_RATE_LIMIT_MAX` per menit).
 - Batas PIN per IP `ipAttempts` (`lib/pin-lockout.ts`, `PIN_IP_MAX_ATTEMPTS` per 15 menit); penguncian per akun (`failedPinAttempts`, `lockedUntil`) sudah di database.
+- Bukan memori: jeda dan batas kode verifikasi (per email, per IP) di tabel `verification_codes`.
 - Batas registrasi per IP dan per email `ipAttempts`/`emailAttempts`, serta cek slug `slugAttempts` (`modules/auth/register.ts`, 5 per 15 menit).
 - Batas newsletter per IP `attempts` (`modules/public/newsletter.ts`, 5 per 15 menit).
 - Cache entitlements 30 detik (`lib/entitlements.ts`); `clearEntitlementsCache` hanya membersihkan instance yang menjalankan perubahan, instance lain bisa memakai paket/status lama hingga 30 detik.

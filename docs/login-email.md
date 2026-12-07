@@ -42,3 +42,56 @@ tanpa email. Dokumen ini menggantikan `docs/login-google.md`.
 - Pengirim email: `lib/email.ts` hanya pengirim palsu di memori (`FAKE_EMAIL_SENDER`); di produksi fitur email 503.
 - Tenant pemakai (DB dev mesin ini): klaster PostgreSQL dev port 55432 tidak ada di mesin ini; klaster baru kosong dibuat untuk tes, jadi tidak ada
   tenant dev yang memakai Google atau password. Produksi belum diluncurkan (`docs/launch-checklist.md` masih terbuka): tidak ada data produksi.
+
+## Alur (diagram)
+
+```mermaid
+flowchart TD
+  subgraph Registrasi ["Registrasi /daftar (Langkah N dari 4)"]
+    R1["1 Email + password<br/>POST /public/register/start"] -->|"draf 24 jam (hash argon2id)<br/>kode REGISTER + cookie auth_challenge<br/>email terdaftar: respons sama, email pemberitahuan"| R2
+    R2["2 Kode 6 digit<br/>POST /public/register/verify"] -->|"draf.verifiedAt"| R3
+    R3["3 Pilih paket (Basic | Expert, tanpa bawaan)"] --> R4
+    R4["4 Data usaha: nama, Alamat URL, PIN, persetujuan, CAPTCHA<br/>POST /public/register"] -->|"satu transaksi createTenant:<br/>tenant + OWNER + akun email + tautan"| H
+  end
+  subgraph Login ["Masuk /masuk"]
+    L1["Email + password<br/>POST /auth/login"] -->|"salah / tak dikenal: 401 umum, tanpa email"| L1
+    L1 -->|"benar: kode LOGIN + cookie auth_challenge"| L2["Kode 6 digit<br/>POST /auth/login/verify"]
+    L2 -->|"cookie tenant_picker"| P["/pilih-tenant: usaha -> peran -> PIN<br/>POST /auth/select-tenant"]
+    U["Username akun lama<br/>POST /auth/password/login"] --> P
+  end
+  subgraph Reset ["Atur password /lupa-password"]
+    F1["Email<br/>POST /auth/password/forgot"] -->|"respons sama; kode RESET hanya ke akun yang ada"| F2["Kode + password baru<br/>POST /auth/password/reset"]
+    F2 -->|"session_version semua staf tertaut naik"| L1
+  end
+  P --> H["Kode serah-terima 60 detik -> GET /auth/handoff di subdomain tenant -> /app/home"]
+```
+
+## Aturan kode verifikasi
+- 6 digit dari `crypto.randomInt`; disimpan HMAC-SHA256 dengan `VERIFICATION_CODE_KEY` (bukan teks biasa); berlaku 10 menit; maksimal 5 percobaan salah (percobaan ke-6 ditolak walau benar); sekali pakai (klaim atomik).
+- Kode baru untuk email + tujuan yang sama membatalkan kode lama (penanda `used_at` saat terbit dan pemeriksaan "ada kode yang lebih baru").
+- Terikat ke email (huruf kecil), tujuan (`REGISTER`, `LOGIN`, `RESET`, `VERIFY_EMAIL` untuk OWNER lama menambah email), dan cookie HttpOnly `auth_challenge` (acak 256-bit, hanya hash di tabel, baru untuk setiap pengiriman).
+- Kirim ulang (`POST /auth/code/resend`): jeda 60 detik per email+tujuan, maksimal 5 kode per jam per email, 20 per jam per IP; semua dihitung dari tabel `verification_codes` (bertahan saat restart, dibagi antar-instance).
+- Perbandingan `timingSafeEqual`; kode tidak pernah di log, `auth_events`, atau URL (semua lewat body POST). Isi email: kode, masa berlaku, "Jangan bagikan kode ini", tanpa tautan berisi kode.
+- Anti-enumerasi: daftar dengan email terdaftar -> respons, status, dan cookie sama ("kode dikirim"), email berisi pemberitahuan "sudah terdaftar"; login dengan email tak dikenal -> 401 sama dengan password salah, hash palsu argon2id agar waktu mirip; lupa password -> respons sama, kode hanya ke akun yang ada (baris kode tetap dibuat agar jeda/batas sama).
+
+## Aturan password
+- 10-128 karakter, tanpa aturan komposisi; password umum ditolak di server (9.126 entri >= 10 karakter dari SecLists `100k-most-used-passwords-NCSC.txt`, lisensi MIT, Copyright (c) 2018 Daniel Miessler).
+- Hash argon2id (`@node-rs/argon2` 2.2.2, m=19456 KiB, t=2, p=1). Hash bcrypt lama diterima lalu diganti argon2id saat login berhasil.
+- Kunci login progresif di database: setelah 5 gagal 5, 10, 20, 40, lalu maksimal 60 menit; hanya pemegang password benar yang melihat pesan "terkunci". Batas laju per rute `AUTH_RATE_LIMIT_MAX`/menit (memori, lihat daftar periksa peluncuran).
+- Mengganti atau mengatur ulang password menaikkan `session_version` semua staf tertaut (JWT dan refresh token lama ditolak).
+- Email dinormalisasi (trim, huruf kecil) dan unik untuk semua identitas (`account_identities_email_key` + CHECK huruf kecil).
+
+## Model data
+- `account_identities` (sebelumnya `google_identities`): identitas email global (email unik, `password_hash`, `email_verified`, username lama opsional, penghitung kunci).
+- `staff_identities` (sebelumnya `staff_google_identities`, RLS per tenant): satu identitas ke banyak staf di tenant berbeda.
+- `verification_codes`: satu baris per pengiriman kode (lihat aturan). `registration_drafts`: draf 24 jam (hash password, `verifiedAt`). `handoff_codes`, `auth_events`, `consent_records` tetap.
+- Dihapus: `oauth_transactions`, `staff_invitations`, `account_tokens`, kolom `google_sub`, `state_hash`.
+
+## Peran
+- OWNER: daftar mandiri atau dibuat admin (kolom "Email pemilik" opsional; pemilik mengatur password lewat kode di `/lupa-password`).
+- MANAGER: dibuat OWNER di Pengaturan > Staf dengan "Email login manajer"; manajer mengatur password lewat kode, lalu masuk dengan alur yang sama.
+- KASIR dan DAPUR: PIN di subdomain tenant, tanpa email.
+- OWNER/MANAGER lama (PIN saja): Pengaturan > Akun > "Login email + password": verifikasi email lewat kode, lalu atur password (belum diwajibkan). Akun username lama tetap bisa masuk dengan username + password (tanpa kode) sampai diputuskan lain.
+
+## Env
+- `SMTP_HOST`, `SMTP_PORT` (587), `SMTP_SECURE`, `SMTP_USER`/`SMTP_PASS` (berdua), `SMTP_FROM`, `VERIFICATION_CODE_KEY` (>= 32, berbeda dari `JWT_SECRET`). Produksi menolak start tanpa SMTP_HOST/SMTP_FROM/kunci; kotak keluar palsu hanya di luar produksi (SMTP_HOST kosong atau `FAKE_EMAIL_SENDER=true`) dan dibaca lewat `GET /api/v1/dev/outbox` (rute dev).
