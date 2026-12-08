@@ -117,11 +117,10 @@
   margin: 0 0 16px;
   font-family: var(--sans);
   font-size: clamp(2rem, 4.2vw, 3.5rem);
-  font-weight: 400;
-  letter-spacing: -0.02em;
-  line-height: 0.95;
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  line-height: 1;
   overflow-wrap: anywhere;
-  text-transform: uppercase;
   text-wrap: balance;
 }
 .titleLine { display: block; }
@@ -180,11 +179,10 @@
   margin: 0 0 10px;
   font-family: var(--sans);
   font-size: clamp(1.4rem, 2.3vw, 1.9rem);
-  font-weight: 400;
-  letter-spacing: -0.02em;
-  line-height: 0.95;
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  line-height: 1;
   overflow-wrap: anywhere;
-  text-transform: uppercase;
   text-wrap: balance;
 }
 .smallAnswer {

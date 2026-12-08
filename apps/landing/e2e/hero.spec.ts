@@ -335,7 +335,7 @@ test('masalah: 3 artikel dan ukuran grid sesuai target', async ({ page }) => {
   }
 });
 
-test('masalah: judul kapital dan tidak meluber di semua lebar', async ({ page }) => {
+test('masalah: judul huruf biasa (gaya gelap) dan tidak meluber di semua lebar', async ({ page }) => {
   for (const width of [360, 768, 1280]) {
     await page.setViewportSize({ width, height: 1000 });
     await page.goto('/');
@@ -344,7 +344,7 @@ test('masalah: judul kapital dan tidak meluber di semua lebar', async ({ page })
     expect(count).toBe(4);
     for (let index = 0; index < count; index += 1) {
       const heading = headings.nth(index);
-      await expect(heading).toHaveCSS('text-transform', 'uppercase');
+      await expect(heading).toHaveCSS('text-transform', 'none');
       const overflow = await heading.evaluate((element) => ({
         scrollWidth: element.scrollWidth,
         clientWidth: element.clientWidth,
@@ -363,12 +363,9 @@ test('masalah: hover hanya pada pointer halus, reduced-motion mematikan transisi
     await card.scrollIntoViewIfNeeded();
     await card.hover();
     await page.waitForTimeout(220);
-    const style = await card.evaluate((element) => {
-      const computed = getComputedStyle(element);
-      return { transform: computed.transform, boxShadow: computed.boxShadow };
-    });
-    expect(style.transform).toBe('matrix(1, 0, 0, 1, 4, 4)');
-    expect(style.boxShadow).toBe('none');
+    // Gaya gelap: kartu terangkat 4px saat hover (bukan bayangan offset neo-brutalis).
+    const transform = await card.evaluate((element) => getComputedStyle(element).transform);
+    expect(transform).toBe('matrix(1, 0, 0, 1, 0, -4)');
   }
 
   await page.emulateMedia({ reducedMotion: 'reduce' });
