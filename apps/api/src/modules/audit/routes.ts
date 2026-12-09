@@ -33,9 +33,9 @@ export async function auditRoutes(app: AppInstance): Promise<void> {
         ...(q
           ? {
               OR: [
-                { action: { contains: q, mode: 'insensitive' as const } },
-                { actorName: { contains: q, mode: 'insensitive' as const } },
-                { entityType: { contains: q, mode: 'insensitive' as const } },
+                { action: { contains: q } },
+                { actorName: { contains: q } },
+                { entityType: { contains: q } },
               ],
             }
           : {}),

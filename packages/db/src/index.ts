@@ -4,7 +4,10 @@ const globalForPrisma = globalThis as unknown as {
   prisma?: PrismaClient;
 };
 
-export const prisma = globalForPrisma.prisma ?? new PrismaClient();
+// Samakan dengan PostgreSQL (READ COMMITTED); bawaan InnoDB adalah REPEATABLE READ.
+export const prisma =
+  globalForPrisma.prisma ??
+  new PrismaClient({ transactionOptions: { isolationLevel: 'ReadCommitted' } });
 
 if (process.env.NODE_ENV !== 'production') {
   globalForPrisma.prisma = prisma;

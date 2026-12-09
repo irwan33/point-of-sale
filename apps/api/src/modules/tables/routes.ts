@@ -53,7 +53,7 @@ export async function tableRoutes(app: AppInstance): Promise<void> {
           storeId: store.id,
           ...(active === undefined ? {} : { isActive: active }),
           ...(area ? { area } : {}),
-          ...(q ? { name: { contains: q, mode: 'insensitive' as const } } : {}),
+          ...(q ? { name: { contains: q } } : {}),
         },
         include: tableInclude,
         orderBy: { name: 'asc' },

@@ -73,13 +73,7 @@ export async function createIngredientWithCost({
     data: { ...data, costPerBaseUnit },
   });
 
-  await auditCostWrite(
-    client,
-    ingredient,
-    null,
-    costPerBaseUnit,
-    { source, reason, actor },
-  );
+  await auditCostWrite(client, ingredient, null, costPerBaseUnit, { source, reason, actor });
 
   return ingredient;
 }
@@ -100,13 +94,7 @@ export async function writeIngredientCost({
   });
 
   if (Math.abs(oldCost - newCost) > 0.0001) {
-    await auditCostWrite(
-      client,
-      ingredient,
-      oldCost,
-      newCost,
-      { source, reason, actor },
-    );
+    await auditCostWrite(client, ingredient, oldCost, newCost, { source, reason, actor });
   }
 
   return updated;

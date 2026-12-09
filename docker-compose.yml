@@ -1,18 +1,19 @@
 services:
   db:
-    image: postgres:16-alpine
+    image: mariadb:11.4
     container_name: pos-db
     restart: unless-stopped
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-pos}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-pos}
-      POSTGRES_DB: ${POSTGRES_DB:-pos}
+      MARIADB_USER: ${MARIADB_USER:-pos}
+      MARIADB_PASSWORD: ${MARIADB_PASSWORD:-pos}
+      MARIADB_DATABASE: ${MARIADB_DATABASE:-pos}
+      MARIADB_RANDOM_ROOT_PASSWORD: 'yes'
     ports:
-      - '${POSTGRES_PORT:-5432}:5432'
+      - '127.0.0.1:${MARIADB_PORT:-3306}:3306'
     volumes:
-      - pos_db_data:/var/lib/postgresql/data
+      - pos_db_data:/var/lib/mysql
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-pos} -d ${POSTGRES_DB:-pos}']
+      test: ['CMD', 'healthcheck.sh', '--connect', '--innodb_initialized']
       interval: 5s
       timeout: 5s
       retries: 20
@@ -27,8 +28,7 @@ services:
       NODE_ENV: production
       API_HOST: 0.0.0.0
       API_PORT: 4000
-      DATABASE_URL: postgresql://${POSTGRES_USER:-pos}:${POSTGRES_PASSWORD:-pos}@db:5432/${POSTGRES_DB:-pos}?schema=public
-      APP_DATABASE_URL: postgresql://${APP_DB_USER:-pos_app}:${APP_DB_PASSWORD:-change-me-app-db-password}@db:5432/${POSTGRES_DB:-pos}?schema=public
+      DATABASE_URL: mysql://${MARIADB_USER:-pos}:${MARIADB_PASSWORD:-pos}@db:3306/${MARIADB_DATABASE:-pos}
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET wajib diisi di .env}
       JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-12h}
       ADMIN_JWT_SECRET: ${ADMIN_JWT_SECRET:?ADMIN_JWT_SECRET wajib diisi di .env}

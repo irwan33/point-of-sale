@@ -12,7 +12,7 @@ import { Prisma, prismaAdmin } from '../../lib/prisma';
 import { removeInvoiceProof } from '../../lib/storage';
 import { addDays, generateInvoice, notify, startOfDay } from './invoice-service';
 
-const LOCK_KEY = 912_345_678;
+const LOCK_NAME = 'pos_billing_lifecycle';
 
 export interface BillingLifecycleResult {
   skipped: boolean;
@@ -57,7 +57,7 @@ async function markOverdueInvoices(now: Date): Promise<{ overdue: number; remind
 
   for (const invoice of invoices) {
     await prismaAdmin.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT "id" FROM "invoices" WHERE "id" = ${invoice.id}::uuid FOR UPDATE`;
+      await tx.$queryRaw`SELECT id FROM invoices WHERE id = ${invoice.id} FOR UPDATE`;
 
       const current = await tx.invoice.findUnique({
         where: { id: invoice.id },
@@ -249,7 +249,7 @@ async function purgeExpiredTenants(now: Date): Promise<number> {
     const storageKeys = proofs.map((proof) => proof.storageKey);
 
     await prismaAdmin.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT "id" FROM "tenants" WHERE "id" = ${tenant.id}::uuid FOR UPDATE`;
+      await tx.$queryRaw`SELECT id FROM tenants WHERE id = ${tenant.id} FOR UPDATE`;
 
       await tx.invoiceProof.deleteMany({ where: { tenantId: tenant.id } });
       await tx.tenantNotification.deleteMany({ where: { tenantId: tenant.id } });
@@ -327,7 +327,7 @@ async function applyScheduledPlanChanges(now: Date): Promise<{ applied: number; 
 
   for (const change of changes) {
     const outcome = await prismaAdmin.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT "id" FROM "tenants" WHERE "id" = ${change.tenantId}::uuid FOR UPDATE`;
+      await tx.$queryRaw`SELECT id FROM tenants WHERE id = ${change.tenantId} FOR UPDATE`;
 
       const [outlets, staff, products] = await Promise.all([
         tx.store.count({ where: { tenantId: change.tenantId, isActive: true } }),
@@ -343,7 +343,11 @@ async function applyScheduledPlanChanges(now: Date): Promise<{ applied: number; 
         violations.push({ resource: 'staff', usage: staff, limit: change.toPlan.maxStaff });
       }
       if (change.toPlan.maxProducts !== null && products > change.toPlan.maxProducts) {
-        violations.push({ resource: 'products', usage: products, limit: change.toPlan.maxProducts });
+        violations.push({
+          resource: 'products',
+          usage: products,
+          limit: change.toPlan.maxProducts,
+        });
       }
 
       if (violations.length > 0) {
@@ -371,7 +375,12 @@ async function applyScheduledPlanChanges(now: Date): Promise<{ applied: number; 
       });
       await tx.scheduledPlanChange.update({
         where: { id: change.id },
-        data: { status: 'APPLIED', notifiedAt: now, failureReason: null, violationDetails: Prisma.DbNull },
+        data: {
+          status: 'APPLIED',
+          notifiedAt: now,
+          failureReason: null,
+          violationDetails: Prisma.DbNull,
+        },
       });
       await notify(tx, {
         tenantId: change.tenantId,
@@ -396,11 +405,13 @@ async function applyScheduledPlanChanges(now: Date): Promise<{ applied: number; 
 export async function runBillingLifecycle(): Promise<BillingLifecycleResult> {
   return prismaAdmin.$transaction(
     async (tx) => {
-      const lock = await tx.$queryRaw<Array<{ locked: boolean }>>`
-        SELECT pg_try_advisory_xact_lock(${LOCK_KEY}) AS locked
+      // MariaDB: GET_LOCK berlaku per koneksi (bukan per transaksi), jadi dilepas di finally.
+      // shortcut: bila transaksi timeout, kunci tertinggal di koneksi pool itu dan job hanya dilewati sampai koneksi dipakai lagi.
+      const lock = await tx.$queryRaw<Array<{ locked: bigint | number | null }>>`
+        SELECT GET_LOCK(${LOCK_NAME}, 0) AS locked
       `;
 
-      if (!lock[0]?.locked) {
+      if (Number(lock[0]?.locked) !== 1) {
         return {
           skipped: true,
           overdueInvoices: 0,
@@ -415,25 +426,29 @@ export async function runBillingLifecycle(): Promise<BillingLifecycleResult> {
         };
       }
 
-      const now = new Date();
-      const invoices = await markOverdueInvoices(now);
-      const tenants = await transitionTenants(now);
-      const tenantsPurged = await purgeExpiredTenants(now);
-      const invoicesGenerated = await generateRenewalInvoices(now);
-      const scheduled = await applyScheduledPlanChanges(now);
+      try {
+        const now = new Date();
+        const invoices = await markOverdueInvoices(now);
+        const tenants = await transitionTenants(now);
+        const tenantsPurged = await purgeExpiredTenants(now);
+        const invoicesGenerated = await generateRenewalInvoices(now);
+        const scheduled = await applyScheduledPlanChanges(now);
 
-      return {
-        skipped: false,
-        overdueInvoices: invoices.overdue,
-        remindersSent: invoices.reminders,
-        tenantsOverdue: tenants.overdue,
-        tenantsSuspended: tenants.suspended,
-        tenantsTerminated: tenants.terminated,
-        tenantsPurged,
-        invoicesGenerated,
-        scheduledChangesApplied: scheduled.applied,
-        scheduledChangesFailed: scheduled.failed,
-      };
+        return {
+          skipped: false,
+          overdueInvoices: invoices.overdue,
+          remindersSent: invoices.reminders,
+          tenantsOverdue: tenants.overdue,
+          tenantsSuspended: tenants.suspended,
+          tenantsTerminated: tenants.terminated,
+          tenantsPurged,
+          invoicesGenerated,
+          scheduledChangesApplied: scheduled.applied,
+          scheduledChangesFailed: scheduled.failed,
+        };
+      } finally {
+        await tx.$queryRaw`SELECT RELEASE_LOCK(${LOCK_NAME})`;
+      }
     },
     { timeout: 120_000, maxWait: 10_000 },
   );

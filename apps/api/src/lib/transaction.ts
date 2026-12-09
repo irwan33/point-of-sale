@@ -36,10 +36,10 @@ export async function lockIngredients(
   }
 
   const ids = [...ingredientIds].sort();
-  const fragments = ids.map((id) => Prisma.sql`${id}::uuid`);
+  const fragments = ids.map((id) => Prisma.sql`${id}`);
 
   await tx.$queryRaw(
-    Prisma.sql`SELECT "id" FROM "ingredients" WHERE "id" IN (${Prisma.join(fragments)}) FOR UPDATE`,
+    Prisma.sql`SELECT id FROM ingredients WHERE id IN (${Prisma.join(fragments)}) FOR UPDATE`,
   );
 }
 
@@ -48,7 +48,7 @@ export async function withTenantLimitLock<T>(
   callback: (tx: Prisma.TransactionClient) => Promise<T>,
 ): Promise<T> {
   return withSerializableRetry(async (tx) => {
-    await tx.$queryRaw`SELECT "id" FROM "tenants" WHERE "id" = ${tenantId}::uuid FOR UPDATE`;
+    await tx.$queryRaw`SELECT id FROM tenants WHERE id = ${tenantId} FOR UPDATE`;
     return callback(tx);
   });
 }

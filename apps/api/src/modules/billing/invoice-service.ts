@@ -87,7 +87,7 @@ export async function generateInvoice(input: {
 
   return prismaAdmin.$transaction(
     async (tx) => {
-      await tx.$queryRaw`SELECT "id" FROM "tenants" WHERE "id" = ${input.tenantId}::uuid FOR UPDATE`;
+      await tx.$queryRaw`SELECT id FROM tenants WHERE id = ${input.tenantId} FOR UPDATE`;
 
       const tenant = await tx.tenant.findUnique({
         where: { id: input.tenantId },
@@ -227,7 +227,7 @@ export async function verifyInvoice(input: {
 }> {
   const result = await prismaAdmin.$transaction(
     async (tx) => {
-      await tx.$queryRaw`SELECT "id" FROM "invoices" WHERE "id" = ${input.invoiceId}::uuid FOR UPDATE`;
+      await tx.$queryRaw`SELECT id FROM invoices WHERE id = ${input.invoiceId} FOR UPDATE`;
 
       const locked = await tx.invoice.findUnique({
         where: { id: input.invoiceId },
@@ -259,7 +259,7 @@ export async function verifyInvoice(input: {
         return { invoice, alreadyVerified: true, tenantId: locked.tenantId };
       }
 
-      await tx.$queryRaw`SELECT "id" FROM "tenants" WHERE "id" = ${locked.tenantId}::uuid FOR UPDATE`;
+      await tx.$queryRaw`SELECT id FROM tenants WHERE id = ${locked.tenantId} FOR UPDATE`;
 
       const tenant = await tx.tenant.findUnique({
         where: { id: locked.tenantId },
@@ -379,7 +379,7 @@ export async function rejectInvoice(input: {
   tenantId: string;
 }> {
   const result = await prismaAdmin.$transaction(async (tx) => {
-    await tx.$queryRaw`SELECT "id" FROM "invoices" WHERE "id" = ${input.invoiceId}::uuid FOR UPDATE`;
+    await tx.$queryRaw`SELECT id FROM invoices WHERE id = ${input.invoiceId} FOR UPDATE`;
 
     const locked = await tx.invoice.findUnique({
       where: { id: input.invoiceId },
@@ -431,7 +431,7 @@ export async function cancelInvoice(input: {
   tenantId: string;
 }> {
   const result = await prismaAdmin.$transaction(async (tx) => {
-    await tx.$queryRaw`SELECT "id" FROM "invoices" WHERE "id" = ${input.invoiceId}::uuid FOR UPDATE`;
+    await tx.$queryRaw`SELECT id FROM invoices WHERE id = ${input.invoiceId} FOR UPDATE`;
 
     const locked = await tx.invoice.findUnique({
       where: { id: input.invoiceId },
@@ -475,7 +475,7 @@ export async function submitInvoiceProof(input: {
   };
 }): Promise<Prisma.InvoiceGetPayload<{ include: typeof invoiceDetailInclude }>> {
   return prismaAdmin.$transaction(async (tx) => {
-    await tx.$queryRaw`SELECT "id" FROM "invoices" WHERE "id" = ${input.invoiceId}::uuid FOR UPDATE`;
+    await tx.$queryRaw`SELECT id FROM invoices WHERE id = ${input.invoiceId} FOR UPDATE`;
 
     const invoice = await tx.invoice.findUnique({
       where: { id: input.invoiceId },

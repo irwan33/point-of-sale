@@ -15,7 +15,7 @@ RUN pnpm install --frozen-lockfile
 
 COPY . .
 RUN pnpm --filter @pos/shared build
-RUN DATABASE_URL=postgresql://pos:pos@localhost:5432/pos?schema=public pnpm --filter @pos/db run prisma:generate
+RUN DATABASE_URL=mysql://pos:pos@localhost:3306/pos pnpm --filter @pos/db run prisma:generate
 RUN pnpm --filter @pos/db build
 RUN pnpm --filter @pos/api build
 

@@ -85,7 +85,7 @@ export async function staffRoutes(app: AppInstance): Promise<void> {
         storeId: store.id,
         ...(role ? { role } : {}),
         ...(active === undefined ? {} : { isActive: active }),
-        ...(q ? { name: { contains: q, mode: 'insensitive' as const } } : {}),
+        ...(q ? { name: { contains: q } } : {}),
       };
 
       const [total, staff] = await Promise.all([

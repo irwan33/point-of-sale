@@ -129,9 +129,9 @@ export async function adminTenantRoutes(app: AppInstance): Promise<void> {
         ...(q
           ? {
               OR: [
-                { name: { contains: q, mode: 'insensitive' as const } },
-                { slug: { contains: q, mode: 'insensitive' as const } },
-                { ownerName: { contains: q, mode: 'insensitive' as const } },
+                { name: { contains: q } },
+                { slug: { contains: q } },
+                { ownerName: { contains: q } },
               ],
             }
           : {}),

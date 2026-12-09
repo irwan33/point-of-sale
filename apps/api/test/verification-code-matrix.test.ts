@@ -63,7 +63,7 @@ describe('matriks kode verifikasi', () => {
 
   /** Geser semua kode email ke masa lalu agar jeda 60 detik tidak menghalangi penerbitan berikutnya. */
   const age = (email: string, ms: number) =>
-    prismaAdmin.$executeRaw`UPDATE verification_codes SET created_at = created_at - (${ms} * interval '1 millisecond') WHERE email = ${email}`;
+    prismaAdmin.$executeRaw`UPDATE verification_codes SET created_at = created_at - INTERVAL (${ms} * 1000) MICROSECOND WHERE email = ${email}`;
 
   it('kode salah ditolak', async () => {
     const email = await account();

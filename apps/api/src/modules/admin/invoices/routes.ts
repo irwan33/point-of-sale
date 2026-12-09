@@ -44,10 +44,10 @@ export async function adminInvoiceRoutes(app: AppInstance): Promise<void> {
         ...(q
           ? {
               OR: [
-                { invoiceNo: { contains: q, mode: 'insensitive' as const } },
-                { planName: { contains: q, mode: 'insensitive' as const } },
-                { tenant: { name: { contains: q, mode: 'insensitive' as const } } },
-                { tenant: { slug: { contains: q, mode: 'insensitive' as const } } },
+                { invoiceNo: { contains: q } },
+                { planName: { contains: q } },
+                { tenant: { name: { contains: q } } },
+                { tenant: { slug: { contains: q } } },
               ],
             }
           : {}),

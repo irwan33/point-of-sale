@@ -96,7 +96,7 @@ export async function modifierRoutes(app: AppInstance): Promise<void> {
       const where = {
         storeId: store.id,
         ...(active === undefined ? {} : { isActive: active }),
-        ...(q ? { name: { contains: q, mode: 'insensitive' as const } } : {}),
+        ...(q ? { name: { contains: q } } : {}),
       };
 
       const [total, modifiers] = await Promise.all([

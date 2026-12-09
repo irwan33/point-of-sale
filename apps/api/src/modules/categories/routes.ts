@@ -45,7 +45,7 @@ export async function categoryRoutes(app: AppInstance): Promise<void> {
 
       const where = {
         storeId: store.id,
-        ...(q ? { name: { contains: q, mode: 'insensitive' as const } } : {}),
+        ...(q ? { name: { contains: q } } : {}),
       };
 
       const [total, categories] = await Promise.all([

@@ -81,7 +81,7 @@ export async function ingredientRoutes(app: AppInstance): Promise<void> {
         where: {
           storeId: store.id,
           ...(active === undefined ? {} : { isActive: active }),
-          ...(q ? { name: { contains: q, mode: 'insensitive' as const } } : {}),
+          ...(q ? { name: { contains: q } } : {}),
         },
         include: { units: { orderBy: { name: 'asc' } } },
         orderBy: { name: 'asc' },

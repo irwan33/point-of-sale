@@ -236,7 +236,7 @@ export async function loanRoutes(app: AppInstance): Promise<void> {
       }
 
       const loan = await prisma.$transaction(async (tx) => {
-        await tx.$queryRaw`SELECT "id" FROM "loans" WHERE "id" = ${request.params.id}::uuid FOR UPDATE`;
+        await tx.$queryRaw`SELECT id FROM loans WHERE id = ${request.params.id} FOR UPDATE`;
         const current = await tx.loan.findUnique({
           where: { id: request.params.id },
           include: { payments: true },
@@ -357,7 +357,7 @@ export async function loanRoutes(app: AppInstance): Promise<void> {
       );
 
       const loan = await prisma.$transaction(async (tx) => {
-        await tx.$queryRaw`SELECT "id" FROM "loans" WHERE "id" = ${request.params.id}::uuid FOR UPDATE`;
+        await tx.$queryRaw`SELECT id FROM loans WHERE id = ${request.params.id} FOR UPDATE`;
         const current = await tx.loan.findUnique({
           where: { id: request.params.id },
           include: { payments: true, installments: true },

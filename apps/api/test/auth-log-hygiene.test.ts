@@ -64,12 +64,12 @@ describe('kebersihan log autentikasi email', () => {
     );
     expect(created.statusCode).toBe(200);
     // Batalkan jeda 60 detik agar login dan atur password bisa langsung menerbitkan kode.
-    await prismaAdmin.$executeRaw`UPDATE verification_codes SET created_at = created_at - interval '2 minutes' WHERE email = ${email}`;
+    await prismaAdmin.$executeRaw`UPDATE verification_codes SET created_at = created_at - INTERVAL 2 MINUTE WHERE email = ${email}`;
     const login = await post('/api/v1/auth/login', { email, password });
     const loginCode = lastCode(email);
     expect((await post('/api/v1/auth/login/verify', { email, code: loginCode }, cookieJar(login))).statusCode).toBe(200);
     await post('/api/v1/auth/login', { email, password: 'Password-Salah-Hygiene-1' });
-    await prismaAdmin.$executeRaw`UPDATE verification_codes SET created_at = created_at - interval '2 minutes' WHERE email = ${email}`;
+    await prismaAdmin.$executeRaw`UPDATE verification_codes SET created_at = created_at - INTERVAL 2 MINUTE WHERE email = ${email}`;
     const forgot = await post('/api/v1/auth/password/forgot', { email });
     const resetCode = lastCode(email);
     expect((await post('/api/v1/auth/password/reset', { email, code: resetCode, password: newPassword }, cookieJar(forgot))).statusCode).toBe(200);

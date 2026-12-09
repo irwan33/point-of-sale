@@ -69,9 +69,9 @@ export async function orderRoutes(app: AppInstance): Promise<void> {
         ...(q
           ? {
               OR: [
-                { orderNo: { contains: q, mode: 'insensitive' as const } },
-                { customerName: { contains: q, mode: 'insensitive' as const } },
-                { customerPhone: { contains: q, mode: 'insensitive' as const } },
+                { orderNo: { contains: q } },
+                { customerName: { contains: q } },
+                { customerPhone: { contains: q } },
               ],
             }
           : {}),

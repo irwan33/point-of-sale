@@ -113,8 +113,8 @@ export async function productRoutes(app: AppInstance): Promise<void> {
           ...(q
             ? {
                 OR: [
-                  { name: { contains: q, mode: 'insensitive' as const } },
-                  { description: { contains: q, mode: 'insensitive' as const } },
+                  { name: { contains: q } },
+                  { description: { contains: q } },
                 ],
               }
             : {}),

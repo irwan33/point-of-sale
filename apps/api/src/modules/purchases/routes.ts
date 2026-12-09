@@ -608,7 +608,7 @@ export async function purchaseRoutes(app: AppInstance): Promise<void> {
 
       const actor = actorFromUser(request.user);
       const purchase = await prisma.$transaction(async (tx) => {
-        await tx.$queryRaw`SELECT "id" FROM "purchases" WHERE "id" = ${request.params.id}::uuid FOR UPDATE`;
+        await tx.$queryRaw`SELECT id FROM purchases WHERE id = ${request.params.id} FOR UPDATE`;
         const current = await tx.purchase.findUnique({
           where: { id: request.params.id },
           include: { payments: true },
@@ -692,7 +692,7 @@ export async function purchaseRoutes(app: AppInstance): Promise<void> {
 
       const actor = actorFromUser(request.user);
       const purchase = await prisma.$transaction(async (tx) => {
-        await tx.$queryRaw`SELECT "id" FROM "purchases" WHERE "id" = ${request.params.id}::uuid FOR UPDATE`;
+        await tx.$queryRaw`SELECT id FROM purchases WHERE id = ${request.params.id} FOR UPDATE`;
         const current = await tx.purchase.findUnique({
           where: { id: request.params.id },
           include: { payments: true, refunds: true },
@@ -776,7 +776,7 @@ export async function purchaseRoutes(app: AppInstance): Promise<void> {
       const store = await getStoreContext();
       const actor = actorFromUser(request.user);
       const purchase = await prisma.$transaction(async (tx) => {
-        await tx.$queryRaw`SELECT "id" FROM "purchases" WHERE "id" = ${request.params.id}::uuid FOR UPDATE`;
+        await tx.$queryRaw`SELECT id FROM purchases WHERE id = ${request.params.id} FOR UPDATE`;
         const current = await tx.purchase.findUnique({
           where: { id: request.params.id },
           include: {
