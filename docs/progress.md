@@ -647,3 +647,13 @@ Menjawab K1-K7 (catatan 07b423c); keputusan lengkap dan daftar endpoint terbatas
 - Lanjutan (2026-12-08): judul kartu Masalah (`.largeTitle`, `.smallTitle` di `app/masalah.module.css`) kini sans tebal huruf biasa seperti judul seksi. E2E landing dijalankan terhadap server dev `http://localhost:3300` (config bawaan memakai `127.0.0.1:3300`, yang menjawab 404 di mesin ini): 12 lulus, 1 dilewati (flag newsletter aktif), 1 gagal. Dua tes diselaraskan dengan gaya gelap: "judul huruf biasa" (`text-transform: none`) dan hover kartu `matrix(1, 0, 0, 1, 0, -4)` (angkat 4px, menggantikan bayangan offset neo-brutalis).
 - Masih gagal: "tekstur kartu besar terlihat di kuadran kanan atas" (simpangan baku luminans 0,85, ambang 3). SVG tekstur, opasitas 0,45, dan lapisan gelap tidak diubah di branch ini, dan menaikkan opasitas ke 0,8 hanya memberi 0,91, jadi kemungkinan besar ini kegagalan bawaan; tes tidak dilonggarkan. Perlu keputusan pemilik: tekstur dibuat lebih terang atau tes ini dihapus.
 - Pagar root: lint 7/7, typecheck 7/7, build 6/6, test 7/7 (API 322, Web 150, Shared 105, Admin 5, UI 5; total 587). Catatan: suite API gagal 10 tes bila Node 20 (nvm) didahulukan di PATH (`require()` ESM `content-disposition@3`); dengan Node 22 bawaan semuanya lulus.
+
+## Permintaan pindah PostgreSQL -> MariaDB (2026-12-09) — BERHENTI, menunggu keputusan pemilik
+
+- Alasan permintaan: hosting pemilik adalah shared hosting Rumahweb (cPanel, MariaDB saja, Node.js lewat cPanel).
+- Dihentikan sesuai AGENTS.md (keraguan keamanan + bertentangan dengan aturan migrasi):
+  - Isolasi tenant memakai PostgreSQL Row Level Security: `set_config('app.tenant_id', ...)` di `apps/api/src/lib/prisma.ts` (2 tempat) dan `packages/db/src/tenant.ts`; 12 file migrasi berisi POLICY/RLS; tes `apps/api/test/rls-baseline.test.ts`. MariaDB tidak punya RLS, jadi lapisan pengaman ini hilang dan isolasi hanya bergantung pada filter `tenantId` di kode.
+  - Provider Prisma berganti berarti riwayat 41 migrasi tidak bisa dipakai; perlu baseline migrasi baru (melanggar "migrasi lama tidak boleh diubah", kecuali pemilik menyetujui riwayat baru).
+  - Skema memakai 567 atribut tipe khusus (`@db.*`, Uuid, Decimal) dan 20 pemanggilan SQL mentah di 7 file yang harus ditulis ulang untuk MariaDB.
+  - Walau DB pindah, API + web + admin + landing + job tagihan tetap 4 proses Node yang dibatasi RAM/proses di cPanel.
+- Menunggu pemilik: (a) setuju kehilangan RLS dan riwayat migrasi baru, atau (b) aplikasi di VPS/PostgreSQL terkelola dan landing di shared hosting.
