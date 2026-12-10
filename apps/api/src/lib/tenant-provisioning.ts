@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 
 import type { Prisma } from '@pos/db';
 import {
@@ -25,17 +25,43 @@ export function normalizeTenantSlug(input: string): string {
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
     .replace(/-+/g, '-')
-    .slice(0, 63)
+    .slice(0, 30)
     .replace(/^-+|-+$/g, '');
 }
 
 export function assertTenantSlug(slug: string): void {
-  if (!/^[a-z0-9](?:[a-z0-9-]{1,61})[a-z0-9]$/.test(slug)) {
+  if (!/^[a-z0-9](?:[a-z0-9-]{1,28})[a-z0-9]$/.test(slug)) {
     throw new Error('Slug tenant tidak valid.');
   }
   if ((RESERVED_TENANT_SLUGS as readonly string[]).includes(slug)) {
     throw new Error('Slug tenant tidak diizinkan.');
   }
+}
+
+/**
+ * Slug otomatis dari nama toko bila pendaftar tidak mengisinya: nama -> slug, cadangan/terlalu pendek
+ * diberi awalan "toko-", bentrok diberi angka (-2, -3, ...). Keunikan akhir tetap dijaga UNIQUE di DB.
+ */
+export async function suggestTenantSlug(
+  name: string,
+  isTaken: (slug: string) => Promise<boolean>,
+): Promise<string> {
+  let base = normalizeTenantSlug(name).slice(0, 26).replace(/-+$/g, '');
+  const valid = (slug: string) => {
+    try {
+      assertTenantSlug(slug);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  if (!valid(base)) base = normalizeTenantSlug(`toko-${base}`).slice(0, 26).replace(/-+$/g, '');
+  if (!valid(base)) base = 'toko';
+  for (let index = 1; index <= 50; index += 1) {
+    const candidate = index === 1 ? base : `${base}-${index}`;
+    if (valid(candidate) && !(await isTaken(candidate))) return candidate;
+  }
+  return `${base}-${randomBytes(3).toString('hex')}`;
 }
 
 function hashSetupToken(token: string): string {

@@ -23,6 +23,7 @@ import {
   assertTenantSlug,
   createTenant,
   normalizeTenantSlug,
+  suggestTenantSlug,
 } from '../../lib/tenant-provisioning';
 import { buildTenantHandoffUrl } from '../../lib/tenant-url';
 import type { AppInstance } from '../../types';
@@ -61,7 +62,8 @@ export function registeredNotice(centralUrl: string) {
 const registerSchema = z.object({
   draftToken: z.string().trim().min(20).max(200).optional(),
   name: z.string().trim().min(2).max(120),
-  slug: z.string().trim().min(3).max(63),
+  // Kosong = dibuat otomatis dari nama toko (suggestTenantSlug).
+  slug: z.string().trim().max(30).optional(),
   consent: z.literal(true),
   consentVersion: z.string().trim().min(1).max(40),
   captchaToken: z.string().trim().min(5).max(2048),
@@ -279,11 +281,13 @@ export async function signupRoutes(app: AppInstance): Promise<void> {
       if (!draftToken || draftToken.length < 20 || draftToken.length > 200) {
         throw badRequest('Sesi pendaftaran kedaluwarsa.', { field: 'session' });
       }
-      const slug = normalizeTenantSlug(body.slug);
-      try {
-        assertTenantSlug(slug);
-      } catch {
-        throw badRequest('Slug tenant tidak valid.', { field: 'slug' });
+      const requestedSlug = body.slug ? normalizeTenantSlug(body.slug) : null;
+      if (requestedSlug !== null) {
+        try {
+          assertTenantSlug(requestedSlug);
+        } catch {
+          throw badRequest('Slug tenant tidak valid.', { field: 'slug' });
+        }
       }
 
       assertRateLimit(ipAttempts, request.ip);
@@ -345,8 +349,12 @@ export async function signupRoutes(app: AppInstance): Promise<void> {
       }
       if (draft.expiresAt <= new Date()) throw badRequest('Sesi pendaftaran kedaluwarsa.');
 
-      const existing = await prismaAdmin.tenant.findUnique({ where: { slug } });
-      if (existing) throw conflict('Slug tenant sudah digunakan.', { field: 'slug' });
+      const slugTaken = async (candidate: string) =>
+        Boolean(await prismaAdmin.tenant.findUnique({ where: { slug: candidate }, select: { id: true } }));
+      const slug = requestedSlug ?? (await suggestTenantSlug(body.name, slugTaken));
+      if (requestedSlug !== null && (await slugTaken(slug))) {
+        throw conflict('Slug tenant sudah digunakan.', { field: 'slug' });
+      }
       const pinHash = await hashPin(body.pin);
 
       try {

@@ -8,11 +8,11 @@ type Field = 'name' | 'slug' | 'pin' | 'pinConfirm' | 'consent' | 'captchaToken'
 type Errors = Partial<Record<Field | 'form', string>>;
 type SlugState = { slug: string; message: string; available: boolean } | null;
 
-const SLUG_PATTERN = /^[a-z0-9](?:[a-z0-9-]{1,61})[a-z0-9]$/;
+const SLUG_PATTERN = /^[a-z0-9](?:[a-z0-9-]{1,28})[a-z0-9]$/;
 const SLUG_MESSAGES: Record<string, string> = {
   taken: 'Alamat ini sudah dipakai usaha lain.',
   reserved: 'Alamat ini dicadangkan sistem. Pilih alamat lain.',
-  invalid: 'Gunakan 3–63 huruf kecil, angka, atau strip; tidak diawali atau diakhiri strip.',
+  invalid: 'Gunakan 3–30 huruf kecil, angka, atau strip; tidak diawali atau diakhiri strip.',
 };
 const FIELD_MESSAGES: Partial<Record<Field, string>> = {
   name: 'Nama usaha wajib 2–120 karakter.',
@@ -135,7 +135,8 @@ export function RegisterForm(props: {
   function validate(): Errors {
     const next: Errors = {};
     if (name.trim().length < 2 || name.trim().length > 120) next.name = FIELD_MESSAGES.name;
-    if (!SLUG_PATTERN.test(slug) || slug.includes('--')) next.slug = SLUG_MESSAGES.invalid;
+    // Kosong boleh: server membuat alamat dari nama usaha.
+    if (slug && (!SLUG_PATTERN.test(slug) || slug.includes('--'))) next.slug = SLUG_MESSAGES.invalid;
     else if (slugState?.slug === slug && !slugState.available) next.slug = slugState.message;
     const pinResult = ownerPinSchema.safeParse(pin);
     if (!pinResult.success) next.pin = pinResult.error.issues[0]?.message ?? FIELD_MESSAGES.pin;
@@ -159,7 +160,7 @@ export function RegisterForm(props: {
       const response = await fetch('/api/v1/public/register', {
         method: 'POST',
         headers: { 'content-type': 'application/json', accept: 'application/json' },
-        body: JSON.stringify({ name: name.trim(), slug, pin, consent, consentVersion: props.consentVersion, captchaToken, plan }),
+        body: JSON.stringify({ name: name.trim(), slug: slug || undefined, pin, consent, consentVersion: props.consentVersion, captchaToken, plan }),
       });
       const body = (await response.json().catch(() => ({}))) as {
         data?: { redirectUrl?: string };
@@ -294,6 +295,8 @@ export function RegisterForm(props: {
           onChange={(event) => setSlug(event.target.value.trim())}
           aria-invalid={Boolean(errors.slug)}
           autoCapitalize="none"
+          maxLength={30}
+          placeholder="Kosongkan untuk dibuat dari nama usaha"
         />
         {slugState && !errors.slug && (
           <p

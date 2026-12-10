@@ -3,7 +3,8 @@ import { z } from 'zod';
 import { RESERVED_TENANT_SLUGS } from '../constants/saas';
 
 const LABEL_PATTERN = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/;
-const TENANT_SLUG_PATTERN = /^[a-z0-9](?:[a-z0-9-]{1,61}[a-z0-9])$/;
+// Slug toko 3-30 karakter (subdomain toko: <slug>.<domain>).
+const TENANT_SLUG_PATTERN = /^[a-z0-9](?:[a-z0-9-]{1,28}[a-z0-9])$/;
 
 function normalizeDomain(value: string): string {
   return value.trim().toLowerCase().replace(/^\.+/, '').replace(/\.+$/, '');
@@ -39,7 +40,7 @@ export function parseHost(host: string | null | undefined): ParsedHost | null {
 function isValidTenantSlug(slug: string): boolean {
   return (
     slug.length >= 3 &&
-    slug.length <= 63 &&
+    slug.length <= 30 &&
     TENANT_SLUG_PATTERN.test(slug) &&
     !slug.includes('--') &&
     !(RESERVED_TENANT_SLUGS as readonly string[]).includes(slug)

@@ -95,6 +95,21 @@ export const RESERVED_TENANT_SLUGS = [
   'ns1',
   'ns2',
   'localhost',
+  // Subdomain layanan cPanel menimpa wildcard *.<domain>, jadi tidak boleh dipakai toko.
+  'internal',
+  'webmail',
+  'cpanel',
+  'whm',
+  'webdisk',
+  'autodiscover',
+  'autoconfig',
+  'cpcalendars',
+  'cpcontacts',
+  'smtp',
+  'imap',
+  'pop',
+  'ns3',
+  'ns4',
 ] as const;
 
 export type ReservedTenantSlug = (typeof RESERVED_TENANT_SLUGS)[number];
