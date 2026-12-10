@@ -41,7 +41,18 @@ describe('konteks tenant gagal-tertutup', () => {
         where: { revokedAt: null, table: { tenantId, isActive: true } },
       })
     ).token;
-    productId = (await prismaAdmin.product.findFirstOrThrow({ where: { tenantId, isActive: true } })).id;
+    // Produk yang bisa dipesan lewat QR meja: terbit di kanal QR dan (tanpa pelacakan stok atau punya resep).
+    productId = (
+      await prismaAdmin.product.findFirstOrThrow({
+        where: {
+          tenantId,
+          isActive: true,
+          channels: { some: { channel: 'QR', isPublished: true } },
+          OR: [{ isTracked: false }, { recipeItems: { some: {} } }],
+        },
+        orderBy: { name: 'asc' },
+      })
+    ).id;
     const created = await app.inject({
       method: 'POST',
       url: '/api/v1/public/orders',
