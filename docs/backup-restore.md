@@ -11,6 +11,7 @@ Hasil ada di `backups/pos-<UTC>.sql.gz` (dari `mysqldump --single-transaction`) 
 Retensi default 14 hari; ubah dengan `RETENTION_DAYS=30`. Password diteruskan lewat `MYSQL_PWD`, tidak tampil di daftar proses.
 
 Jadwal harian:
+
 - Hosting cPanel: menu Cron Jobs, `15 2 * * * cd ~/pos && set -a; . ./.env; set +a; ./scripts/backup-db.sh`. Backup mingguan bawaan hosting tetap berjalan; skrip ini menambah backup harian.
 - macOS/Linux: cron atau systemd timer.
 - Simpan salinan di luar server (object storage dengan enkripsi) untuk produksi.

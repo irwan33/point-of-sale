@@ -87,7 +87,6 @@ Login admin internal (dashboard tenant) memakai `ADMIN_BOOTSTRAP_EMAIL` dan
 
 > Catatan: `pnpm db:migrate` dan `pnpm db:seed` membaca `.env` dari root repository. Jika `.env` tidak ada, perintah akan gagal.
 
-
 ## Routing subdomain multi-tenant
 
 Semua aplikasi dilayani dari satu port melalui reverse proxy. Domain dasar diatur
@@ -134,39 +133,39 @@ sehingga tidak terbaca lintas subdomain. `Secure` hanya aktif di produksi HTTPS
 
 Semua variabel ada di `.env.example`.
 
-| Variabel              | Wajib | Default                 | Keterangan                                              |
-| --------------------- | ----- | ----------------------- | ------------------------------------------------------- |
-| `MARIADB_USER`        | ya    | `pos`                   | User MariaDB untuk container                            |
-| `MARIADB_PASSWORD`    | ya    | `pos`                   | Password MariaDB                                        |
-| `MARIADB_DATABASE`    | ya    | `pos`                   | Nama database                                           |
-| `MARIADB_PORT`        | tidak | `3306`                  | Port MariaDB di host (hanya 127.0.0.1)                  |
-| `DATABASE_URL`        | ya    | —                       | URL database untuk Prisma/API saat dijalankan dari host |
-| `API_HOST`            | tidak | `0.0.0.0`               | Host API                                                |
-| `API_PORT`            | tidak | `4000`                  | Port API                                                |
-| `JWT_SECRET`          | ya    | —                       | Secret JWT, minimal 32 karakter                         |
-| `JWT_EXPIRES_IN`      | tidak | `12h`                   | Masa berlaku token                                      |
-| `CORS_ORIGIN`         | tidak | —                       | Origin tambahan yang diizinkan, pisahkan dengan koma    |
-| `PUBLIC_APP_URL`      | tidak | `http://localhost:3000` | URL publik untuk tautan QR meja                         |
-| `BASE_DOMAIN`         | ya    | —                       | Domain dasar multi-tenant (`localhost` / domain anda)   |
-| `ADMIN_SUBDOMAIN`     | tidak | `admin`                 | Subdomain dashboard admin internal                      |
-| `TRUST_PROXY`         | tidak | `false`                 | Percayai `X-Forwarded-Host` hanya di balik proxy        |
-| `LOG_LEVEL`           | tidak | `info`                  | Level log Fastify                                       |
-| `RATE_LIMIT_MAX`      | tidak | `300`                   | Batas request global per window                         |
-| `RATE_LIMIT_WINDOW`   | tidak | `1 minute`              | Window rate limit                                       |
-| `ENABLE_DEV_ROUTES`   | tidak | `true`                  | Aktifkan endpoint simulasi `/dev/*` di non-production   |
-| `APP_DATABASE_URL`    | tidak | `DATABASE_URL`          | User terpisah untuk query tenant (hak DML saja)         |
-| `ADMIN_JWT_SECRET`    | ya    | —                       | Secret JWT admin, minimal 32 karakter                   |
-| `REFRESH_TOKEN_DAYS`  | tidak | `30`                    | Masa berlaku refresh token                              |
-| `STORAGE_DIR`         | tidak | `storage`               | Direktori bukti transfer manual                         |
-| `BILLING_JOB_ENABLED` | tidak | `true`                  | Jalankan job siklus langganan di proses API             |
-| `BILLING_JOB_INTERVAL_MINUTES` | tidak | `60`          | Interval job siklus langganan                           |
-| `INVOICE_DUE_DAYS`    | tidak | `7`                     | Jatuh tempo tagihan baru                                |
-| `NEXT_PUBLIC_API_URL` | tidak | `/api/v1`               | URL API relatif agar same-origin melalui proxy          |
-| `NEXT_PUBLIC_BASE_DOMAIN` | ya | —                      | `BASE_DOMAIN` yang diekspos ke browser                  |
-| `NEXT_PUBLIC_ADMIN_SUBDOMAIN` | tidak | `admin`          | `ADMIN_SUBDOMAIN` untuk browser                         |
-| `WEB_PORT`            | tidak | `3000`                  | Port publik reverse proxy (Caddy/proxy lokal)           |
-| `PROXY_PORT`          | tidak | `3000`                  | Port proxy lokal mode tanpa Docker                      |
-| `POS_WEB_PORT`        | tidak | `3100`                  | Port internal web POS saat development                  |
+| Variabel                       | Wajib | Default                 | Keterangan                                              |
+| ------------------------------ | ----- | ----------------------- | ------------------------------------------------------- |
+| `MARIADB_USER`                 | ya    | `pos`                   | User MariaDB untuk container                            |
+| `MARIADB_PASSWORD`             | ya    | `pos`                   | Password MariaDB                                        |
+| `MARIADB_DATABASE`             | ya    | `pos`                   | Nama database                                           |
+| `MARIADB_PORT`                 | tidak | `3306`                  | Port MariaDB di host (hanya 127.0.0.1)                  |
+| `DATABASE_URL`                 | ya    | —                       | URL database untuk Prisma/API saat dijalankan dari host |
+| `API_HOST`                     | tidak | `0.0.0.0`               | Host API                                                |
+| `API_PORT`                     | tidak | `4000`                  | Port API                                                |
+| `JWT_SECRET`                   | ya    | —                       | Secret JWT, minimal 32 karakter                         |
+| `JWT_EXPIRES_IN`               | tidak | `12h`                   | Masa berlaku token                                      |
+| `CORS_ORIGIN`                  | tidak | —                       | Origin tambahan yang diizinkan, pisahkan dengan koma    |
+| `PUBLIC_APP_URL`               | tidak | `http://localhost:3000` | URL publik untuk tautan QR meja                         |
+| `BASE_DOMAIN`                  | ya    | —                       | Domain dasar multi-tenant (`localhost` / domain anda)   |
+| `ADMIN_SUBDOMAIN`              | tidak | `admin`                 | Subdomain dashboard admin internal                      |
+| `TRUST_PROXY`                  | tidak | `false`                 | Percayai `X-Forwarded-Host` hanya di balik proxy        |
+| `LOG_LEVEL`                    | tidak | `info`                  | Level log Fastify                                       |
+| `RATE_LIMIT_MAX`               | tidak | `300`                   | Batas request global per window                         |
+| `RATE_LIMIT_WINDOW`            | tidak | `1 minute`              | Window rate limit                                       |
+| `ENABLE_DEV_ROUTES`            | tidak | `true`                  | Aktifkan endpoint simulasi `/dev/*` di non-production   |
+| `APP_DATABASE_URL`             | tidak | `DATABASE_URL`          | User terpisah untuk query tenant (hak DML saja)         |
+| `ADMIN_JWT_SECRET`             | ya    | —                       | Secret JWT admin, minimal 32 karakter                   |
+| `REFRESH_TOKEN_DAYS`           | tidak | `30`                    | Masa berlaku refresh token                              |
+| `STORAGE_DIR`                  | tidak | `storage`               | Direktori bukti transfer manual                         |
+| `BILLING_JOB_ENABLED`          | tidak | `true`                  | Jalankan job siklus langganan di proses API             |
+| `BILLING_JOB_INTERVAL_MINUTES` | tidak | `60`                    | Interval job siklus langganan                           |
+| `INVOICE_DUE_DAYS`             | tidak | `7`                     | Jatuh tempo tagihan baru                                |
+| `NEXT_PUBLIC_API_URL`          | tidak | `/api/v1`               | URL API relatif agar same-origin melalui proxy          |
+| `NEXT_PUBLIC_BASE_DOMAIN`      | ya    | —                       | `BASE_DOMAIN` yang diekspos ke browser                  |
+| `NEXT_PUBLIC_ADMIN_SUBDOMAIN`  | tidak | `admin`                 | `ADMIN_SUBDOMAIN` untuk browser                         |
+| `WEB_PORT`                     | tidak | `3000`                  | Port publik reverse proxy (Caddy/proxy lokal)           |
+| `PROXY_PORT`                   | tidak | `3000`                  | Port proxy lokal mode tanpa Docker                      |
+| `POS_WEB_PORT`                 | tidak | `3100`                  | Port internal web POS saat development                  |
 
 Contoh membuat `JWT_SECRET` acak:
 
