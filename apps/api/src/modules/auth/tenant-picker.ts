@@ -21,9 +21,16 @@ import { cookiesAreSecure } from '../../lib/session-cookies';
 import { getTenantContext } from '../../lib/tenant-context';
 import { buildTenantHandoffUrl } from '../../lib/tenant-url';
 import type { AppInstance } from '../../types';
+import { addTenantDraftCookie } from './register';
 
 export type DashboardRole = 'OWNER' | 'MANAGER';
-export type EligibleTenant = { slug: string; name: string; tenantId: string; staffId: string; role: DashboardRole };
+export type EligibleTenant = {
+  slug: string;
+  name: string;
+  tenantId: string;
+  staffId: string;
+  role: DashboardRole;
+};
 export type TenantMembership = {
   slug: string;
   name: string;
@@ -50,7 +57,11 @@ export async function loadTenantMemberships(identityId: string): Promise<TenantM
           slug: true,
           name: true,
           status: true,
-          stores: { where: { isActive: true }, select: { logoUrl: true }, orderBy: { createdAt: 'asc' } },
+          stores: {
+            where: { isActive: true },
+            select: { logoUrl: true },
+            orderBy: { createdAt: 'asc' },
+          },
         },
       },
     },
@@ -58,7 +69,8 @@ export async function loadTenantMemberships(identityId: string): Promise<TenantM
   });
   const tenants = new Map<string, TenantMembership>();
   for (const member of staff) {
-    if (!links.some((link) => link.staffId === member.id && link.tenantId === member.tenantId)) continue;
+    if (!links.some((link) => link.staffId === member.id && link.tenantId === member.tenantId))
+      continue;
     if (member.role !== 'OWNER' && member.role !== 'MANAGER') continue;
     if (member.tenant.status === 'SUSPENDED' || member.tenant.status === 'TERMINATED') continue;
     const existing = tenants.get(member.tenant.slug);
@@ -79,7 +91,11 @@ export async function loadTenantMemberships(identityId: string): Promise<TenantM
 }
 
 /** Usaha milik pemilik yang sedang masuk: usaha saat ini ditambah usaha lain tempat akun yang sama (tautan identitas) menjadi OWNER aktif. */
-export async function loadOwnedTenantIds(user: { sub: string; tenantId: string; role: string }): Promise<string[]> {
+export async function loadOwnedTenantIds(user: {
+  sub: string;
+  tenantId: string;
+  role: string;
+}): Promise<string[]> {
   if (user.role !== 'OWNER') return [user.tenantId];
   const link = await prismaAdmin.staffIdentity.findFirst({
     where: { staffId: user.sub, tenantId: user.tenantId },
@@ -87,7 +103,12 @@ export async function loadOwnedTenantIds(user: { sub: string; tenantId: string; 
   });
   const owned = link ? await loadTenantMemberships(link.identityId) : [];
   return [
-    ...new Set([user.tenantId, ...owned.filter((item) => item.roles.some((entry) => entry.role === 'OWNER')).map((item) => item.tenantId)]),
+    ...new Set([
+      user.tenantId,
+      ...owned
+        .filter((item) => item.roles.some((entry) => entry.role === 'OWNER'))
+        .map((item) => item.tenantId),
+    ]),
   ];
 }
 
@@ -109,26 +130,43 @@ const selectSchema = z
     pin: pinSchema,
   })
   .strict();
-const resumeSchema = z.object({ code: z.string().trim().min(20).max(128) });
+// `next=tambah`: dari tombol Tambah usaha di Pengaturan, langsung ke langkah data usaha baru.
+const resumeSchema = z.object({
+  code: z.string().trim().min(20).max(128),
+  next: z.literal('tambah').optional(),
+});
 
 function hashCode(code: string): string {
   return createHash('sha256').update(code).digest('hex');
 }
 
 export async function tenantPickerRoutes(app: AppInstance): Promise<void> {
-  app.get('/auth/tenants', { schema: { tags: ['Auth'], summary: 'Daftar usaha dan peran pemilih' } }, async (request, reply) => {
-    reply.header('cache-control', 'no-store');
-    const identityId = await readTenantPicker(request, getEnv().JWT_SECRET);
-    if (!identityId) throw unauthorized('Sesi pemilih usaha kedaluwarsa.');
-    const [identity, tenants] = await Promise.all([
-      prismaAdmin.accountIdentity.findUnique({ where: { id: identityId }, select: { email: true } }),
-      loadTenantMemberships(identityId),
-    ]);
-    return success({
-      email: identity?.email ?? null,
-      tenants: tenants.map(({ slug, name, logoUrl, outlets, roles }) => ({ slug, name, logoUrl, outlets, roles })),
-    });
-  });
+  app.get(
+    '/auth/tenants',
+    { schema: { tags: ['Auth'], summary: 'Daftar usaha dan peran pemilih' } },
+    async (request, reply) => {
+      reply.header('cache-control', 'no-store');
+      const identityId = await readTenantPicker(request, getEnv().JWT_SECRET);
+      if (!identityId) throw unauthorized('Sesi pemilih usaha kedaluwarsa.');
+      const [identity, tenants] = await Promise.all([
+        prismaAdmin.accountIdentity.findUnique({
+          where: { id: identityId },
+          select: { email: true },
+        }),
+        loadTenantMemberships(identityId),
+      ]);
+      return success({
+        email: identity?.email ?? null,
+        tenants: tenants.map(({ slug, name, logoUrl, outlets, roles }) => ({
+          slug,
+          name,
+          logoUrl,
+          outlets,
+          roles,
+        })),
+      });
+    },
+  );
 
   // Langkah terakhir login pemilik/manajer: usaha + peran (staf) + PIN staf itu, lalu handoff ke subdomain tenant.
   app.post(
@@ -143,7 +181,13 @@ export async function tenantPickerRoutes(app: AppInstance): Promise<void> {
       const env = getEnv();
       const fail = async (reason: string, identityId: string | null, staffId?: string) => {
         await prismaAdmin.authEvent.create({
-          data: { eventType: 'TENANT_SELECT', outcome: 'FAILURE', identityId, staffId, metadata: { reason } },
+          data: {
+            eventType: 'TENANT_SELECT',
+            outcome: 'FAILURE',
+            identityId,
+            staffId,
+            metadata: { reason },
+          },
         });
       };
       if (hasForeignOrigin(request, env.AUTH_CENTRAL_URL)) {
@@ -157,7 +201,9 @@ export async function tenantPickerRoutes(app: AppInstance): Promise<void> {
       }
       const parsed = selectSchema.safeParse(request.body);
       if (!parsed.success) throw badRequest('PIN harus 4 digit angka.', { field: 'pin' });
-      const membership = (await loadTenantMemberships(identityId)).find((tenant) => tenant.slug === parsed.data.tenant);
+      const membership = (await loadTenantMemberships(identityId)).find(
+        (tenant) => tenant.slug === parsed.data.tenant,
+      );
       const role = membership?.roles.find((item) => item.staffId === parsed.data.staffId);
       if (!membership || !role) {
         await fail('TENANT_SELECTION_INVALID', identityId);
@@ -173,9 +219,14 @@ export async function tenantPickerRoutes(app: AppInstance): Promise<void> {
         source: 'PICKER_PIN',
       });
       if (!pinCheck.valid) {
-        await fail(pinCheck.ipLimited ? 'PIN_IP_LIMITED' : pinCheck.locked ? 'PIN_LOCKED' : 'PIN_INVALID', identityId, staff.id);
+        await fail(
+          pinCheck.ipLimited ? 'PIN_IP_LIMITED' : pinCheck.locked ? 'PIN_LOCKED' : 'PIN_INVALID',
+          identityId,
+          staff.id,
+        );
         if (pinCheck.ipLimited) throw rateLimited('Terlalu banyak percobaan PIN dari alamat ini.');
-        if (pinCheck.locked) throw unauthorized('Akun terkunci sementara karena percobaan PIN gagal.');
+        if (pinCheck.locked)
+          throw unauthorized('Akun terkunci sementara karena percobaan PIN gagal.');
         throw unauthorized('PIN salah. Coba lagi.');
       }
 
@@ -208,7 +259,10 @@ export async function tenantPickerRoutes(app: AppInstance): Promise<void> {
         code,
       });
       reply.header('referrer-policy', 'no-referrer');
-      reply.header('set-cookie', serializeCentralCookie(TENANT_PICKER_COOKIE, '', 0, cookiesAreSecure()));
+      reply.header(
+        'set-cookie',
+        serializeCentralCookie(TENANT_PICKER_COOKIE, '', 0, cookiesAreSecure()),
+      );
       return success({ redirectUrl: handoffUrl.toString() });
     },
   );
@@ -219,7 +273,8 @@ export async function tenantPickerRoutes(app: AppInstance): Promise<void> {
     const env = getEnv();
     const tenant = getTenantContext();
     const { sub, tenantId } = request.user;
-    if (!tenant?.tenantSlug || tenant.tenantId !== tenantId) throw badRequest('Ganti usaha harus dari subdomain tenant.');
+    if (!tenant?.tenantSlug || tenant.tenantId !== tenantId)
+      throw badRequest('Ganti usaha harus dari subdomain tenant.');
     const link = await prismaAdmin.staffIdentity.findFirst({
       where: { staffId: sub, tenantId },
       select: { identityId: true },
@@ -244,49 +299,63 @@ export async function tenantPickerRoutes(app: AppInstance): Promise<void> {
     return success({ redirectUrl: url.toString() });
   });
 
-  app.get('/auth/resume', { schema: { tags: ['Auth'], summary: 'Buka pemilih usaha dari kode ganti usaha' } }, async (request, reply) => {
-    reply.header('cache-control', 'no-store');
-    reply.header('referrer-policy', 'no-referrer');
-    const env = getEnv();
-    const reject = async (reason: string) => {
-      await prismaAdmin.authEvent.create({
-        data: { eventType: 'TENANT_SWITCH', outcome: 'FAILURE', metadata: { reason } },
+  app.get(
+    '/auth/resume',
+    { schema: { tags: ['Auth'], summary: 'Buka pemilih usaha dari kode ganti usaha' } },
+    async (request, reply) => {
+      reply.header('cache-control', 'no-store');
+      reply.header('referrer-policy', 'no-referrer');
+      const env = getEnv();
+      const reject = async (reason: string) => {
+        await prismaAdmin.authEvent.create({
+          data: { eventType: 'TENANT_SWITCH', outcome: 'FAILURE', metadata: { reason } },
+        });
+        return redirectToAuthError(reply, reason);
+      };
+      if (getTenantContext()?.tenantSlug) return reject('TENANT_SELECTION_INVALID');
+      const parsed = resumeSchema.safeParse(request.query);
+      if (!parsed.success) return reject('CODE_INVALID');
+      const now = new Date();
+      const codeHash = hashCode(parsed.data.code);
+      const claimed = await prismaAdmin.handoffCode.updateMany({
+        where: { codeHash, purpose: 'TENANT_SWITCH', usedAt: null, expiresAt: { gt: now } },
+        data: { usedAt: now },
       });
-      return redirectToAuthError(reply, reason);
-    };
-    if (getTenantContext()?.tenantSlug) return reject('TENANT_SELECTION_INVALID');
-    const parsed = resumeSchema.safeParse(request.query);
-    if (!parsed.success) return reject('CODE_INVALID');
-    const now = new Date();
-    const codeHash = hashCode(parsed.data.code);
-    const claimed = await prismaAdmin.handoffCode.updateMany({
-      where: { codeHash, purpose: 'TENANT_SWITCH', usedAt: null, expiresAt: { gt: now } },
-      data: { usedAt: now },
-    });
-    if (claimed.count !== 1) return reject('CODE_INVALID');
-    const handoff = await prismaAdmin.handoffCode.findUniqueOrThrow({ where: { codeHash } });
-    const stillLinked = await prismaAdmin.staffIdentity.count({
-      where: { identityId: handoff.identityId, staffId: handoff.staffId, tenantId: handoff.tenantId },
-    });
-    if (stillLinked !== 1) return reject('IDENTITY_BINDING_INVALID');
-    await prismaAdmin.authEvent.create({
-      data: {
-        eventType: 'TENANT_SWITCH',
-        outcome: 'SUCCESS',
-        identityId: handoff.identityId,
-        staffId: handoff.staffId,
-        tenantSlug: handoff.tenantSlug,
-      },
-    });
-    reply.header(
-      'set-cookie',
-      serializeCentralCookie(
+      if (claimed.count !== 1) return reject('CODE_INVALID');
+      const handoff = await prismaAdmin.handoffCode.findUniqueOrThrow({ where: { codeHash } });
+      const stillLinked = await prismaAdmin.staffIdentity.count({
+        where: {
+          identityId: handoff.identityId,
+          staffId: handoff.staffId,
+          tenantId: handoff.tenantId,
+        },
+      });
+      if (stillLinked !== 1) return reject('IDENTITY_BINDING_INVALID');
+      await prismaAdmin.authEvent.create({
+        data: {
+          eventType: 'TENANT_SWITCH',
+          outcome: 'SUCCESS',
+          identityId: handoff.identityId,
+          staffId: handoff.staffId,
+          tenantSlug: handoff.tenantSlug,
+        },
+      });
+      const pickerCookie = serializeCentralCookie(
         TENANT_PICKER_COOKIE,
         await signTenantPicker(handoff.identityId, env.JWT_SECRET),
         TENANT_PICKER_TTL_SECONDS,
         cookiesAreSecure(),
-      ),
-    );
-    return reply.redirect(`/pilih-tenant?dari=${encodeURIComponent(handoff.tenantSlug)}`, 302);
-  });
+      );
+      if (parsed.data.next === 'tambah' && env.SELF_SIGNUP_ENABLED) {
+        const identity = await prismaAdmin.accountIdentity.findUniqueOrThrow({
+          where: { id: handoff.identityId },
+          select: { id: true, email: true },
+        });
+        reply.header('set-cookie', [pickerCookie, await addTenantDraftCookie(identity)]);
+        return reply.redirect('/daftar/usaha', 302);
+      }
+      reply.header('set-cookie', pickerCookie);
+      return reply.redirect(`/pilih-tenant?dari=${encodeURIComponent(handoff.tenantSlug)}`, 302);
+    },
+  );
 }

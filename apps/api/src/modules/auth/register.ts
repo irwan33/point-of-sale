@@ -1,6 +1,12 @@
 import { createHash, createHmac, randomBytes } from 'node:crypto';
 
-import { emailCodeConfirmSchema, ownerPinSchema, registerStartSchema, RESERVED_TENANT_SLUGS, SIGNUP_PLAN_CODES } from '@pos/shared';
+import {
+  emailCodeConfirmSchema,
+  ownerPinSchema,
+  registerStartSchema,
+  RESERVED_TENANT_SLUGS,
+  SIGNUP_PLAN_CODES,
+} from '@pos/shared';
 import { z } from 'zod';
 
 import { getEnv } from '../../env';
@@ -13,12 +19,24 @@ import {
   serializeCentralCookie,
 } from '../../lib/browser-auth';
 import { createCaptchaVerifier } from '../../lib/captcha';
-import { badRequest, conflict, forbidden, notFound, rateLimited, unauthorized } from '../../lib/errors';
+import {
+  badRequest,
+  conflict,
+  forbidden,
+  notFound,
+  rateLimited,
+  unauthorized,
+} from '../../lib/errors';
 import { hashPin } from '../../lib/password';
 import { success } from '../../lib/http';
 import { Prisma, prismaAdmin } from '../../lib/prisma';
 import { cookiesAreSecure, readCookie } from '../../lib/session-cookies';
-import { CHALLENGE_COOKIE, CHALLENGE_COOKIE_SECONDS, issueCode, verifyCode } from '../../lib/verification-codes';
+import {
+  CHALLENGE_COOKIE,
+  CHALLENGE_COOKIE_SECONDS,
+  issueCode,
+  verifyCode,
+} from '../../lib/verification-codes';
 import {
   assertTenantSlug,
   createTenant,
@@ -27,7 +45,6 @@ import {
 } from '../../lib/tenant-provisioning';
 import { buildTenantHandoffUrl } from '../../lib/tenant-url';
 import type { AppInstance } from '../../types';
-
 
 const REGISTRATION_WINDOW_MS = 15 * 60_000;
 const REGISTRATION_MAX_ATTEMPTS = 5;
@@ -46,6 +63,30 @@ function draftHash(token: string): string {
 function draftReady(data: unknown): boolean {
   const value = data as { identityId?: string; account?: PendingAccount } | null;
   return Boolean(value?.identityId || value?.account?.verifiedAt);
+}
+
+/** Draf "tambah usaha" untuk akun yang sudah ada; cookie-nya membuka /daftar/usaha (langkah data usaha). */
+export async function addTenantDraftCookie(identity: {
+  id: string;
+  email: string;
+}): Promise<string> {
+  const draftToken = randomBytes(32).toString('base64url');
+  const issuedAt = new Date();
+  await prismaAdmin.registrationDraft.create({
+    data: {
+      tokenHash: createHash('sha256').update(draftToken).digest('hex'),
+      email: identity.email,
+      data: { identityId: identity.id },
+      createdAt: issuedAt,
+      expiresAt: new Date(issuedAt.getTime() + REGISTRATION_DRAFT_COOKIE_SECONDS * 1000),
+    },
+  });
+  return serializeCentralCookie(
+    REGISTRATION_DRAFT_COOKIE,
+    draftToken,
+    REGISTRATION_DRAFT_COOKIE_SECONDS,
+    cookiesAreSecure(),
+  );
 }
 
 export function registeredNotice(centralUrl: string) {
@@ -72,7 +113,10 @@ const registerSchema = z.object({
   plan: z.enum(SIGNUP_PLAN_CODES),
 });
 
-function assertRateLimit(attempts: Map<string, { count: number; resetAt: number }>, key: string): void {
+function assertRateLimit(
+  attempts: Map<string, { count: number; resetAt: number }>,
+  key: string,
+): void {
   const now = Date.now();
   const current = attempts.get(key);
   if (!current || current.resetAt <= now) {
@@ -129,7 +173,8 @@ export async function signupRoutes(app: AppInstance): Promise<void> {
     reply.header('cache-control', 'no-store');
     const now = Date.now();
     const current = slugAttempts.get(request.ip);
-    if (!current || current.resetAt <= now) slugAttempts.set(request.ip, { count: 1, resetAt: now + 60_000 });
+    if (!current || current.resetAt <= now)
+      slugAttempts.set(request.ip, { count: 1, resetAt: now + 60_000 });
     else if (current.count >= 60) throw rateLimited('Terlalu banyak permintaan. Coba lagi nanti.');
     else current.count += 1;
     const parsed = slugQuerySchema.safeParse(request.query);
@@ -151,7 +196,10 @@ export async function signupRoutes(app: AppInstance): Promise<void> {
   // mendapat respons dan cookie yang sama ("kode dikirim"), tetapi email-nya memberi tahu bahwa akun sudah ada.
   app.post(
     '/public/register/start',
-    { schema: { tags: ['Public'], summary: 'Daftar: email + password, kirim kode' }, bodyLimit: 2048 },
+    {
+      schema: { tags: ['Public'], summary: 'Daftar: email + password, kirim kode' },
+      bodyLimit: 2048,
+    },
     async (request, reply) => {
       const env = getEnv();
       if (!env.SELF_SIGNUP_ENABLED) throw notFound('Pendaftaran mandiri tidak tersedia.');
@@ -189,7 +237,12 @@ export async function signupRoutes(app: AppInstance): Promise<void> {
       });
       const secure = cookiesAreSecure();
       reply.header('set-cookie', [
-        serializeCentralCookie(REGISTRATION_DRAFT_COOKIE, draftToken, REGISTRATION_DRAFT_COOKIE_SECONDS, secure),
+        serializeCentralCookie(
+          REGISTRATION_DRAFT_COOKIE,
+          draftToken,
+          REGISTRATION_DRAFT_COOKIE_SECONDS,
+          secure,
+        ),
         serializeCentralCookie(CHALLENGE_COOKIE, challenge, CHALLENGE_COOKIE_SECONDS, secure),
       ]);
       return success({ sent: true });
@@ -213,18 +266,39 @@ export async function signupRoutes(app: AppInstance): Promise<void> {
       if (!parsed.success) throw badRequest('Kode harus 6 digit angka.', { field: 'code' });
       const { email, code } = parsed.data;
       const draftToken = readCookie(request.headers.cookie, REGISTRATION_DRAFT_COOKIE);
-      const draft = draftToken ? await prismaAdmin.registrationDraft.findUnique({ where: { tokenHash: draftHash(draftToken) } }) : null;
+      const draft = draftToken
+        ? await prismaAdmin.registrationDraft.findUnique({
+            where: { tokenHash: draftHash(draftToken) },
+          })
+        : null;
       const account = (draft?.data as { account?: PendingAccount } | null)?.account;
-      const valid = await verifyCode({ email, purpose: 'REGISTER', challenge: readCookie(request.headers.cookie, CHALLENGE_COOKIE), code });
-      if (!valid) throw badRequest('Kode salah, kedaluwarsa, atau sudah dipakai.', { field: 'code' });
-      if (!draft || !account || draft.email !== email || draft.consumedAt || draft.expiresAt <= new Date()) {
-        throw badRequest('Sesi pendaftaran kedaluwarsa. Mulai lagi pendaftaran.', { field: 'session' });
+      const valid = await verifyCode({
+        email,
+        purpose: 'REGISTER',
+        challenge: readCookie(request.headers.cookie, CHALLENGE_COOKIE),
+        code,
+      });
+      if (!valid)
+        throw badRequest('Kode salah, kedaluwarsa, atau sudah dipakai.', { field: 'code' });
+      if (
+        !draft ||
+        !account ||
+        draft.email !== email ||
+        draft.consumedAt ||
+        draft.expiresAt <= new Date()
+      ) {
+        throw badRequest('Sesi pendaftaran kedaluwarsa. Mulai lagi pendaftaran.', {
+          field: 'session',
+        });
       }
       await prismaAdmin.registrationDraft.update({
         where: { id: draft.id },
         data: { data: { account: { ...account, verifiedAt: new Date().toISOString() } } },
       });
-      reply.header('set-cookie', serializeCentralCookie(CHALLENGE_COOKIE, '', 0, cookiesAreSecure()));
+      reply.header(
+        'set-cookie',
+        serializeCentralCookie(CHALLENGE_COOKIE, '', 0, cookiesAreSecure()),
+      );
       return success({ redirectUrl: '/daftar/usaha' });
     },
   );
@@ -243,30 +317,21 @@ export async function signupRoutes(app: AppInstance): Promise<void> {
       if (hasForeignOrigin(request, env.AUTH_CENTRAL_URL)) throw forbidden();
       reply.header('cache-control', 'no-store');
       const identityId = await readTenantPicker(request, env.JWT_SECRET);
-      const identity = identityId ? await prismaAdmin.accountIdentity.findUnique({ where: { id: identityId } }) : null;
+      const identity = identityId
+        ? await prismaAdmin.accountIdentity.findUnique({ where: { id: identityId } })
+        : null;
       if (!identity) throw unauthorized('Sesi berakhir. Masuk lagi untuk menambah usaha.');
-      const draftToken = randomBytes(32).toString('base64url');
-      const issuedAt = new Date();
-      await prismaAdmin.registrationDraft.create({
-        data: {
-          tokenHash: createHash('sha256').update(draftToken).digest('hex'),
-          email: identity.email,
-          data: { identityId: identity.id },
-          createdAt: issuedAt,
-          expiresAt: new Date(issuedAt.getTime() + REGISTRATION_DRAFT_COOKIE_SECONDS * 1000),
-        },
-      });
-      reply.header(
-        'set-cookie',
-        serializeCentralCookie(REGISTRATION_DRAFT_COOKIE, draftToken, REGISTRATION_DRAFT_COOKIE_SECONDS, cookiesAreSecure()),
-      );
+      reply.header('set-cookie', await addTenantDraftCookie(identity));
       return success({ redirectUrl: '/daftar/usaha' });
     },
   );
 
   app.post(
     '/public/register',
-    { schema: { tags: ['Public'], summary: 'Buat usaha dari draf pendaftaran' }, bodyLimit: 16 * 1024 },
+    {
+      schema: { tags: ['Public'], summary: 'Buat usaha dari draf pendaftaran' },
+      bodyLimit: 16 * 1024,
+    },
     async (request, reply) => {
       if (!getEnv().SELF_SIGNUP_ENABLED) throw notFound('Pendaftaran mandiri tidak tersedia.');
       if (hasForeignOrigin(request, getEnv().AUTH_CENTRAL_URL)) throw forbidden();
@@ -277,7 +342,8 @@ export async function signupRoutes(app: AppInstance): Promise<void> {
         });
       }
       const body = parsed.data;
-      const draftToken = body.draftToken ?? readCookie(request.headers.cookie, REGISTRATION_DRAFT_COOKIE);
+      const draftToken =
+        body.draftToken ?? readCookie(request.headers.cookie, REGISTRATION_DRAFT_COOKIE);
       if (!draftToken || draftToken.length < 20 || draftToken.length > 200) {
         throw badRequest('Sesi pendaftaran kedaluwarsa.', { field: 'session' });
       }
@@ -313,7 +379,10 @@ export async function signupRoutes(app: AppInstance): Promise<void> {
         reply.header('cache-control', 'no-store');
         reply.header('referrer-policy', 'no-referrer');
         if (readCookie(request.headers.cookie, REGISTRATION_DRAFT_COOKIE) !== null) {
-          reply.header('set-cookie', serializeCentralCookie(REGISTRATION_DRAFT_COOKIE, '', 0, cookiesAreSecure()));
+          reply.header(
+            'set-cookie',
+            serializeCentralCookie(REGISTRATION_DRAFT_COOKIE, '', 0, cookiesAreSecure()),
+          );
         }
         // Formulir browser memakai fetch JSON agar galat per kolom tampil; ia lalu membuka redirectUrl.
         if (/\bapplication\/json\b/i.test(request.headers.accept ?? '')) {
@@ -329,10 +398,16 @@ export async function signupRoutes(app: AppInstance): Promise<void> {
       // Draf akun baru mendapat identityId saat usaha dibuat (lihat transaksi di bawah); email wajib sudah terverifikasi.
       const identityId = draftData?.identityId;
       const account = identityId ? undefined : draftData?.account;
-      if (!identityId && !account?.verifiedAt) throw badRequest('Verifikasi email lebih dulu.', { field: 'session' });
+      if (!identityId && !account?.verifiedAt)
+        throw badRequest('Verifikasi email lebih dulu.', { field: 'session' });
       // Nama staf pemilik = nama akun (username atau nama akun), bukan email; kolom staf maksimal 60 karakter.
       const identityName = identityId
-        ? (await prismaAdmin.accountIdentity.findUnique({ where: { id: identityId }, select: { name: true } }))?.name.trim()
+        ? (
+            await prismaAdmin.accountIdentity.findUnique({
+              where: { id: identityId },
+              select: { name: true },
+            })
+          )?.name.trim()
         : undefined;
       const ownerName = (identityName || draft.email.split('@')[0] || draft.email).slice(0, 60);
 
@@ -342,7 +417,12 @@ export async function signupRoutes(app: AppInstance): Promise<void> {
           prismaAdmin.tenant.findUnique({ where: { id: draft.tenantId } }),
           prismaAdmin.handoffCode.findUnique({ where: { codeHash } }),
         ]);
-        if (!tenant || !handoff || handoff.tenantId !== tenant.id || handoff.identityId !== identityId) {
+        if (
+          !tenant ||
+          !handoff ||
+          handoff.tenantId !== tenant.id ||
+          handoff.identityId !== identityId
+        ) {
           throw conflict('Registrasi sebelumnya tidak dapat dipulihkan.');
         }
         return redirectToTenant(tenant.slug);
@@ -350,7 +430,9 @@ export async function signupRoutes(app: AppInstance): Promise<void> {
       if (draft.expiresAt <= new Date()) throw badRequest('Sesi pendaftaran kedaluwarsa.');
 
       const slugTaken = async (candidate: string) =>
-        Boolean(await prismaAdmin.tenant.findUnique({ where: { slug: candidate }, select: { id: true } }));
+        Boolean(
+          await prismaAdmin.tenant.findUnique({ where: { slug: candidate }, select: { id: true } }),
+        );
       const slug = requestedSlug ?? (await suggestTenantSlug(body.name, slugTaken));
       if (requestedSlug !== null && (await slugTaken(slug))) {
         throw conflict('Slug tenant sudah digunakan.', { field: 'slug' });
@@ -375,7 +457,12 @@ export async function signupRoutes(app: AppInstance): Promise<void> {
               tx.handoffCode.findUnique({ where: { codeHash } }),
             ]);
             const currentIdentityId = (current.data as { identityId?: string } | null)?.identityId;
-            if (!tenant || !handoff || handoff.tenantId !== tenant.id || handoff.identityId !== currentIdentityId) {
+            if (
+              !tenant ||
+              !handoff ||
+              handoff.tenantId !== tenant.id ||
+              handoff.identityId !== currentIdentityId
+            ) {
               throw conflict('Registrasi sebelumnya tidak dapat dipulihkan.');
             }
             return { tenant, newAccount: null };
@@ -419,10 +506,18 @@ export async function signupRoutes(app: AppInstance): Promise<void> {
             },
           });
           await tx.staffIdentity.create({
-            data: { tenantId: tenant.id, staffId: provisioning.ownerId, identityId: ownerIdentityId },
+            data: {
+              tenantId: tenant.id,
+              staffId: provisioning.ownerId,
+              identityId: ownerIdentityId,
+            },
           });
           await tx.consentRecord.create({
-            data: { tenantId: tenant.id, identityId: ownerIdentityId, consentVersion: body.consentVersion },
+            data: {
+              tenantId: tenant.id,
+              identityId: ownerIdentityId,
+              consentVersion: body.consentVersion,
+            },
           });
           await tx.handoffCode.create({
             data: {
@@ -447,10 +542,13 @@ export async function signupRoutes(app: AppInstance): Promise<void> {
         });
         return redirectToTenant(result.tenant.slug);
       } catch (error) {
-        if (isTenantSlugConflict(error)) throw conflict('Slug tenant sudah digunakan.', { field: 'slug' });
+        if (isTenantSlugConflict(error))
+          throw conflict('Slug tenant sudah digunakan.', { field: 'slug' });
         // Username/email direbut orang lain antara langkah 1 dan pembuatan usaha.
         if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
-          throw conflict('Email sudah terdaftar. Silakan masuk atau gunakan Lupa password.', { field: 'session' });
+          throw conflict('Email sudah terdaftar. Silakan masuk atau gunakan Lupa password.', {
+            field: 'session',
+          });
         }
         throw error;
       }

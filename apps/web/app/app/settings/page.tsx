@@ -42,6 +42,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/components/providers/auth-provider';
 import { BluetoothPrinterCard } from '@/components/staff/bluetooth-printer-card';
 import { AccountPasswordCard } from '@/components/staff/account-password-card';
+import { AddBusinessCard } from '@/components/staff/add-business-card';
 import { ProductCsvCard } from '@/components/staff/product-csv-card';
 import { hasFeature, useEntitlements } from '@/lib/entitlements';
 import { apiFetch, getApiErrorMessage } from '@/lib/api';
@@ -197,7 +198,12 @@ export default function SettingsPage() {
   const initializedStoreRef = useRef<string | null>(null);
   const [hours, setHours] = useState<StoreHour[]>(emptyHours);
   const [holidayForm, setHolidayForm] = useState({ date: '', note: '' });
-  const [staffForm, setStaffForm] = useState<{ name: string; role: StaffRole; pin: string; email: string }>({
+  const [staffForm, setStaffForm] = useState<{
+    name: string;
+    role: StaffRole;
+    pin: string;
+    email: string;
+  }>({
     name: '',
     role: 'CASHIER',
     pin: '',
@@ -460,7 +466,9 @@ export default function SettingsPage() {
           name: staffForm.name,
           role: staffForm.role,
           pin: staffForm.pin,
-          ...(managerEmailAllowed && staffForm.email.trim() ? { email: staffForm.email.trim().toLowerCase() } : {}),
+          ...(managerEmailAllowed && staffForm.email.trim()
+            ? { email: staffForm.email.trim().toLowerCase() }
+            : {}),
         },
       }),
     onSuccess: () => {
@@ -1491,12 +1499,17 @@ export default function SettingsPage() {
                     />
                   </Field>
                   {managerEmailAllowed && (
-                    <Field label="Email login manajer (opsional)" hint="Manajer mengatur password lewat kode di halaman Lupa password.">
+                    <Field
+                      label="Email login manajer (opsional)"
+                      hint="Manajer mengatur password lewat kode di halaman Lupa password."
+                    >
                       <Input
                         type="email"
                         name="staffEmail"
                         value={staffForm.email}
-                        onChange={(event) => setStaffForm((current) => ({ ...current, email: event.target.value }))}
+                        onChange={(event) =>
+                          setStaffForm((current) => ({ ...current, email: event.target.value }))
+                        }
                       />
                     </Field>
                   )}
@@ -1543,6 +1556,7 @@ export default function SettingsPage() {
       {tab === 'akun' && (
         <div className="space-y-4">
           <AccountPasswordCard />
+          <AddBusinessCard />
         </div>
       )}
 
@@ -1550,17 +1564,17 @@ export default function SettingsPage() {
         <div className="grid gap-3 lg:grid-cols-2">
           <div className="space-y-3">
             {backupEnabled && (
-            <div className="rounded-xl border border-line p-3.5">
-              <h3 className="mb-2 text-[12px] font-bold">Data</h3>
-              <div className="flex flex-wrap gap-2">
-                <Button size="sm" onClick={() => void exportData()}>
-                  Ekspor data JSON
-                </Button>
+              <div className="rounded-xl border border-line p-3.5">
+                <h3 className="mb-2 text-[12px] font-bold">Data</h3>
+                <div className="flex flex-wrap gap-2">
+                  <Button size="sm" onClick={() => void exportData()}>
+                    Ekspor data JSON
+                  </Button>
+                </div>
+                <p className="mt-2 text-[10px] text-muted">
+                  Ekspor berisi profil, kategori, produk, bahan, dan pesanan terbaru.
+                </p>
               </div>
-              <p className="mt-2 text-[10px] text-muted">
-                Ekspor berisi profil, kategori, produk, bahan, dan pesanan terbaru.
-              </p>
-            </div>
             )}
             {inventoryEnabled && <ProductCsvCard />}
             <div className="rounded-xl border border-line p-3.5 text-[10px] text-muted">
@@ -1569,24 +1583,24 @@ export default function SettingsPage() {
             </div>
           </div>
           {auditEnabled && (
-          <div className="rounded-xl border border-line p-3.5">
-            <h3 className="mb-2 text-[12px] font-bold">Audit perubahan</h3>
-            {auditQuery.isLoading && <LoadingState label="Memuat audit..." />}
-            {auditQuery.isError && (
-              <ErrorState description={getApiErrorMessage(auditQuery.error)} />
-            )}
-            {(auditQuery.data ?? []).length === 0 &&
-              !auditQuery.isLoading &&
-              !auditQuery.isError && <EmptyState title="Belum ada catatan audit" />}
-            {(auditQuery.data ?? []).map((log) => (
-              <div key={log.id} className="border-b border-[#f0f0ee] py-2 last:border-0">
-                <b className="text-[11px]">{log.action}</b>
-                <p className="text-[10px] text-muted">
-                  {log.actorName} · {formatDateTime(log.createdAt)}
-                </p>
-              </div>
-            ))}
-          </div>
+            <div className="rounded-xl border border-line p-3.5">
+              <h3 className="mb-2 text-[12px] font-bold">Audit perubahan</h3>
+              {auditQuery.isLoading && <LoadingState label="Memuat audit..." />}
+              {auditQuery.isError && (
+                <ErrorState description={getApiErrorMessage(auditQuery.error)} />
+              )}
+              {(auditQuery.data ?? []).length === 0 &&
+                !auditQuery.isLoading &&
+                !auditQuery.isError && <EmptyState title="Belum ada catatan audit" />}
+              {(auditQuery.data ?? []).map((log) => (
+                <div key={log.id} className="border-b border-[#f0f0ee] py-2 last:border-0">
+                  <b className="text-[11px]">{log.action}</b>
+                  <p className="text-[10px] text-muted">
+                    {log.actorName} · {formatDateTime(log.createdAt)}
+                  </p>
+                </div>
+              ))}
+            </div>
           )}
         </div>
       )}
