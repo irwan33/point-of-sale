@@ -8,6 +8,7 @@ import { hashPin } from '../src/lib/password';
 import { prismaAdmin } from '../src/lib/prisma';
 import { createTenant } from '../src/lib/tenant-provisioning';
 import { cookieJar, cookiesOf, lastCode, messagesTo } from './helpers/auth-flow';
+import { deleteTenants } from './helpers/delete-tenants';
 
 type TestApp = Awaited<ReturnType<typeof buildApp>>;
 const PREFIX = 'login-email-';
@@ -145,7 +146,7 @@ describe('login email + password + kode, atur password, pemilih usaha, MANAGER',
     const verify = await central('/api/v1/auth/login/verify', { email, code: lastCode(email) }, cookieJar(login));
     const list = await app.inject({ method: 'GET', url: '/api/v1/auth/tenants', headers: { host: 'localhost', cookie: cookieJar(login, verify) } });
     expect(list.json().data.tenants.map((tenant: { slug: string }) => tenant.slug).sort()).toEqual([second, 'kopisore'].sort());
-    await prismaAdmin.tenant.delete({ where: { slug: second } });
+    await deleteTenants({ slug: second });
   });
 
   it('lupa password: respons sama untuk email terdaftar atau tidak; kode hanya ke akun yang ada', async () => {

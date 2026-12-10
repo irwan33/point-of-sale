@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import type { buildApp } from '../../src/app';
 import { prismaAdmin } from '../../src/lib/prisma';
 import { createTenant } from '../../src/lib/tenant-provisioning';
+import { deleteTenants } from './delete-tenants';
 
 type App = Awaited<ReturnType<typeof buildApp>>;
 
@@ -27,10 +28,5 @@ export async function tenantOnPlan(app: App, planCode: string, tenantIds: string
 }
 
 export async function cleanupTenants(tenantIds: string[]) {
-  await prismaAdmin.order.deleteMany({ where: { tenantId: { in: tenantIds } } });
-  // Bahan dirujuk Restrict oleh resep dan pergerakan stok; hapus perujuknya dulu.
-  await prismaAdmin.recipeItem.deleteMany({ where: { tenantId: { in: tenantIds } } });
-  await prismaAdmin.stockMovement.deleteMany({ where: { tenantId: { in: tenantIds } } });
-  await prismaAdmin.expense.deleteMany({ where: { tenantId: { in: tenantIds } } });
-  await prismaAdmin.tenant.deleteMany({ where: { id: { in: tenantIds } } });
+  await deleteTenants({ id: { in: tenantIds } });
 }

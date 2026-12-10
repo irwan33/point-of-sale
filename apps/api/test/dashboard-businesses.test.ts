@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app';
 import { prismaAdmin } from '../src/lib/prisma';
 import { createTenant } from '../src/lib/tenant-provisioning';
+import { deleteTenants } from './helpers/delete-tenants';
 
 type TestApp = Awaited<ReturnType<typeof buildApp>>;
 
@@ -84,7 +85,7 @@ describe('omset semua usaha milik pemilik (beranda)', () => {
     await prismaAdmin.staffIdentity.deleteMany({ where: { tenantId: { in: tenantIds } } });
     await prismaAdmin.accountIdentity.deleteMany({ where: { id: { in: links.map((link) => link.identityId) } } });
     await prismaAdmin.order.deleteMany({ where: { tenantId: { in: tenantIds } } });
-    await prismaAdmin.tenant.deleteMany({ where: { id: { in: tenantIds } } });
+    await deleteTenants({ id: { in: tenantIds } });
     await app.close();
   });
 

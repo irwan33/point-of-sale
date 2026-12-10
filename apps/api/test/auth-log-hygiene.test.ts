@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app';
 import { prismaAdmin } from '../src/lib/prisma';
 import { cookieJar, lastCode, messagesTo } from './helpers/auth-flow';
+import { deleteTenants } from './helpers/delete-tenants';
 
 type TestApp = Awaited<ReturnType<typeof buildApp>>;
 const PREFIX = 'hygiene-';
@@ -37,7 +38,7 @@ describe('kebersihan log autentikasi email', () => {
       await prismaAdmin.consentRecord.deleteMany({ where: { tenantId: tenant.id } });
       await prismaAdmin.handoffCode.deleteMany({ where: { tenantId: tenant.id } });
       await prismaAdmin.registrationDraft.deleteMany({ where: { tenantId: tenant.id } });
-      await prismaAdmin.tenant.delete({ where: { id: tenant.id } });
+      await deleteTenants({ id: tenant.id });
     }
     await prismaAdmin.registrationDraft.deleteMany({ where: { email } });
     await prismaAdmin.accountIdentity.deleteMany({ where: { email } });

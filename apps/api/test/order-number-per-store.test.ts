@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app';
 import { prismaAdmin } from '../src/lib/prisma';
 import { createTenant } from '../src/lib/tenant-provisioning';
+import { deleteTenants } from './helpers/delete-tenants';
 
 describe('nomor pesanan unik per outlet, bukan global', () => {
   let app: Awaited<ReturnType<typeof buildApp>>;
@@ -34,7 +35,7 @@ describe('nomor pesanan unik per outlet, bukan global', () => {
   });
   afterAll(async () => {
     await prismaAdmin.order.deleteMany({ where: { tenantId: { in: tenantIds } } });
-    await prismaAdmin.tenant.deleteMany({ where: { id: { in: tenantIds } } });
+    await deleteTenants({ id: { in: tenantIds } });
     await app.close();
   });
 

@@ -5,6 +5,7 @@ import { fakeOutbox } from '../src/lib/email';
 import { buildApp } from '../src/app';
 import { prismaAdmin } from '../src/lib/prisma';
 import { createTenant } from '../src/lib/tenant-provisioning';
+import { deleteTenants } from './helpers/delete-tenants';
 
 type TestApp = Awaited<ReturnType<typeof buildApp>>;
 const KOPISORE = '00000000-0000-0000-0000-000000000001';
@@ -54,7 +55,7 @@ describe.runIf(dbAvailable)('provisioning tenant baru', () => {
   afterAll(async () => {
     await prismaAdmin.accountIdentity.deleteMany({ where: { email: { startsWith: 'admin-owner-' } } });
     if (createdTenantIds.length > 0) {
-      await prismaAdmin.tenant.deleteMany({ where: { id: { in: createdTenantIds } } });
+      await deleteTenants({ id: { in: createdTenantIds } });
     }
     await app.close();
   });

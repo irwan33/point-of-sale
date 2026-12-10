@@ -8,6 +8,7 @@ import { buildApp } from '../src/app';
 import { clearEntitlementsCache } from '../src/lib/entitlements';
 import { prismaAdmin } from '../src/lib/prisma';
 import { createTenant } from '../src/lib/tenant-provisioning';
+import { deleteTenants } from './helpers/delete-tenants';
 
 // Paket lama yang tidak boleh berubah bagi tenant yang sudah ada (keputusan K2, 2026-12-04).
 // Starter, Growth, dan Pro dihapus 2026-12-07 (tenant dipindah ke Expert); snapshot tersisa untuk Expert (USAHA).
@@ -48,7 +49,7 @@ describe('snapshot paket lama: fitur, batas, dan akses modul tidak berubah', () 
   });
 
   afterAll(async () => {
-    await prismaAdmin.tenant.deleteMany({ where: { id: { in: tenantIds } } });
+    await deleteTenants({ id: { in: tenantIds } });
     await app.close();
   });
 

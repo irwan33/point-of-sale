@@ -6,6 +6,7 @@ import { buildApp } from '../src/app';
 import { createIngredientWithCost } from '@pos/db';
 
 import { prismaAdmin } from '../src/lib/prisma';
+import { deleteTenants } from './helpers/delete-tenants';
 
 type TestApp = Awaited<ReturnType<typeof buildApp>>;
 const KOPISORE = '00000000-0000-0000-0000-000000000001';
@@ -197,7 +198,7 @@ describe.runIf(dbAvailable)('phase 5 scenario: order -> purchase -> order', () =
       await prismaAdmin.subscription.deleteMany({ where: { tenantId } });
       await prismaAdmin.ownerEquityEntry.deleteMany({ where: { tenantId } });
       await prismaAdmin.store.deleteMany({ where: { tenantId } });
-      await prismaAdmin.tenant.delete({ where: { id: tenantId } });
+      await deleteTenants({ id: tenantId });
     }
     await app.close();
   });

@@ -7,6 +7,7 @@ import { getEnv, resetEnvCache } from '../src/env';
 import { signTenantPicker, TENANT_PICKER_COOKIE } from '../src/lib/browser-auth';
 import { prismaAdmin } from '../src/lib/prisma';
 import { cookieJar, cookiesOf, lastCode, messagesTo } from './helpers/auth-flow';
+import { deleteTenants } from './helpers/delete-tenants';
 
 type TestApp = Awaited<ReturnType<typeof buildApp>>;
 const PREFIX = 'regpw';
@@ -28,7 +29,7 @@ describe('pendaftaran usaha dengan email + password + kode (Langkah 1-4)', () =>
       await prismaAdmin.handoffCode.deleteMany({ where: { tenantId: tenant.id } });
       await prismaAdmin.staffIdentity.deleteMany({ where: { tenantId: tenant.id } });
       await prismaAdmin.registrationDraft.deleteMany({ where: { tenantId: tenant.id } });
-      await prismaAdmin.tenant.delete({ where: { id: tenant.id } });
+      await deleteTenants({ id: tenant.id });
     }
     slugs = [];
     await prismaAdmin.registrationDraft.deleteMany({ where: { email: { startsWith: PREFIX } } });

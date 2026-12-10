@@ -6,6 +6,7 @@ import { buildApp } from '../src/app';
 import { hashPin } from '../src/lib/password';
 import { prismaAdmin } from '../src/lib/prisma';
 import { createTenant } from '../src/lib/tenant-provisioning';
+import { deleteTenants } from './helpers/delete-tenants';
 
 type TestApp = Awaited<ReturnType<typeof buildApp>>;
 type StaffRow = {
@@ -30,7 +31,7 @@ describe('minimal satu OWNER aktif per tenant', () => {
   afterAll(async () => {
     await prismaAdmin.staffIdentity.deleteMany({ where: { tenantId: { in: tenantIds } } });
     await prismaAdmin.accountIdentity.deleteMany({ where: { id: { in: identityIds } } });
-    await prismaAdmin.tenant.deleteMany({ where: { id: { in: tenantIds } } });
+    await deleteTenants({ id: { in: tenantIds } });
     await app.close();
   });
 

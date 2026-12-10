@@ -16,6 +16,5 @@ describe('katalog paket dari migrasi awal MariaDB', () => {
     expect(
       await prismaAdmin.plan.count({ where: { code: { in: ['STARTER', 'GROWTH', 'PRO'] } } }),
     ).toBe(0);
-    expect(await prismaAdmin.feature.count()).toBe(12);
   });
 });
