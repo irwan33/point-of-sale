@@ -1,6 +1,5 @@
 export const pricingContent = {
-  label: 'Rate card',
-  index: '03',
+  label: 'Harga',
   title: 'Dua paket, harga per usaha.',
   lede: 'Basic untuk kasir dan laba rugi sederhana, Expert untuk stok, resep, dan pembukuan lengkap. Trial gratis tanpa kartu kredit, paket bisa diganti kapan saja di Tagihan.',
   // Kartu dibaca dari konfigurasi paket (signupPlanCards: Basic dan Expert); Starter/Growth/Pro tidak dijual publik.
@@ -11,7 +10,7 @@ export const pricingContent = {
   normalPrice: { USAHA: 75_000 } as Partial<Record<string, number>>,
   normalPriceLabel: 'Harga normal',
   saveLabel: (percent: number) => `Hemat ${percent}%`,
-  // Banner ajakan setelah kartu paket (menggantikan tabel perbandingan fitur).
+  // Ajakan penutup sebelum footer.
   banner: {
     titleLines: ['Mulai jualan rapi', 'bersama UbyKasir'],
     body: (days: number) =>

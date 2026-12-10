@@ -726,3 +726,12 @@ Menjawab K1-K7 (catatan 07b423c); keputusan lengkap dan daftar endpoint terbatas
 - Lanjutan: bagian "Hubungi kami" disembunyikan atas permintaan pemilik (11 bagian).
 - Lanjutan: bagian "Hak Anda" dihapus dan "Hukum yang berlaku" diganti "Ketentuan lain" (teks pemilik, PN Jakarta Selatan); kini 10 bagian.
 - Menunggu pemilik: isi NAMA_BADAN_USAHA; sebaiknya ditinjau ahli hukum. `check-content.mjs` (LANDING_STRICT=1) kini menolak build bila placeholder ini masih ada di halaman privasi.
+
+## Landing: desain ulang tema terang (2026-12-10, belum di-commit)
+
+- Permintaan pemilik: desain ulang penuh mengikuti referensi situs SaaS (hero bergradasi miring, grid fitur, pita gelap, statistik, CTA penutup), warna dan konten UbyKasir sendiri.
+- Bagian: navbar berkaca, hero + ilustrasi peramban, pita "Cocok untuk", #fitur 6 kartu (ilustrasi HTML/SVG, `components/mockups.tsx`), #masalah pita gelap, statistik dari `@pos/shared`, 3 langkah, #harga (diskon Expert tetap), #faq, banner ajakan, footer terang #kontak.
+- Dihapus: `hero.module.css`, `masalah.module.css`, komponen/konten masalah lama, font Dela Gothic, tekstur masalah. Footer "Masuk" kini memakai URL /masuk asli (sebelumnya domain LOKA lama).
+- `check-contrast.mjs` diganti untuk tema terang (15 pasangan >= 4,5:1; aksen kuning-hijau dilarang jadi teks di latar terang): lulus.
+- E2E landing kini bisa jalan lokal: `playwright.config.ts` memakai `localhost:3300` (host diterima middleware) dan `pnpm dev`. Hasil: 13 lulus, 1 dilewati (tes newsletter aktif). Tes masalah lama (ukuran grid gelap) diganti tes fitur, masalah, statistik, diskon Expert, FAQ, dan anchor Kontak.
+- Bukti: typecheck dan lint landing 0; screenshot 1280 dan 390 px tanpa scroll horizontal.

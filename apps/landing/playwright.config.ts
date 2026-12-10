@@ -8,14 +8,15 @@ export default defineConfig({
   reporter: [['list']],
   use: {
     ...devices['Desktop Chrome'],
-    baseURL: 'http://127.0.0.1:3300',
+    // Host harus cocok dengan BASE_DOMAIN dari .env root (middleware menolak 127.0.0.1).
+    baseURL: 'http://localhost:3300',
     trace: 'off',
     screenshot: 'off',
     video: 'off',
   },
   webServer: {
-    command: 'pnpm start',
-    url: 'http://127.0.0.1:3300',
+    command: 'pnpm dev',
+    url: 'http://localhost:3300',
     reuseExistingServer: true,
     timeout: 60_000,
   },

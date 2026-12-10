@@ -5,19 +5,24 @@ import { footerContent as c } from '@/content/footer';
 import styles from '../app/footer.module.css';
 import { NewsletterForm } from './newsletter-form';
 
-export function Footer() {
+export function Footer({ loginHref = '/masuk' }: { loginHref?: string }) {
   const newsletterEnabled = process.env.NEWSLETTER_ENABLED === 'true';
   const year = new Date().getFullYear();
 
   return (
-    <footer className={styles.footer}>
+    <footer className={styles.footer} id="kontak">
       <div className={styles.shell}>
         <div className={styles.footerGrid}>
+          <div className={styles.brandCol}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/brand/uby-kasir-light-bg.png" alt={c.businessName} width={1006} height={498} className={styles.brandLogo} />
+            <p className={styles.tagline}>{c.tagline}</p>
+          </div>
           {c.columns.map((column) => (
             <nav key={column.title} aria-label={column.title} className={styles.column}>
               <h2 className={styles.title}>{column.title}</h2>
               {column.links.map((link) => (
-                <Link key={link.href} href={link.href} className={styles.link}>
+                <Link key={link.href} href={link.href === '/masuk' ? loginHref : link.href} className={styles.link}>
                   {link.label}
                 </Link>
               ))}
@@ -55,7 +60,6 @@ export function Footer() {
 
         <div className={styles.bottom}>
           <span>{`${c.copyright} ${year} ${c.businessName}`}</span>
-          <span className={styles.meta}>{c.tagline}</span>
         </div>
       </div>
     </footer>

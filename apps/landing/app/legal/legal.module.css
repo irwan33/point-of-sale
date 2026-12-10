@@ -1,12 +1,12 @@
 .page { min-height: 100svh; background: var(--paper); color: var(--text); font-family: var(--sans); line-height: 1.7; }
 .main { width: min(100% - 3rem, 48rem); margin: 0 auto; padding: clamp(3rem, 8vw, 5.5rem) 0; }
-.eyebrow { margin: 0; color: var(--acid); font-family: var(--mono); font-size: 0.7rem; letter-spacing: 0.12em; text-transform: uppercase; }
+.eyebrow { margin: 0; color: var(--accent-ink); font-family: var(--mono); font-size: 0.7rem; letter-spacing: 0.12em; text-transform: uppercase; }
 .title { margin: 0.6rem 0 0.4rem; font-size: clamp(2.2rem, 5vw, 3.5rem); font-weight: 800; letter-spacing: -0.03em; line-height: 1.05; }
 .meta { margin: 0 0 2rem; color: var(--muted); font-size: 0.85rem; }
 .section { margin-top: 2.2rem; padding-top: 1.6rem; border-top: 1px solid var(--line); }
 .section h2 { margin: 0 0 0.6rem; font-size: 1.25rem; font-weight: 750; }
-.section p, .section li { color: rgba(242, 239, 230, 0.86); }
+.section p, .section li { color: var(--muted); }
 .section ul { margin: 0.4rem 0 0.8rem; padding-left: 1.2rem; }
 .section li { margin-bottom: 0.35rem; }
-.section li::marker { color: var(--acid); }
-.back { display: inline-block; margin-top: 2.5rem; color: var(--acid); font-weight: 700; }
+.section li::marker { color: var(--accent-ink); }
+.back { display: inline-block; margin-top: 2.5rem; color: var(--accent-ink); font-weight: 700; }

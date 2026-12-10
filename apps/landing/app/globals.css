@@ -1,11 +1,4 @@
 @font-face {
-  font-family: 'Dela Gothic One';
-  src: url('/fonts/dela-gothic-one-latin.woff2') format('woff2');
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-}
-@font-face {
   font-family: 'Space Grotesk';
   src: url('/fonts/space-grotesk-latin.woff2') format('woff2');
   font-style: normal;
@@ -28,34 +21,29 @@
 }
 
 :root {
-  color-scheme: dark;
-  /* Tema gelap: --ink tetap warna gelap (blok gelap, teks di atas aksen); --text untuk teks di latar gelap. */
-  --ink: #111315;
-  --paper: #1c1f22;
-  --paper-split: #15171a;
-  --text: #f2efe6;
-  --white: #ffffff;
+  color-scheme: light;
+  /* Tema terang: teks gelap di latar putih, aksen kuning-hijau hanya sebagai isian (bukan teks). */
+  --ink: #0d1117;
+  --paper: #ffffff;
+  --paper-soft: #f4f6ef;
+  --text: #0d1117;
+  --muted: #555d68;
+  --line: rgba(13, 17, 23, 0.1);
+  --card: #ffffff;
   --acid: #d6e06a;
-  --olive: #4a5234;
-  --glass: rgba(92, 104, 58, 0.42);
-  --orange-from: #ffb21e;
-  --orange-to: #ff6a3d;
+  --lime: #9fd36f;
+  --accent-ink: #3b6614;
+  --orange: #ff8a3d;
+  --night: #0b1410;
+  --night-card: #14211a;
+  --night-text: #eef2e6;
+  --night-muted: #a9b5a2;
   --cta: linear-gradient(90deg, #ead46a 0%, #8fcf7e 100%);
-  --card: #262a24;
-  --muted: #a8ac9e;
-  --line: rgba(242, 239, 230, 0.16);
-  --footer-text: #f2efe6;
-  --placeholder: #8d917f;
-  --display: 'Dela Gothic One', Impact, sans-serif;
+  --placeholder: #6b7280;
+  --shadow: 0 1px 2px rgba(13, 17, 23, 0.06), 0 12px 32px -12px rgba(13, 17, 23, 0.18);
+  --display: 'Space Grotesk', 'Helvetica Neue', Arial, sans-serif;
   --sans: 'Space Grotesk', 'Helvetica Neue', Arial, sans-serif;
   --mono: 'Space Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
-
-  /* Akan dihapus setelah migrasi komponen lama. */
-  --dark: var(--ink);
-  --paper-deep: var(--card);
-  --accent: var(--acid);
-  --accent-dark: var(--ink);
-  --accent-text: var(--ink);
 }
 
 * {
@@ -82,4 +70,13 @@ a {
 ::selection {
   background: var(--acid);
   color: var(--ink);
+}
+
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 5rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
 }

@@ -1,8 +1,17 @@
 # UbyKasir Landing Design Specification
 
-## ARAH VISUAL AKTIF (2026-12-07, menang atas bagian di bawah)
+## ARAH VISUAL AKTIF (2026-12-10, menang atas semua bagian di bawah)
 
-Gaya gelap mengikuti referensi pemilik: latar gelap terbelah (panel kiri `--paper-split` 28%, sisanya `--paper`) dengan cahaya hangat; panel kaca hijau zaitun (`--glass`, border kuning-hijau tipis, blur); tombol utama gradasi kuning-hijau (`--cta`), tombol sekunder garis tipis; bola gradasi oranye (`--orange-from` ke `--orange-to`); judul sans tebal besar (Space Grotesk 700, huruf biasa); gambar produk di bingkai lingkaran zaitun tebal; baris angka statistik di panel kaca dengan lencana lingkaran bergaris. Angka statistik wajib dari konfigurasi paket (`@pos/shared`), bukan klaim pemasaran. Token warna di `app/globals.css` (`--ink` tetap warna gelap untuk teks di atas aksen; teks di latar gelap memakai `--text`). Logo navbar `public/brand/uby-kasir-dark-bg.png`. Kartu paket di tengah (kolom 24rem sebanyak jumlah paket). Bagian "Neo-Brutalist Acid" di bawah adalah riwayat: konten dan struktur bagian masih berlaku, gaya visualnya tidak.
+Tema terang mengikuti struktur referensi pemilik (situs SaaS dengan hero bergradasi miring), memakai warna dan konten UbyKasir sendiri. Satu file gaya `app/landing.module.css` (navbar ikut di sini), footer di `app/footer.module.css`, token di `app/globals.css`.
+
+- Token: latar `--paper` putih dan `--paper-soft`; teks `--text`/`--muted`; aksen teks `--accent-ink` (hijau tua). `--acid` dan `--lime` hanya isian, tidak boleh jadi teks di latar terang (dijaga `scripts/check-contrast.mjs`). Pita gelap memakai `--night`, `--night-card`, `--night-text`, `--night-muted`. Huruf Space Grotesk untuk semua judul.
+- Urutan bagian: navbar lengket berkaca; hero (lencana trial, judul 3 baris, tombol gelap, gradasi miring hijau-kuning-oranye, bingkai peramban berisi screenshot kasir dengan dua kartu melayang); pita "Cocok untuk"; `#fitur` grid 6 kartu (2 kartu lebar) dengan ilustrasi HTML/SVG di `components/mockups.tsx`; `#masalah` pita gelap 3 kartu masalah dan jawabannya; statistik dari konfigurasi paket; 3 langkah mulai; `#harga` dua kartu (Expert harga coret dan bingkai bergaris); `#faq` akordeon `details`; banner ajakan; footer terang `#kontak` (kolom merek + Produk, Info, Kontak).
+- Angka statistik wajib dari `@pos/shared`. Angka di ilustrasi fitur hanya contoh dan diberi catatan. Tanpa testimoni, logo klien, atau klaim fitur yang belum ada.
+- Animasi: gradasi hero bergeser pelan dan kartu melayang; keduanya mati pada `prefers-reduced-motion`.
+
+## RIWAYAT (2026-12-07): tema gelap
+
+Latar gelap terbelah, panel kaca zaitun, bingkai lingkaran. Digantikan tema terang di atas.
 
 ## RIWAYAT: Neo-Brutalist Acid
 

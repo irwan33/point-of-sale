@@ -1,19 +1,20 @@
-import { PLAN_CATALOG_BY_CODE, formatIDR, TRIAL_DAYS, signupPlanCards, type PlanCatalogEntry } from '@pos/shared';
+import { PLAN_CATALOG_BY_CODE, TRIAL_DAYS, formatIDR, signupPlanCards } from '@pos/shared';
 import Image from 'next/image';
+import type { ReactNode } from 'react';
 
+import { Footer } from '@/components/footer';
+import { HeroVisual, HppMock, PosMock, QrMock, ReportMock, StockMock, TeamMock } from '@/components/mockups';
+import { Navbar } from '@/components/navbar';
 import { heroContent as c } from '@/content/hero';
 import { pricingContent as p } from '@/content/pricing';
-import { Navbar } from '@/components/navbar';
-import { Footer } from '@/components/footer';
-import { Masalah } from '@/components/masalah';
+import { faqContent, featuresContent, problemsContent, segmentsContent, statsContent, stepsContent } from '@/content/sections';
 
-import styles from './hero.module.css';
+import styles from './landing.module.css';
 
-// Basic dan Expert dari konfigurasi paket (harga, fitur utama, trial); kedua kartu setara secara visual.
+// Basic dan Expert dari konfigurasi paket (harga, fitur utama, trial).
 const cards = signupPlanCards();
-const plans: PlanCatalogEntry[] = cards.map((card) => PLAN_CATALOG_BY_CODE[card.code]);
 // Harga termurah paket pendaftaran, mis. "Rp50rb".
-const startingPrice = `Rp${Math.min(...plans.map((plan) => plan.price)) / 1000}rb`;
+const startingPrice = `Rp${Math.min(...cards.map((card) => card.price)) / 1000}rb`;
 
 // Flag pendaftaran mandiri dibaca per request agar tombol mengikuti env runtime.
 export const dynamic = 'force-dynamic';
@@ -27,102 +28,174 @@ function loginHref(): string {
   return new URL('/masuk', process.env.AUTH_CENTRAL_URL ?? 'http://localhost:3000').toString();
 }
 
-export default function HeroPage() {
+const fc = featuresContent.cards;
+const featureCards: Array<{ key: string; title: string; body: string; mock: ReactNode; wide?: boolean }> = [
+  { key: 'pos', ...fc.pos, mock: <PosMock />, wide: true },
+  { key: 'stock', ...fc.stock, mock: <StockMock /> },
+  { key: 'hpp', ...fc.hpp, mock: <HppMock /> },
+  { key: 'reports', ...fc.reports, mock: <ReportMock />, wide: true },
+  { key: 'qr', ...fc.qr, mock: <QrMock /> },
+  { key: 'team', ...fc.team, mock: <TeamMock /> },
+];
+
+export default function HomePage() {
   const signup = signupHref();
+  const login = loginHref();
+  const stats = [
+    { value: String(TRIAL_DAYS), label: c.stats.trial },
+    { value: startingPrice, label: c.stats.price },
+    { value: String(cards.length), label: c.stats.plans },
+    { value: String(PLAN_CATALOG_BY_CODE.USAHA.maxOutlets), label: c.stats.outlets },
+  ];
+
   return (
     <div className={styles.root}>
       <a href="#main" className={styles.skip}>
         Lewati ke konten utama
       </a>
 
-      <Navbar loginHref={loginHref()} signupHref={signup} />
+      <Navbar loginHref={login} signupHref={signup} />
 
       <main id="main">
-        <section className={`${styles.shell} ${styles.hero}`}>
-          <section className={styles.heroCopy} aria-labelledby="hero-title">
-            <p className={styles.eyebrow}>{c.eyebrow}</p>
-            <h1 id="hero-title" className={styles.title}>
-              {c.titleLines.map((line) => (
-                <span className={styles.titleLine} key={line}>
-                  {line}
-                </span>
-              ))}
-            </h1>
-            <p className={styles.lede}>{c.lede}</p>
-            <div className={styles.actions}>
-              {signup && (
-                <a href={signup} className={styles.button} data-testid="signup-button">
-                  Daftar sekarang
+        <section id="hero" className={styles.hero} aria-labelledby="hero-title">
+          <div className={styles.heroGradient} aria-hidden="true" />
+          <div className={`${styles.shell} ${styles.heroGrid}`}>
+            <div className={styles.heroCopy}>
+              <p className={styles.badge}>{c.badge(TRIAL_DAYS)}</p>
+              <h1 id="hero-title" className={styles.title}>
+                {c.titleLines.map((line) => (
+                  <span className={styles.titleLine} key={line}>
+                    {line}
+                  </span>
+                ))}
+              </h1>
+              <p className={styles.lede}>{c.lede}</p>
+              <div className={styles.actions}>
+                {signup && (
+                  <a href={signup} className={styles.buttonDark} data-testid="signup-button">
+                    {c.signupCta} <span aria-hidden="true">→</span>
+                  </a>
+                )}
+                <a href={c.primaryCta.href} className={signup ? styles.buttonLight : styles.buttonDark}>
+                  {c.primaryCta.label}
                 </a>
-              )}
-              <a href={c.primaryCta.href} className={signup ? styles.buttonGhost : styles.button}>
-                {c.primaryCta.label}
-              </a>
-              <a href={c.secondaryCta.href} className={styles.moreLink}>
-                {c.moreLabel}
-                <br />
-                {c.secondaryCta.label}
-              </a>
+                <a href={c.secondaryCta.href} className={styles.textLink}>
+                  {c.secondaryCta.label} <span aria-hidden="true">→</span>
+                </a>
+              </div>
             </div>
-          </section>
-
-          <figure className={styles.visual} aria-label={c.visual.label}>
-            <span className={`${styles.orb} ${styles.orbLarge}`} aria-hidden="true" />
-            <span className={`${styles.orb} ${styles.orbSmall}`} aria-hidden="true" />
-            <div className={styles.ring}>
-              <Image
-                src={c.visual.image}
-                alt={c.visual.alt}
-                width={1176}
-                height={800}
-                priority
-                sizes="(max-width: 980px) 80vw, 40vw"
-                className={styles.shot}
-              />
-            </div>
-          </figure>
+            <HeroVisual />
+          </div>
         </section>
 
-        <section className={styles.shell} aria-label={c.statsLabel}>
-          <div className={styles.statsPanel}>
-            <svg className={styles.swirl} viewBox="0 0 200 120" aria-hidden="true">
-              <path d="M10 100 C 40 20, 80 120, 110 60 S 170 10, 150 70 S 90 110, 120 40 S 190 30, 190 30" />
-            </svg>
-            <div className={styles.statBadge}>
-              <strong>{TRIAL_DAYS}</strong>
-              <span>{c.stats.trial}</span>
+        <section className={styles.segments} aria-label={segmentsContent.label}>
+          <div className={styles.shell}>
+            <p className={styles.segmentsLabel}>{segmentsContent.label}</p>
+            <ul className={styles.segmentList}>
+              {segmentsContent.items.map((item) => (
+                <li key={item}>{item}</li>
+              ))}
+            </ul>
+          </div>
+        </section>
+
+        <section id="fitur" className={styles.section} aria-labelledby="fitur-title">
+          <div className={styles.shell}>
+            <header className={styles.sectionHead}>
+              <p className={styles.kicker}>{featuresContent.label}</p>
+              <h2 id="fitur-title" className={styles.h2}>
+                {featuresContent.title}
+              </h2>
+              <p className={styles.sectionLede}>{featuresContent.lede}</p>
+            </header>
+            <div className={styles.bento}>
+              {featureCards.map((card) => (
+                <article
+                  key={card.key}
+                  className={card.wide ? `${styles.featureCard} ${styles.featureWide}` : styles.featureCard}
+                  data-feature={card.key}
+                >
+                  <div className={styles.featureText}>
+                    <h3>{card.title}</h3>
+                    <p>{card.body}</p>
+                  </div>
+                  <div className={styles.featureMock}>{card.mock}</div>
+                </article>
+              ))}
             </div>
+            <p className={styles.note}>{featuresContent.illustrationNote}</p>
+          </div>
+        </section>
+
+        <section id="masalah" className={styles.night} aria-labelledby="masalah-title">
+          <div className={styles.nightGlow} aria-hidden="true" />
+          <div className={styles.shell}>
+            <p className={styles.kickerNight}>{problemsContent.label}</p>
+            <h2 id="masalah-title" className={styles.h2Night}>
+              {problemsContent.title}
+            </h2>
+            <div className={styles.problemGrid}>
+              {problemsContent.items.map((item) => (
+                <article key={item.problem} className={styles.problemCard}>
+                  <h3>{item.problem}</h3>
+                  <p>{item.body}</p>
+                  <p className={styles.answer}>
+                    <span aria-hidden="true">✓</span> {item.answer}
+                  </p>
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section className={styles.section} aria-labelledby="stats-title">
+          <div className={styles.shell}>
+            <header className={`${styles.sectionHead} ${styles.center}`}>
+              <h2 id="stats-title" className={styles.h2}>
+                {statsContent.title}
+              </h2>
+              <p className={styles.sectionLede}>{statsContent.lede}</p>
+            </header>
             <dl className={styles.stats}>
-              <div>
-                <dt>{c.stats.price}</dt>
-                <dd>{startingPrice}</dd>
-              </div>
-              <div>
-                <dt>{c.stats.plans}</dt>
-                <dd>{cards.length}</dd>
-              </div>
-              <div>
-                <dt>{c.stats.outlets}</dt>
-                <dd>{PLAN_CATALOG_BY_CODE.USAHA.maxOutlets}</dd>
-              </div>
+              {stats.map((stat) => (
+                <div key={stat.label}>
+                  <dd>{stat.value}</dd>
+                  <dt>{stat.label}</dt>
+                </div>
+              ))}
             </dl>
           </div>
         </section>
 
-        <Masalah />
-
-        <section id="harga" className={styles.pricingSection} aria-labelledby="harga-title">
+        <section className={`${styles.section} ${styles.soft}`} aria-labelledby="langkah-title">
           <div className={styles.shell}>
-            <div className={styles.pricingHead}>
-              <div>
-                <span className={styles.problemLabel}>{p.label}</span>
-                <h2 id="harga-title" className={styles.problemTitle}>
-                  {p.title}
-                </h2>
-              </div>
-              <p className={styles.problemLede}>{p.lede}</p>
-            </div>
+            <header className={styles.sectionHead}>
+              <p className={styles.kicker}>{stepsContent.label}</p>
+              <h2 id="langkah-title" className={styles.h2}>
+                {stepsContent.title}
+              </h2>
+            </header>
+            <ol className={styles.steps}>
+              {stepsContent.items.map((step, index) => (
+                <li key={step.title}>
+                  <span className={styles.stepNo}>{String(index + 1).padStart(2, '0')}</span>
+                  <h3>{step.title}</h3>
+                  <p>{step.body}</p>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </section>
 
+        <section id="harga" className={styles.section} aria-labelledby="harga-title">
+          <div className={styles.shell}>
+            <header className={`${styles.sectionHead} ${styles.center}`}>
+              <p className={styles.kicker}>{p.label}</p>
+              <h2 id="harga-title" className={styles.h2}>
+                {p.title}
+              </h2>
+              <p className={styles.sectionLede}>{p.lede}</p>
+            </header>
             <div className={styles.planGrid}>
               {cards.map((card) => {
                 const plan = PLAN_CATALOG_BY_CODE[card.code];
@@ -139,9 +212,9 @@ export default function HeroPage() {
                         {p.saveLabel(Math.round(((normal - card.price) / normal) * 100))}
                       </span>
                     )}
-                    <div className={styles.planCardTop}>
+                    <div className={styles.planTop}>
                       <h3>{card.name}</h3>
-                      <span className={styles.popularBadge}>{p.trialLabel(card.trialDays)}</span>
+                      <span className={styles.trialBadge}>{p.trialLabel(card.trialDays)}</span>
                     </div>
                     <p className={styles.planPrice} data-testid={`plan-price-${card.code}`}>
                       {discounted && (
@@ -150,7 +223,7 @@ export default function HeroPage() {
                           {formatIDR(normal)}
                         </s>
                       )}{' '}
-                      <span className={discounted ? styles.salePrice : undefined}>{card.priceText}</span> <small>{p.period}</small>
+                      <span>{card.priceText}</span> <small>{p.period}</small>
                     </p>
                     <dl className={styles.planLimits}>
                       <div>
@@ -172,49 +245,76 @@ export default function HeroPage() {
                       ))}
                     </ul>
                     {/* Tanpa pendaftaran mandiri tombol kembali ke minta demo. */}
-                    <a href={signup ?? c.secondaryCta.href} className={styles.planButton} data-testid="plan-cta">
+                    <a
+                      href={signup ?? c.secondaryCta.href}
+                      className={discounted ? styles.buttonDark : styles.buttonLight}
+                      data-testid="plan-cta"
+                    >
                       {signup ? p.cta : c.secondaryCta.label}
                     </a>
                   </article>
                 );
               })}
             </div>
-
           </div>
         </section>
 
-        <section className={styles.shell} aria-labelledby="banner-title">
-          <div className={styles.banner}>
-            <div className={styles.bannerCopy}>
-              <h2 id="banner-title" className={styles.bannerTitle}>
-                {p.banner.titleLines.map((line) => (
-                  <span className={styles.titleLine} key={line}>
-                    {line}
-                  </span>
-                ))}
+        <section id="faq" className={`${styles.section} ${styles.soft}`} aria-labelledby="faq-title">
+          <div className={`${styles.shell} ${styles.faqGrid}`}>
+            <header className={styles.sectionHead}>
+              <p className={styles.kicker}>{faqContent.label}</p>
+              <h2 id="faq-title" className={styles.h2}>
+                {faqContent.title}
               </h2>
-              <p className={styles.bannerBody}>{p.banner.body(TRIAL_DAYS)}</p>
-              <a href={signup ?? c.primaryCta.href} className={styles.button} data-testid="banner-cta">
-                {p.banner.cta(TRIAL_DAYS)}
-              </a>
-              <a href={c.secondaryCta.href} className={styles.bannerLink}>
-                {c.secondaryCta.label} →
-              </a>
+            </header>
+            <div className={styles.faqList}>
+              {faqContent.items.map((item) => (
+                <details key={item.q} className={styles.faqItem}>
+                  <summary>{item.q}</summary>
+                  <p>{item.a}</p>
+                </details>
+              ))}
             </div>
-            <div className={styles.bannerVisual}>
-              <Image
-                src={c.visual.image}
-                alt={p.banner.imageAlt}
-                width={1176}
-                height={800}
-                sizes="(max-width: 980px) 90vw, 45vw"
-                className={styles.shot}
-              />
+          </div>
+        </section>
+
+        <section className={styles.section} aria-labelledby="banner-title">
+          <div className={styles.shell}>
+            <div className={styles.banner}>
+              <div className={styles.bannerGradient} aria-hidden="true" />
+              <div className={styles.bannerCopy}>
+                <h2 id="banner-title" className={styles.bannerTitle}>
+                  {p.banner.titleLines.map((line) => (
+                    <span className={styles.titleLine} key={line}>
+                      {line}
+                    </span>
+                  ))}
+                </h2>
+                <p className={styles.bannerBody}>{p.banner.body(TRIAL_DAYS)}</p>
+                <div className={styles.actions}>
+                  <a href={signup ?? c.primaryCta.href} className={styles.buttonDark} data-testid="banner-cta">
+                    {p.banner.cta(TRIAL_DAYS)}
+                  </a>
+                  <a href={c.secondaryCta.href} className={styles.textLink}>
+                    {c.secondaryCta.label} <span aria-hidden="true">→</span>
+                  </a>
+                </div>
+              </div>
+              <div className={styles.bannerVisual}>
+                <Image
+                  src={c.visual.image}
+                  alt={p.banner.imageAlt}
+                  width={1176}
+                  height={800}
+                  sizes="(max-width: 980px) 90vw, 45vw"
+                  className={styles.browserShot}
+                />
+              </div>
             </div>
           </div>
         </section>
       </main>
-      <Footer />
+      <Footer loginHref={login} />
     </div>
   );
 }

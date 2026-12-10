@@ -16,7 +16,7 @@ export const footerContent = {
       links: [
         { label: 'Kebijakan privasi', href: '/legal/privacy' },
         { label: 'Syarat layanan', href: '/legal/terms' },
-        { label: 'Masuk', href: 'https://app.lokadigital.com/login' },
+        { label: 'Masuk', href: '/masuk' },
       ],
     },
   ],
