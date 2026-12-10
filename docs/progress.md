@@ -671,3 +671,27 @@ Menjawab K1-K7 (catatan 07b423c); keputusan lengkap dan daftar endpoint terbatas
 - Bukti: GitHub Actions run 48468734196 (MariaDB 10.6, Node 22) sukses: install, prisma generate, lint, build, typecheck, test semua `success`. Jumlah tes per area tidak tercatat: log Actions butuh login GitHub dan `gh` tidak terpasang di mesin ini.
 - Penyimpangan/proses: MariaDB lokal tidak bisa dipasang (Mac Intel, Homebrew membangun ~50 paket dari sumber; dihentikan); remote DB Rumahweb menunggu whitelist DDNS `ubykasir.ddns.net`. CI `.github/workflows/ci.yml` dipindah dari PostgreSQL ke MariaDB 10.6 dan Node 22, plus langkah `prisma generate`.
 - Menunggu pemilik: (1) `.env` dev lokal masih PostgreSQL, jadi server dev lokal tidak jalan sampai ada MariaDB; (2) versi MariaDB di Rumahweb (phpMyAdmin) untuk memastikan >= 10.6; (3) merge `feat/mariadb` ke `main`.
+
+## Persiapan deploy Rumahweb (2026-12-10) - MENUNGGU PEMILIK
+- Push: `main` = `6bd55df` di origin.
+- DB tes Rumahweb (MariaDB 10.11.20, host 202.10.43.27) terjangkau setelah whitelist DDNS `ubykasir.ddns.net`; suite API: 294 lulus, 9 gagal, 23 dilewati (326). 8 gagal karena timeout 5 s/10 s, 1 tes waktu login-email, semua akibat latensi jaringan; di CI (MariaDB 10.6) semua lulus. Batas waktu tes tidak dilonggarkan.
+- Dev lokal: MariaDB 11.4 via Docker (`docker compose up -d db`), migrasi baseline + seed sukses; landing, admin, dan `kopisore.localhost:3000/login` membalas 200.
+- SSH: key deploy `~/.ssh/ubykasir_rumahweb` diotorisasi di cPanel; login port 2223 diterima tetapi "Shell access is not enabled on your account".
+- Keputusan pemilik: satu toko dulu (`kopisore.ubykasir.com`, tanpa wildcard).
+- Menunggu pemilik: Rumahweb mengaktifkan shell dan menjawab soal wildcard subdomain + SSL; akun SMTP (mis. `no-reply@ubykasir.com`); widget Cloudflare Turnstile; database produksi terpisah dari `ubyp7293_pos_test`. API produksi menolak start tanpa SMTP dan `CAPTCHA_SECRET`.
+- Gateway produksi (2026-12-10): `scripts/prod-gateway.mjs` (spawn API/web/admin/landing di 127.0.0.1:47100-47103, routing host/path) + `scripts/proxy-core.mjs` (proxy bersama, dipakai juga `dev-proxy.mjs`) + `scripts/build-deploy.sh` -> `deploy/pos-deploy.tgz` (50 MB). Panduan: `docs/deploy-cpanel.md`.
+- Bukti lokal (gateway port 3999): `localhost/` 200 (landing), `admin.localhost/login` 200, `kopisore.localhost/login` 200, `kopisore.localhost/` 307 -> `http://kopisore.localhost:3999/login`.
+- Perbaikan: `apps/web/middleware.ts` redirect tenant memakai host publik; sebelumnya standalone mengarah ke `localhost:47101` (port internal).
+- Prisma `binaryTargets = ["native", "rhel-openssl-3.0.x"]`: deteksi otomatis di server menghasilkan `debian-openssl-1.1.x` (salah). Tanpa migrasi.
+- Server: paket diekstrak ke `~/ubykasir-app`, `pnpm install` (filter api+db) 47 s dengan `PNPM_WORKERS=71` (tanpa itu `ERR_WORKER_INIT_FAILED`), `prisma generate` menghasilkan mesin rhel-openssl-3.0.x, argon2 hash berjalan.
+- Gate: lint 0, typecheck 0, tes shared 105, ui 5, admin-web 5, web 150, api 326 (MariaDB lokal `pos_test`) semua lulus.
+- Belum: aplikasi Node belum didaftarkan di cPanel (API produksi akan menolak start tanpa SMTP dan Turnstile); dukungan satu aplikasi untuk beberapa subdomain di Passenger belum diuji.
+- DB produksi `ubyp7293_pos` (rename dari `ubyp7293_ubyp7293_pos`, user `ubyp7293_ubypos`): migrasi baseline diterapkan; query runtime di server: plans 2, features 12. Kendala server: CageFS tanpa `/etc/os-release` (Prisma memilih mesin debian, dipaksa `rhel-openssl-3.0.x`) dan tokio 72 thread macet (`TOKIO_WORKER_THREADS=2`).
+- `.env` produksi di server (600): rahasia JWT/kode verifikasi dibuat acak di server; menunggu pemilik mengisi SMTP_PASS, Turnstile, ADMIN_BOOTSTRAP_EMAIL/PASSWORD, SEED_OWNER_PIN.
+- Keputusan pemilik (2026-12-10): produksi boleh berisi data demo -> seed lengkap `prisma/seed.ts` (toko contoh kopisore).
+- Batas akun Rumahweb (2026-12-10): fork gagal di ~38 thread; LiteSpeed menyalakan satu salinan aplikasi per domain, dan `lsnode` mengabaikan `listen()` kedua dst. Salinan gateway per subdomain menghabiskan thread akun (SSH ikut putus) -> dikembalikan.
+- Keputusan pemilik: tidak menaikkan paket; admin, masuk, daftar memakai path di domain utama; POS tetap subdomain toko. Risiko diterima: admin satu origin dengan landing/masuk (mitigasi token admin di `sessionStorage`).
+- Rancangan baru: gateway + API satu proses, landing HTML statis, `/admin` (basePath via `ADMIN_BASE_PATH`), `AUTH_CENTRAL_URL=https://ubykasir.com`; subdomain toko = `scripts/tenant-proxy.mjs` (app `~/ubykasir-tenant`) ke port internal gateway, membangunkan gateway bila tidur.
+- Bukti produksi (curl): `https://ubykasir.com/` 200, `/masuk` 200, `/admin/login` 200, `/api/v1/public/plans` 404 JSON dari API; `https://kopisore.ubykasir.com/` 307 -> `/login`, `/login` 200, `/api/v1/public/store` 200; cold start kopisore 200 dalam 4,3 s, hangat 0,07 s; SSL valid (ssl_verify 0). Thread: gateway+API 11, web 7, admin 7, penerus 5.
+- Gate: lint 0, typecheck 0, tes shared 105, ui 5, admin-web 5, web 150, api 326 lulus.
+- Menunggu pemilik: ganti password admin dan PIN owner (sempat tertulis di chat); subdomain `auth.`/`admin.` tidak dipakai lagi (boleh dihapus di cPanel); tes login sungguhan di browser.

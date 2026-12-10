@@ -64,3 +64,7 @@ backups/
 *.key
 .env.*
 !.env.example
+
+# deploy package
+deploy/
+apps/landing/static-site/
