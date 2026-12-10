@@ -65,7 +65,8 @@
     "NEXT_PUBLIC_API_URL",
     "NEXT_PUBLIC_BASE_DOMAIN",
     "NEXT_PUBLIC_ADMIN_SUBDOMAIN",
-    "ADMIN_BASE_PATH"
+    "ADMIN_BASE_PATH",
+    "DB_CONNECTION_LIMIT"
   ],
   "tasks": {
     "build": {

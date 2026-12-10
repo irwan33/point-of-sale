@@ -154,6 +154,8 @@ Semua variabel ada di `.env.example`.
 | `RATE_LIMIT_WINDOW`            | tidak | `1 minute`              | Window rate limit                                       |
 | `ENABLE_DEV_ROUTES`            | tidak | `true`                  | Aktifkan endpoint simulasi `/dev/*` di non-production   |
 | `APP_DATABASE_URL`             | tidak | `DATABASE_URL`          | User terpisah untuk query tenant (hak DML saja)         |
+| `DB_CONNECTION_LIMIT`          | tidak | `3`                     | Batas pool koneksi per Prisma client (2 client)         |
+| `UV_THREADPOOL_SIZE`           | tidak | `4`                     | Hosting bersama: `2` (lihat docs/deploy-cpanel.md)      |
 | `ADMIN_JWT_SECRET`             | ya    | —                       | Secret JWT admin, minimal 32 karakter                   |
 | `REFRESH_TOKEN_DAYS`           | tidak | `30`                    | Masa berlaku refresh token                              |
 | `STORAGE_DIR`                  | tidak | `storage`               | Direktori bukti transfer manual                         |

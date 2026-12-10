@@ -1,6 +1,8 @@
 import { PrismaClient } from '@prisma/client';
 
-const databaseUrl = process.env.APP_DATABASE_URL || process.env.DATABASE_URL;
+import { withConnectionLimit } from './pool';
+
+const databaseUrl = withConnectionLimit(process.env.APP_DATABASE_URL || process.env.DATABASE_URL);
 const globalForTenant = globalThis as unknown as {
   prismaTenant?: PrismaClient;
 };
