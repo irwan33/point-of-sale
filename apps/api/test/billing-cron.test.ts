@@ -4,13 +4,14 @@ import { buildApp } from '../src/app';
 import { resetEnvCache } from '../src/env';
 import { prismaAdmin } from '../src/lib/prisma';
 import { generateInvoice } from '../src/modules/billing/invoice-service';
+import type * as Jobs from '../src/modules/billing/jobs';
 import { cleanupTenants, tenantOnPlan } from './helpers/plan-tenant';
 
 // Siklus penuh mengubah status tenant seed yang dipakai tes lain; rute diuji dengan siklus tiruan,
 // idempotensi tagihan diuji langsung pada tenant uji sendiri.
 const lifecycle = vi.hoisted(() => vi.fn(async () => ({ skipped: false, invoicesGenerated: 0 })));
 vi.mock('../src/modules/billing/jobs', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../src/modules/billing/jobs')>()),
+  ...(await importOriginal<typeof Jobs>()),
   runBillingLifecycle: lifecycle,
 }));
 
