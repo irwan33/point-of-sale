@@ -1,5 +1,7 @@
 generator client {
-  provider = "prisma-client-js"
+  provider      = "prisma-client-js"
+  // Hosting cPanel (EL9, OpenSSL 3); "native" untuk mesin dev/CI.
+  binaryTargets = ["native", "rhel-openssl-3.0.x"]
 }
 
 datasource db {
