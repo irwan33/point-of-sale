@@ -1,5 +1,6 @@
 import { Prisma, prisma as prismaAdminClient, prismaTenant } from '@pos/db';
 
+import { invalidateTenantCache } from './tenant-cache';
 import { getTenantContext } from './tenant-context';
 
 type TenantTransactionOptions = {
@@ -9,7 +10,29 @@ type TenantTransactionOptions = {
 };
 type Args = Record<string, unknown>;
 
-export const prismaAdmin = prismaAdminClient;
+const TENANT_WRITE_OPS = new Set([
+  'create',
+  'createMany',
+  'update',
+  'updateMany',
+  'upsert',
+  'delete',
+  'deleteMany',
+]);
+
+/** Klien admin; tulis ke tabel tenants mengosongkan cache tenant (status/slug langsung berlaku). */
+export const prismaAdmin = prismaAdminClient.$extends({
+  query: {
+    tenant: {
+      async $allOperations({ operation, args, query }) {
+        const result = await query(args);
+        if (TENANT_WRITE_OPS.has(operation)) invalidateTenantCache();
+        return result;
+      },
+    },
+  },
+  // Extension query tidak mengubah bentuk API; tipe asli dipertahankan agar TransactionClient tetap cocok.
+}) as unknown as typeof prismaAdminClient;
 
 /**
  * Pengganti Row Level Security PostgreSQL (MariaDB tidak punya RLS): tabel yang dulu punya

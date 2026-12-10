@@ -4,6 +4,7 @@ import type { FastifyInstance } from 'fastify';
 import { getEnv } from '../env';
 import { badRequest, forbidden, notFound } from '../lib/errors';
 import { prismaAdmin } from '../lib/prisma';
+import { getCachedTenant, setCachedTenant } from '../lib/tenant-cache';
 import { runWithTenantContext } from '../lib/tenant-context';
 
 function firstHeader(value: string | string[] | undefined): string | undefined {
@@ -107,16 +108,20 @@ export async function registerTenantContext(app: FastifyInstance): Promise<void>
       }
     }
 
-    prismaAdmin.tenant
-      .findUnique({
-        where: { slug },
-        select: { id: true, slug: true, status: true },
-      })
+    const cached = getCachedTenant(slug);
+    (cached
+      ? Promise.resolve(cached)
+      : prismaAdmin.tenant.findUnique({
+          where: { slug },
+          select: { id: true, slug: true, status: true },
+        })
+    )
       .then((tenant) => {
         if (!tenant) {
           done(notFound(`Tenant ${slug} tidak ditemukan.`));
           return;
         }
+        if (!cached) setCachedTenant(tenant);
 
         if (tenant.status === 'SUSPENDED' || tenant.status === 'TERMINATED') {
           done(
