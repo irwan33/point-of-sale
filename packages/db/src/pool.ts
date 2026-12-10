@@ -9,6 +9,7 @@ export function withConnectionLimit(
 ): string | undefined {
   if (!url) return url;
   const parsed = new URL(url);
-  if (!parsed.searchParams.has('connection_limit')) parsed.searchParams.set('connection_limit', limit);
+  if (!parsed.searchParams.has('connection_limit'))
+    parsed.searchParams.set('connection_limit', limit);
   return parsed.toString();
 }
