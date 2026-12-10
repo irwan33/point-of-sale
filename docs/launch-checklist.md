@@ -33,7 +33,7 @@ Yang harus pemilik lakukan:
 - Keluar dari semua perangkat: endpoint belum ada; D3 menyebut kenaikan `session_version` untuk ini.
 
 ## Syarat peluncuran: state yang hanya di memori proses API
-Semua di bawah hilang saat API di-restart dan tidak dibagi antar instance; dengan N instance, batas efektif menjadi N kali lipat dan restart mereset hitungan. Sebelum menjalankan lebih dari satu instance (atau bila restart sering), pindahkan ke penyimpanan bersama (mis. Redis untuk `@fastify/rate-limit`, atau tabel Postgres) atau jalankan satu instance saja.
+Semua di bawah hilang saat API di-restart dan tidak dibagi antar instance; dengan N instance, batas efektif menjadi N kali lipat dan restart mereset hitungan. Sebelum menjalankan lebih dari satu instance (atau bila restart sering), pindahkan ke penyimpanan bersama (mis. Redis untuk `@fastify/rate-limit`, atau tabel database) atau jalankan satu instance saja.
 - Batas laju global `@fastify/rate-limit` (`plugins/security.ts`, `RATE_LIMIT_MAX` per `RATE_LIMIT_WINDOW`) tanpa `redis`/store bersama.
 - Batas laju per rute dengan plugin yang sama: `POST /auth/staff/login`, `POST /auth/owner/setup`, `POST /admin/auth/login` (`AUTH_RATE_LIMIT_MAX` per menit).
 - Batas PIN per IP `ipAttempts` (`lib/pin-lockout.ts`, `PIN_IP_MAX_ATTEMPTS` per 15 menit); penguncian per akun (`failedPinAttempts`, `lockedUntil`) sudah di database.

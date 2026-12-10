@@ -11,7 +11,7 @@ Fitur utama:
 - Mode pelanggan untuk QR meja (`/m/[token]`) dan website (`/order`).
 - Autentikasi staf dengan PIN + JWT.
 - REST API dengan Zod, Swagger, rate limit, CORS, dan Helmet.
-- PostgreSQL + Prisma, migrasi, seed, Docker, dan pengujian.
+- MariaDB + Prisma, migrasi, seed, Docker, dan pengujian.
 
 ## Tech stack
 
@@ -21,7 +21,7 @@ Fitur utama:
 | Web       | Next.js 14 App Router + TypeScript + Tailwind CSS |
 | UI        | `packages/ui` (React + Tailwind)                  |
 | API       | Fastify 5 + TypeScript                            |
-| Database  | PostgreSQL 16 + Prisma 6                          |
+| Database  | MariaDB 10.6+ + Prisma 6                          |
 | Validasi  | Zod (`packages/shared`)                           |
 | Auth      | JWT staf, PIN 4 digit                             |
 | Testing   | Vitest, Testing Library                           |
@@ -56,7 +56,7 @@ Fitur utama:
   ```
   Alternatif: `corepack enable && corepack prepare pnpm@9.9.0 --activate`
 - Docker + Docker Compose
-- PostgreSQL 16 (jika tidak memakai Docker)
+- MariaDB 10.6+ (jika tidak memakai Docker)
 
 ## Quick start (Definition of Done)
 
@@ -136,10 +136,10 @@ Semua variabel ada di `.env.example`.
 
 | Variabel              | Wajib | Default                 | Keterangan                                              |
 | --------------------- | ----- | ----------------------- | ------------------------------------------------------- |
-| `POSTGRES_USER`       | ya    | `pos`                   | User PostgreSQL untuk container                         |
-| `POSTGRES_PASSWORD`   | ya    | `pos`                   | Password PostgreSQL                                     |
-| `POSTGRES_DB`         | ya    | `pos`                   | Nama database                                           |
-| `POSTGRES_PORT`       | tidak | `5432`                  | Port publik PostgreSQL di host                          |
+| `MARIADB_USER`        | ya    | `pos`                   | User MariaDB untuk container                            |
+| `MARIADB_PASSWORD`    | ya    | `pos`                   | Password MariaDB                                        |
+| `MARIADB_DATABASE`    | ya    | `pos`                   | Nama database                                           |
+| `MARIADB_PORT`        | tidak | `3306`                  | Port MariaDB di host (hanya 127.0.0.1)                  |
 | `DATABASE_URL`        | ya    | —                       | URL database untuk Prisma/API saat dijalankan dari host |
 | `API_HOST`            | tidak | `0.0.0.0`               | Host API                                                |
 | `API_PORT`            | tidak | `4000`                  | Port API                                                |
@@ -154,7 +154,7 @@ Semua variabel ada di `.env.example`.
 | `RATE_LIMIT_MAX`      | tidak | `300`                   | Batas request global per window                         |
 | `RATE_LIMIT_WINDOW`   | tidak | `1 minute`              | Window rate limit                                       |
 | `ENABLE_DEV_ROUTES`   | tidak | `true`                  | Aktifkan endpoint simulasi `/dev/*` di non-production   |
-| `APP_DATABASE_URL`    | ya    | —                       | URL role runtime tenant `pos_app` (RLS)                 |
+| `APP_DATABASE_URL`    | tidak | `DATABASE_URL`          | User terpisah untuk query tenant (hak DML saja)         |
 | `ADMIN_JWT_SECRET`    | ya    | —                       | Secret JWT admin, minimal 32 karakter                   |
 | `REFRESH_TOKEN_DAYS`  | tidak | `30`                    | Masa berlaku refresh token                              |
 | `STORAGE_DIR`         | tidak | `storage`               | Direktori bukti transfer manual                         |
@@ -541,8 +541,8 @@ Ubah port di `.env`:
 ```env
 WEB_PORT=3100
 API_PORT=4100
-POSTGRES_PORT=5433
-DATABASE_URL=postgresql://pos:pos@localhost:5433/pos?schema=public
+MARIADB_PORT=3307
+DATABASE_URL=mysql://pos:pos@localhost:3307/pos
 NEXT_PUBLIC_API_URL=http://localhost:4100/api/v1
 CORS_ORIGIN=http://localhost:3100
 PUBLIC_APP_URL=http://localhost:3100
@@ -582,7 +582,7 @@ Checklist:
 - [x] Web berjalan di `http://localhost:3000`
 - [x] API berjalan di `http://localhost:4000`
 - [x] Swagger tersedia di `http://localhost:4000/docs`
-- [x] Data berasal dari PostgreSQL
+- [x] Data berasal dari database (MariaDB)
 - [x] Login staf dengan PIN `1234`
 - [x] POS dapat membuat order dan mengurangi stok
 - [x] QR meja dan website pelanggan dapat membuat order
