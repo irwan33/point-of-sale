@@ -291,7 +291,7 @@ describe.runIf(dbAvailable)('provisioning tenant baru', () => {
     }
   });
 
-  it('slug maksimal 63 karakter, tidak berubah setelah dibuat', async () => {
+  it('slug maksimal 30 karakter, tidak berubah setelah dibuat', async () => {
     const longName = 'A'.repeat(80);
     const response = await app.inject({
       method: 'POST',
@@ -302,7 +302,7 @@ describe.runIf(dbAvailable)('provisioning tenant baru', () => {
     expect(response.statusCode).toBe(200);
     const tenant = response.json().data as { id: string; slug: string };
     createdTenantIds.push(tenant.id);
-    expect(tenant.slug).toHaveLength(63);
+    expect(tenant.slug).toHaveLength(30);
     expect(tenant.slug.startsWith('-')).toBe(false);
     expect(tenant.slug.endsWith('-')).toBe(false);
 
