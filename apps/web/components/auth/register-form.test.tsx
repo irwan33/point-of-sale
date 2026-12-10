@@ -47,10 +47,20 @@ describe('formulir data usaha (Langkah 4)', () => {
     renderForm();
     await choosePlan();
     await userEvent.click(screen.getByRole('button', { name: 'Buat usaha' }));
-    for (const field of ['name', 'slug', 'pin', 'consent', 'captchaToken']) {
+    for (const field of ['name', 'pin', 'consent', 'captchaToken']) {
       expect(screen.getByTestId(`error-${field}`)).toBeTruthy();
     }
+    // Alamat URL kosong sah: server membuatnya dari nama usaha.
+    expect(screen.queryByTestId('error-slug')).toBeNull();
     expect(fetchMock).not.toHaveBeenCalledWith('/api/v1/public/register', expect.anything());
+  });
+
+  it('menolak alamat URL yang tidak valid (lebih pendek dari 3 karakter)', async () => {
+    renderForm();
+    await choosePlan();
+    await userEvent.type(screen.getByLabelText('Alamat URL'), 'ab');
+    await userEvent.click(screen.getByRole('button', { name: 'Buat usaha' }));
+    expect(screen.getByTestId('error-slug').textContent).toContain('3–30');
   });
 
   it('menolak PIN lemah dan konfirmasi PIN yang berbeda', async () => {
