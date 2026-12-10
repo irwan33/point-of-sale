@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -83,7 +83,24 @@ function renderPos() {
   );
 }
 
+// Order detail ada di lembar bawah: buka lewat tombol "Order Detail" lalu pastikan judulnya tampil.
+async function openOrder() {
+  fireEvent.click(await screen.findByRole('button', { name: /Order Detail/ }));
+  expect(await screen.findByRole('dialog', { name: 'Order detail' })).toBeInTheDocument();
+}
+
+// Lebar ponsel: matchMedia tiruan agar useIsPhone memilih tampilan ponsel.
+function asPhone() {
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: query.includes('max-width'),
+    media: query,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+  }));
+}
+
 afterEach(() => {
+  vi.unstubAllGlobals();
   cleanup();
   apiFetch.mockReset();
   tablesCalls.count = 0;
@@ -114,7 +131,8 @@ describe('POS dan entitlement', () => {
       if (path === '/store') return Promise.resolve(store);
       if (path.startsWith('/products')) return Promise.resolve([]);
       if (path === '/entitlements') return Promise.resolve(entitlements(true));
-      if (path.startsWith('/tables')) return Promise.resolve([{ id: 't1', name: 'Meja 1', isActive: true }]);
+      if (path.startsWith('/tables'))
+        return Promise.resolve([{ id: 't1', name: 'Meja 1', isActive: true }]);
       return Promise.resolve([]);
     });
 
@@ -152,7 +170,67 @@ describe('POS dan entitlement', () => {
 
     renderPos();
     expect(await screen.findByText('Order detail')).toBeInTheDocument();
-    await waitFor(() => expect(screen.getAllByText(/Fitur QR meja tersedia di paket/).length).toBeGreaterThan(0));
+    await waitFor(() =>
+      expect(screen.getAllByText(/Fitur QR meja tersedia di paket/).length).toBeGreaterThan(0),
+    );
     expect(screen.queryByText(/Gagal memuat data:/)).not.toBeInTheDocument();
+  });
+
+  it('ponsel: Order detail ada di lembar bawah, bukan panel samping', async () => {
+    asPhone();
+    apiFetch.mockImplementation((path: string) => {
+      if (path === '/store') return Promise.resolve(store);
+      if (path.startsWith('/products')) return Promise.resolve([]);
+      if (path === '/entitlements') return Promise.resolve(entitlements(true));
+      if (path.startsWith('/tables')) return Promise.resolve([]);
+      return Promise.resolve([]);
+    });
+
+    renderPos();
+    expect(await screen.findByRole('button', { name: /Order Detail/ })).toBeInTheDocument();
+    expect(screen.queryByText('Order detail')).not.toBeInTheDocument();
+    await openOrder();
+    expect(screen.getByLabelText('Tipe pesanan')).toBeInTheDocument();
+  });
+
+  it('ponsel: tambah menu dari daftar, jumlah dan total tampil di tombol dan lembar order', async () => {
+    const product = {
+      id: 'p1',
+      name: 'Cafe Latte',
+      description: 'Regular, oat milk',
+      imageUrl: '',
+      price: 28000,
+      isActive: true,
+      publishedChannels: { POS: true },
+      stockStatus: 'OK',
+      capacity: 34,
+      category: { name: 'Coffee' },
+      modifiers: [],
+    };
+    asPhone();
+    apiFetch.mockImplementation((path: string) => {
+      if (path === '/store') return Promise.resolve(store);
+      if (path.startsWith('/products')) return Promise.resolve([product]);
+      if (path === '/entitlements') return Promise.resolve(entitlements(true));
+      if (path.startsWith('/tables')) return Promise.resolve([]);
+      return Promise.resolve([]);
+    });
+
+    renderPos();
+    expect(await screen.findByText('Regular, oat milk · 34 stok')).toBeInTheDocument();
+    expect(screen.getByText('Menampilkan 1 menu')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Tambah Cafe Latte' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tambah Cafe Latte' }));
+    const bar = screen.getByRole('button', { name: /Order Detail/ });
+    expect(bar).toHaveTextContent('2 item');
+    expect(bar).toHaveTextContent(/56\.000/);
+
+    await openOrder();
+    const dialog = screen.getByRole('dialog', { name: 'Order detail' });
+    expect(dialog).toHaveTextContent('Cafe Latte');
+    expect(screen.getByLabelText('Jumlah Cafe Latte')).toHaveTextContent('2');
+    fireEvent.click(screen.getByRole('button', { name: 'Kurangi jumlah Cafe Latte' }));
+    expect(screen.getByLabelText('Jumlah Cafe Latte')).toHaveTextContent('1');
+    expect(dialog).toHaveTextContent(/Total pembayaran\s*Rp\s?28\.000/);
   });
 });
