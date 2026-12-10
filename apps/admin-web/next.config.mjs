@@ -11,6 +11,8 @@ assertBaseDomainForBuild(process.env, 'admin-web');
 const nextConfig = {
   reactStrictMode: true,
   output: 'standalone',
+  // Hosting satu-domain (docs/deploy-cpanel.md): admin di <domain>/admin; kosong = admin.<domain>.
+  basePath: process.env.ADMIN_BASE_PATH || undefined,
   transpilePackages: ['@pos/shared', '@pos/ui'],
   images: { unoptimized: true },
 };

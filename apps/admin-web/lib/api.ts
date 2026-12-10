@@ -33,30 +33,30 @@ export function getAdminAccessToken(): string | null {
   if (typeof window === 'undefined') {
     return null;
   }
-  return window.localStorage.getItem(ACCESS_KEY);
+  return window.sessionStorage.getItem(ACCESS_KEY);
 }
 
 export function getAdminRefreshToken(): string | null {
   if (typeof window === 'undefined') {
     return null;
   }
-  return window.localStorage.getItem(REFRESH_KEY);
+  return window.sessionStorage.getItem(REFRESH_KEY);
 }
 
 export function setAdminTokens(accessToken: string, refreshToken: string): void {
   if (typeof window === 'undefined') {
     return;
   }
-  window.localStorage.setItem(ACCESS_KEY, accessToken);
-  window.localStorage.setItem(REFRESH_KEY, refreshToken);
+  window.sessionStorage.setItem(ACCESS_KEY, accessToken);
+  window.sessionStorage.setItem(REFRESH_KEY, refreshToken);
 }
 
 export function clearAdminTokens(): void {
   if (typeof window === 'undefined') {
     return;
   }
-  window.localStorage.removeItem(ACCESS_KEY);
-  window.localStorage.removeItem(REFRESH_KEY);
+  window.sessionStorage.removeItem(ACCESS_KEY);
+  window.sessionStorage.removeItem(REFRESH_KEY);
 }
 
 async function refreshAdminToken(): Promise<boolean> {
