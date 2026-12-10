@@ -21,9 +21,51 @@ Server (diperiksa 2026-12-10): EL9 (CloudLinux/CageFS), OpenSSL 3.5, Node 22.23.
 - `kopisore.ubykasir.com` -> aplikasi `~/ubykasir-tenant` (`app.cjs` berisi
   `import("../ubykasir-app/scripts/tenant-proxy.mjs")`): penerus 1 proses ke port internal gateway
   (`GATEWAY_INTERNAL_PORT`, default 47099), membangunkan aplikasi utama bila tidur.
-- Thread terukur: gateway+API 11, web 7, admin 7, penerus toko 5 (total 30). Tiap subdomain toko
-  tambahan menambah satu penerus (~5 thread).
+- Thread terukur: gateway+API 11, web 7, admin 7, penerus toko 5 (total 30). Dengan wildcard
+  (bagian berikut) jumlah ini tetap untuk semua toko; tiap subdomain toko yang didaftarkan terpisah di
+  cPanel menambah satu penerus (~5 thread).
+- Pool database dibatasi `DB_CONNECTION_LIMIT=3` per Prisma client (2 client).
 - Token admin di `sessionStorage` (admin satu origin dengan landing dan halaman masuk).
+
+## Toko baru tanpa cPanel: wildcard `*.<domain>`
+
+Satu aplikasi melayani semua toko: toko baru = satu baris di tabel `tenants` (pendaftaran membuat
+`<slug>.<domain>` langsung). Yang menambah thread adalah tiap subdomain yang didaftarkan terpisah di
+cPanel (LiteSpeed menyalakan satu aplikasi per vhost), jadi semua toko lewat SATU vhost wildcard yang
+menjalankan `tenant-proxy` (~5 thread, tetap berapa pun jumlah toko).
+
+1. cPanel -> Domains -> Create A New Domain: `*.ubykasir.com`, document root mis.
+   `public_html/wildcard` (tanpa "Share document root").
+2. DNS (Zone Editor): A record `*` -> IP server (202.10.43.27). Biasanya dibuat otomatis oleh langkah 1.
+3. Pindahkan aplikasi penerus ke wildcard:
+   `cloudlinux-selector create ... --app-root ubykasir-tenant --domain '*.ubykasir.com'` (atau
+   Setup Node.js App -> ubykasir-tenant -> Application URL `*.ubykasir.com`), lalu hapus subdomain
+   `kopisore.ubykasir.com` di Domains (subdomain eksplisit menimpa wildcard dan menambah satu aplikasi).
+4. HTTPS wildcard, pilih salah satu:
+   - AutoSSL cPanel (Let's Encrypt) bisa menerbitkan `*.ubykasir.com` hanya bila DNS dikelola cPanel dan
+     penyedia AutoSSL mendukung DCV DNS; cek SSL/TLS Status setelah langkah 1-2. Tanyakan Rumahweb bila
+     wildcard tidak muncul.
+   - Cloudflare (gratis): pindahkan nameserver ke Cloudflare, record `@` dan `*` -> 202.10.43.27 dengan
+     proxy aktif (awan oranye); Universal SSL mencakup `ubykasir.com` dan `*.ubykasir.com`. SSL/TLS mode
+     "Full" (sertifikat server boleh AutoSSL biasa) atau "Full (strict)" dengan Cloudflare Origin
+     Certificate dipasang di cPanel -> SSL/TLS. Catatan: IP pengunjung lalu datang dari Cloudflare;
+     `TRUST_PROXY=true` sudah membaca `X-Forwarded-For`.
+5. Slug cadangan (`packages/shared/src/constants/saas.ts`) sudah mencakup subdomain layanan cPanel
+   (`webmail`, `cpanel`, `autodiscover`, ...) yang menimpa wildcard.
+
+## Tagihan otomatis lewat Cron Job
+
+Aplikasi tidur setelah 300 detik, jadi `setInterval` internal bisa terlewat. Di `.env` server:
+`BILLING_JOB_ENABLED=false` dan `BILLING_CRON_TOKEN=<openssl rand -hex 32>`. cPanel -> Cron Jobs, tiap
+15 menit (`*/15 * * * *`):
+
+```
+curl -s -X POST -H "x-token: <BILLING_CRON_TOKEN>" https://ubykasir.com/internal/run-billing > /dev/null
+```
+
+Siklus idempoten (kunci `GET_LOCK`, tagihan unik per tenant+periode, transisi berdasarkan status) dan
+bertahap (tiap tahap dibatasi 50-500 baris; panggilan berikutnya melanjutkan sisanya), jadi aman
+dipanggil berulang atau terlambat. Token disimpan di Cron Job cPanel (hanya terlihat oleh akun ini).
 
 ## 1. Build di mesin lokal
 
