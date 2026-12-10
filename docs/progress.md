@@ -717,7 +717,7 @@ Menjawab K1-K7 (catatan 07b423c); keputusan lengkap dan daftar endpoint terbatas
 - Lanjutan: kartu Expert diberi harga coret Rp75.000 -> Rp50.000, label "Hemat 33%", dan bingkai garis kuning (referensi pemilik). Harga coret hanya tampilan di `content/pricing.ts` (`normalPrice.USAHA`); harga tagihan tetap PLAN_PRICE_USAHA. Typecheck dan lint 0; screenshot 1280 dan 390 px tanpa scroll horizontal.
 - Lanjutan: catatan "Status PPN: ISI SENDIRI. Periode penagihan: bulanan." dihapus (permintaan pemilik); halaman lokal: "Status PPN" 0.
 - Catatan: Basic juga Rp50.000 (PLAN_PRICE_BASIC), sama dengan harga diskon Expert; menunggu keputusan pemilik.
-- Menunggu pemilik: commit, lalu deploy ulang supaya ubykasir.com ikut berubah (landing produksi adalah snapshot statis).
+- Commit ad37fb8 (branch feat/wildcard-tenants) dan dideploy 2026-12-10: gate lint 7/7, typecheck 7/7, tes shared 105, web 151, ui 5, admin-web 5, api 352; build-deploy lulus. Produksi: / 200 (Hemat 33% dan banner ada, Perbandingan fitur/Status PPN 0), /legal/privacy 200, /masuk 200, /admin/login 200, kopisore /login 200, /api/v1/public/store 200. Deploy ini ikut membawa commit wildcard (cache tenant, aturan slug, batas pool 3, rute cron yang mati selama BILLING_CRON_TOKEN kosong); tanpa migrasi atau dependensi baru.
 
 ## Landing: halaman Kebijakan Privasi (2026-12-10, belum di-commit)
 
