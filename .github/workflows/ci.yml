@@ -48,6 +48,7 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @pos/db run prisma:generate
       - run: pnpm lint
       - run: pnpm build
       - run: pnpm typecheck
