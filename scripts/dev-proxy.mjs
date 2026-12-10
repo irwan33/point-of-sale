@@ -16,7 +16,7 @@ const targets = {
 };
 
 function selectTarget(request) {
-  if (request.url?.startsWith('/api/')) {
+  if (request.url?.startsWith('/api/') || request.url?.startsWith('/internal/')) {
     return targets.api;
   }
 

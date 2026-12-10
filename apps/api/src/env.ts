@@ -47,6 +47,12 @@ export const envSchema = z.object({
     .enum(['true', 'false'])
     .default('true')
     .transform((value) => value === 'true'),
+  // Token header x-token untuk POST /internal/run-billing (Cron Job); kosong = rute mati.
+  BILLING_CRON_TOKEN: z
+    .string()
+    .trim()
+    .default('')
+    .refine((value) => value === '' || value.length >= 32, 'BILLING_CRON_TOKEN minimal 32 karakter'),
   BILLING_JOB_INTERVAL_MINUTES: z.coerce.number().int().min(1).max(1440).default(60),
   INVOICE_DUE_DAYS: z.coerce.number().int().min(1).max(60).default(7),
   INVOICE_PERIOD_DAYS: z.coerce.number().int().min(1).max(365).default(30),

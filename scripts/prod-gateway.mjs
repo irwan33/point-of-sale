@@ -116,7 +116,8 @@ async function serveLanding(request, response) {
 }
 
 function selectTarget(request) {
-  if (request.url?.startsWith('/api/')) return services.api;
+  if (request.url?.startsWith('/api/') || request.url?.startsWith('/internal/'))
+    return services.api;
   const host = request.headers['x-forwarded-host'] ?? request.headers.host ?? '';
   const resolved = resolveHost(Array.isArray(host) ? host[0] : host, baseDomain, adminSubdomain);
   if (resolved.kind === 'root') {

@@ -15,6 +15,7 @@ import { registerAdminAuth } from './plugins/admin-auth';
 import { registerErrorHandler } from './plugins/error-handler';
 import { registerSecurity } from './plugins/security';
 import { registerSwagger } from './plugins/swagger';
+import { registerBillingCronRoute } from './modules/billing/cron-route';
 import { registerRoutes } from './routes';
 
 const logSerializers = {
@@ -73,6 +74,8 @@ export async function buildApp(options: { logStream?: NodeJS.WritableStream } = 
         timestamp: new Date().toISOString(),
       }),
   );
+
+  await registerBillingCronRoute(app);
 
   await app.register(
     async (instance) => {

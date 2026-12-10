@@ -156,6 +156,7 @@ Semua variabel ada di `.env.example`.
 | `APP_DATABASE_URL`             | tidak | `DATABASE_URL`          | User terpisah untuk query tenant (hak DML saja)         |
 | `DB_CONNECTION_LIMIT`          | tidak | `3`                     | Batas pool koneksi per Prisma client (2 client)         |
 | `UV_THREADPOOL_SIZE`           | tidak | `4`                     | Hosting bersama: `2` (lihat docs/deploy-cpanel.md)      |
+| `BILLING_CRON_TOKEN`           | tidak | kosong (rute mati)      | Token `x-token` untuk `POST /internal/run-billing` (cron) |
 | `ADMIN_JWT_SECRET`             | ya    | —                       | Secret JWT admin, minimal 32 karakter                   |
 | `REFRESH_TOKEN_DAYS`           | tidak | `30`                    | Masa berlaku refresh token                              |
 | `STORAGE_DIR`                  | tidak | `storage`               | Direktori bukti transfer manual                         |
