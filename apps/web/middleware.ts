@@ -91,7 +91,9 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
       if (!storeResponse.ok) {
         return new NextResponse('Tenant tidak dapat diperiksa.', { status: 502 });
       }
-      return NextResponse.redirect(new URL('/login', request.url));
+      // Di belakang gateway, request.url berisi host:port internal Next; pakai host publik (sudah lolos resolveHost).
+      const proto = request.headers.get('x-forwarded-proto') === 'https' ? 'https' : 'http';
+      return NextResponse.redirect(new URL('/login', `${proto}://${host}`));
     }
     const headers = new Headers(request.headers);
     headers.set('x-tenant-slug', resolved.slug);
