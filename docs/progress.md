@@ -706,3 +706,23 @@ Menjawab K1-K7 (catatan 07b423c); keputusan lengkap dan daftar endpoint terbatas
 - Penyimpangan: batch tidak diubah ke 10-20 (tiap tahap sudah dibatasi 50-500 dan berbasis status); scheduler internal tidak dihapus (dimatikan lewat `BILLING_JOB_ENABLED=false`, Docker tetap memakainya).
 - Gate: lint 0, typecheck 0, build 0; tes shared 105, ui 5, admin-web 5, web 151, api 352.
 - Menunggu pemilik: wildcard `*.ubykasir.com` di cPanel + DNS, SSL wildcard (AutoSSL atau Cloudflare), pindah app `ubykasir-tenant` ke wildcard dan hapus subdomain `kopisore`, `.env` server (`BILLING_JOB_ENABLED=false`, `BILLING_CRON_TOKEN`), Cron Job, deploy ulang paket.
+
+## Landing: hapus tabel perbandingan fitur (2026-12-10, belum di-commit)
+
+- Permintaan pemilik: bagian "Perbandingan fitur" di rate card dihapus; kartu Basic/Expert dan catatan PPN/periode penagihan tetap.
+- Diubah: `apps/landing/app/page.tsx` (tabel + impor FEATURE_CODES/FEATURE_LABELS), `hero.module.css` (gaya tabel), `content/pricing.ts` (comparisonTitle/Note), `e2e/hero.spec.ts` (kini memastikan tidak ada tabel), `DESIGN.md`.
+- Bukti: typecheck dan lint landing 0; build landing lulus; curl `Host: localhost:3300` -> `<table` 0, "Perbandingan fitur" 0, "Status PPN" ada, kartu BASIC dan USAHA ada.
+- Penyimpangan: `test:e2e` landing tidak bisa jalan lokal (sudah begitu sebelum perubahan): `pnpm start` tidak cocok dengan `output: standalone`, dan baseURL `127.0.0.1` ditolak middleware karena `.env` root mengisi NEXT_PUBLIC_BASE_DOMAIN. Landing e2e tidak ada di CI.
+- Lanjutan: ditambah banner ajakan setelah rate card (judul, teks trial dari TRIAL_DAYS, tombol "Coba gratis 14 hari" ke pendaftaran, tautan Minta demo, gambar kasir) mengikuti tata letak referensi pemilik tanpa aset/merek pihak lain. Typecheck dan lint 0; screenshot 1280 dan 390 px tanpa scroll horizontal.
+- Lanjutan: kartu Expert diberi harga coret Rp75.000 -> Rp50.000, label "Hemat 33%", dan bingkai garis kuning (referensi pemilik). Harga coret hanya tampilan di `content/pricing.ts` (`normalPrice.USAHA`); harga tagihan tetap PLAN_PRICE_USAHA. Typecheck dan lint 0; screenshot 1280 dan 390 px tanpa scroll horizontal.
+- Lanjutan: catatan "Status PPN: ISI SENDIRI. Periode penagihan: bulanan." dihapus (permintaan pemilik); halaman lokal: "Status PPN" 0.
+- Catatan: Basic juga Rp50.000 (PLAN_PRICE_BASIC), sama dengan harga diskon Expert; menunggu keputusan pemilik.
+- Menunggu pemilik: commit, lalu deploy ulang supaya ubykasir.com ikut berubah (landing produksi adalah snapshot statis).
+
+## Landing: halaman Kebijakan Privasi (2026-12-10, belum di-commit)
+
+- `/legal/privacy` kini berisi kebijakan lengkap (12 bagian) dari `apps/landing/content/privacy.ts`; struktur mengikuti referensi pemilik, teks ditulis ulang sesuai data yang benar-benar diproses UbyKasir (skema DB, Turnstile/Cloudflare, cookie httpOnly, tanpa pelacak iklan) dan mengacu UU 27/2022 (PDP). Versi 2026-11 = consentVersion pendaftaran.
+- Bukti: typecheck dan lint 0; screenshot 1280 dan 390 px, status 200, 12 judul bagian, tanpa scroll horizontal.
+- Lanjutan: bagian "Hubungi kami" disembunyikan atas permintaan pemilik (11 bagian).
+- Lanjutan: bagian "Hak Anda" dihapus dan "Hukum yang berlaku" diganti "Ketentuan lain" (teks pemilik, PN Jakarta Selatan); kini 10 bagian.
+- Menunggu pemilik: isi NAMA_BADAN_USAHA; sebaiknya ditinjau ahli hukum. `check-content.mjs` (LANDING_STRICT=1) kini menolak build bila placeholder ini masih ada di halaman privasi.

@@ -454,6 +454,29 @@
   backdrop-filter: blur(12px);
   padding: clamp(1.4rem, 2.8vw, 2rem);
 }
+.planDiscount {
+  position: relative;
+  border: 4px solid transparent;
+  background:
+    linear-gradient(150deg, #2c3027, #22251f) padding-box,
+    repeating-linear-gradient(-45deg, var(--acid) 0 7px, #b9c24f 7px 10px) border-box;
+}
+.discountTab {
+  position: absolute;
+  top: 0;
+  right: 1.6rem;
+  transform: translateY(-55%);
+  border-radius: 999px;
+  background: var(--acid);
+  color: var(--ink);
+  padding: 0.3rem 0.8rem;
+  font-size: 0.72rem;
+  font-weight: 800;
+  box-shadow: 0 0.4rem 1rem rgba(0, 0, 0, 0.35);
+}
+.normalPrice { display: block; margin-bottom: 0.15em; color: var(--muted); font-size: 0.62em; font-weight: 600; text-decoration-thickness: 2px; }
+.salePrice { color: var(--acid); }
+.srOnly { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 .planPopular { border-color: var(--accent); background: var(--paper); box-shadow: 0 1.2rem 2.7rem rgba(23, 23, 26, 0.1); }
 .planCardTop { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; }
 .planCard h3 { margin: 0; font-family: var(--sans); font-size: var(--step-1); font-weight: 700; letter-spacing: -0.02em; }
@@ -508,22 +531,38 @@
 .planPopular .planButton { border-color: var(--accent); background: var(--accent); color: var(--dark); }
 .planPopular .planButton:hover { background: var(--accent-dark); color: var(--white); }
 .planButton:hover { filter: brightness(1.06); }
-.comparisonBlock { margin-top: 1.4rem; border-top: 1px solid var(--line); padding-top: 1.2rem; }
-.comparisonTitle { margin: 0; font-size: var(--step-0); font-weight: 800; }
-.comparisonNote { margin: 0.25rem 0 0.8rem; color: var(--muted); font-size: 0.72rem; }
-.tableWrap { width: 100%; max-width: 100%; overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; outline-offset: 3px; }
-.comparisonTable { width: 100%; min-width: 30rem; border-collapse: collapse; font-size: 0.75rem; }
-.comparisonTable th,
-.comparisonTable td { border-bottom: 1px solid var(--line); padding: 0.66rem 0.8rem; text-align: left; }
-.comparisonTable thead th { background: var(--card); font-size: 0.65rem; letter-spacing: 0.06em; text-transform: uppercase; }
-.comparisonTable tbody th { font-weight: 650; }
-.comparisonTable td { width: 15%; text-align: center; font-size: 0.9rem; font-weight: 800; }
-.comparisonTable tr:last-child th,
-.comparisonTable tr:last-child td { border-bottom: 0; }
-.billingNote { margin: 0.8rem 0 0; color: var(--muted); font-size: 0.71rem; }
-.srOnly { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+
+.banner {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+  align-items: center;
+  gap: clamp(2rem, 5vw, 4rem);
+  margin-bottom: clamp(3.5rem, 8vw, 7rem);
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 28px;
+  background:
+    radial-gradient(30rem 20rem at 85% 20%, rgba(176, 140, 72, 0.22), transparent 65%),
+    linear-gradient(135deg, var(--card), var(--paper-split));
+  padding: clamp(2rem, 5vw, 4.5rem);
+}
+.bannerCopy { display: grid; justify-items: start; gap: 1.4rem; }
+.bannerTitle { margin: 0; font-size: clamp(2.2rem, 1.4rem + 3vw, 4rem); font-weight: 800; line-height: 1.05; letter-spacing: -0.02em; }
+.bannerBody { margin: 0; max-width: 32rem; color: var(--muted); font-size: var(--step-1); line-height: 1.5; }
+.bannerLink { color: var(--acid); font-weight: 650; text-decoration: none; }
+.bannerLink:hover { text-decoration: underline; }
+.bannerVisual {
+  overflow: hidden;
+  aspect-ratio: 1176 / 800;
+  border: clamp(0.6rem, 1.2vw, 1rem) solid var(--olive);
+  border-radius: 22px;
+  box-shadow: 0 2rem 4rem rgba(0, 0, 0, 0.4);
+  transform: rotate(-2deg);
+}
 
 @media (max-width: 980px) {
+  .banner { grid-template-columns: 1fr; }
+  .bannerVisual { transform: none; }
   .pricingHead { grid-template-columns: 1fr; align-items: start; }
   .planGrid { grid-template-columns: 1fr; }
   .planTarget { min-height: 0; }

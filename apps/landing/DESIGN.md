@@ -21,7 +21,7 @@ Pemetaan bagian:
 - Hero: judul pendek dari `apps/landing/content/hero.ts`; sticker “Untuk kafe dan F&B”; kartu gambar berisi screenshot tenant demo dengan data fiktif; kartu melayang berisi satu manfaat nyata dan diberi label “Contoh data” jika memuat angka.
 - Marquee: hanya manfaat yang terbukti — stok berkurang otomatis, HPP per menu, laporan keuangan, hak akses per peran, backup. Bukan statistik karangan.
 - Bento “kategori” diganti bento FITUR: kartu besar 2×2 gelap untuk Laporan keuangan, dua kartu 1×1 untuk Inventori dan resep serta Kasir dan pesanan. Hanya fitur yang ada.
-- “NEW DROPS” diganti “PAKET”: kartu lebar 320px berisi paket dari konfigurasi paket asli; scroll horizontal di ponsel dengan scroll-snap, wilayah dapat difokuskan dengan keyboard, tombol panah memakai `aria-controls`; tiga kolom di desktop. Hapus keadaan “Sold Out”. Harga memakai “Rp ISI SENDIRI”. Tambahkan tabel perbandingan fitur semantik dengan `th scope`.
+- “NEW DROPS” diganti “PAKET”: kartu lebar 320px berisi paket dari konfigurasi paket asli; scroll horizontal di ponsel dengan scroll-snap, wilayah dapat difokuskan dengan keyboard, tombol panah memakai `aria-controls`; tiga kolom di desktop. Hapus keadaan “Sold Out”. Harga memakai “Rp ISI SENDIRI”.
 - Tambahkan FAQ dengan gaya yang sama: akordeon memakai button dengan `aria-expanded` dan `aria-controls`, border 2px, bayangan keras.
 - Footer: tiga kolom Produk, Info, dan Kontak. Hapus formulir newsletter sampai ada tempat penyimpanan data dan persetujuan privasi; ganti dengan tombol WhatsApp menggunakan `NOMOR_TELEPON`.
 - Tanpa testimoni, statistik, logo klien, penghargaan, atau klaim fitur yang belum ada. Teks yang tidak diketahui diberi tanda “ISI SENDIRI”.
@@ -163,7 +163,6 @@ Satu signature moment: marquee manfaat yang dapat dijeda, dipadukan glitch singk
 - Tidak ada keadaan “Sold Out”.
 - Harga tampil “Rp ISI SENDIRI /bulan”.
 - Lencana pilihan terbaik hanya jika paketnya sudah ditentukan.
-- Tabel perbandingan fitur semantik dengan `th scope`, centang/strip disertai teks alternatif.
 - Tidak ada diskon, label hemat, atau skema harga tahunan sampai penagihan tahunan tersedia.
 
 ### FAQ

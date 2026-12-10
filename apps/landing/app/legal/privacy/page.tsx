@@ -1,18 +1,48 @@
-import { footerContent } from '@/content/footer';
+import type { Metadata } from 'next';
+
+import { privacyContent as c } from '@/content/privacy';
+
+import styles from '../legal.module.css';
+
+export const metadata: Metadata = { title: `${c.title} — UbyKasir` };
 
 export default function PrivacyPage() {
   return (
-    <main style={{ maxWidth: '48rem', margin: '0 auto', padding: '4rem 1.5rem' }}>
-      <p style={{ fontFamily: 'var(--mono)', fontSize: '0.7rem', letterSpacing: '0.12em' }}>
-        UbyKasir / INFO
-      </p>
-      <h1 style={{ fontFamily: 'var(--display)', fontWeight: 400, fontSize: 'clamp(2rem,5vw,3.5rem)' }}>
-        {footerContent.legal.privacy.title}
-      </h1>
-      <p style={{ fontFamily: 'var(--sans)', lineHeight: 1.7 }}>{footerContent.legal.privacy.body}</p>
-      <a href="/" style={{ fontFamily: 'var(--sans)', fontWeight: 700 }}>
-        Kembali ke beranda
-      </a>
-    </main>
+    <div className={styles.page}>
+      <main className={styles.main}>
+        <p className={styles.eyebrow}>UbyKasir / Info</p>
+        <h1 className={styles.title}>{c.title}</h1>
+        <p className={styles.meta}>
+          Versi {c.version} · Diperbarui {c.updated}
+        </p>
+        {c.intro.map((text) => (
+          <p key={text}>{text}</p>
+        ))}
+
+        {c.sections.map((section, index) => (
+          <section key={section.title} className={styles.section}>
+            <h2>
+              {index + 1}. {section.title}
+            </h2>
+            {'lead' in section && <p>{section.lead}</p>}
+            {'items' in section && (
+              <ul>
+                {section.items.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+              </ul>
+            )}
+            {'paragraphs' in section &&
+              section.paragraphs.map((text) => (
+                <p key={text}>{text}</p>
+              ))}
+          </section>
+        ))}
+
+        <a href="/" className={styles.back}>
+          {c.back}
+        </a>
+      </main>
+    </div>
   );
 }

@@ -43,10 +43,6 @@ export const footerContent = {
   },
   copyright: '©',
   legal: {
-    privacy: {
-      title: 'Kebijakan Privasi',
-      body: 'Halaman ini sedang disiapkan. Hubungi kontak UbyKasir untuk pertanyaan privasi.',
-    },
     terms: {
       title: 'Syarat Layanan',
       body: 'Halaman ini sedang disiapkan. Hubungi kontak UbyKasir untuk pertanyaan layanan.',

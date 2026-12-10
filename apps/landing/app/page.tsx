@@ -1,4 +1,4 @@
-import { FEATURE_CODES, FEATURE_LABELS, PLAN_CATALOG_BY_CODE, TRIAL_DAYS, signupPlanCards, type PlanCatalogEntry } from '@pos/shared';
+import { PLAN_CATALOG_BY_CODE, formatIDR, TRIAL_DAYS, signupPlanCards, type PlanCatalogEntry } from '@pos/shared';
 import Image from 'next/image';
 
 import { heroContent as c } from '@/content/hero';
@@ -126,14 +126,31 @@ export default function HeroPage() {
             <div className={styles.planGrid}>
               {cards.map((card) => {
                 const plan = PLAN_CATALOG_BY_CODE[card.code];
+                const normal = p.normalPrice[card.code];
+                const discounted = normal !== undefined && normal > card.price;
                 return (
-                  <article className={styles.planCard} key={card.code} data-plan-code={card.code}>
+                  <article
+                    className={discounted ? `${styles.planCard} ${styles.planDiscount}` : styles.planCard}
+                    key={card.code}
+                    data-plan-code={card.code}
+                  >
+                    {discounted && (
+                      <span className={styles.discountTab}>
+                        {p.saveLabel(Math.round(((normal - card.price) / normal) * 100))}
+                      </span>
+                    )}
                     <div className={styles.planCardTop}>
                       <h3>{card.name}</h3>
                       <span className={styles.popularBadge}>{p.trialLabel(card.trialDays)}</span>
                     </div>
                     <p className={styles.planPrice} data-testid={`plan-price-${card.code}`}>
-                      {card.priceText} <small>{p.period}</small>
+                      {discounted && (
+                        <s className={styles.normalPrice}>
+                          <span className={styles.srOnly}>{p.normalPriceLabel} </span>
+                          {formatIDR(normal)}
+                        </s>
+                      )}{' '}
+                      <span className={discounted ? styles.salePrice : undefined}>{card.priceText}</span> <small>{p.period}</small>
                     </p>
                     <dl className={styles.planLimits}>
                       <div>
@@ -163,53 +180,37 @@ export default function HeroPage() {
               })}
             </div>
 
-            {plans.length > 1 && (
-            <div className={styles.comparisonBlock}>
-              <h3 className={styles.comparisonTitle}>{p.comparisonTitle}</h3>
-              <p className={styles.comparisonNote}>{p.comparisonNote}</p>
-              <div
-                className={styles.tableWrap}
-                role="region"
-                aria-label={p.comparisonTitle}
-                // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
-                tabIndex={0}
-              >
-                <table className={styles.comparisonTable}>
-                  <caption className={styles.srOnly}>{p.comparisonTitle}</caption>
-                  <thead>
-                    <tr>
-                      <th scope="col">Fitur</th>
-                      {plans.map((plan) => (
-                        <th key={plan.code} scope="col">
-                          {plan.displayName}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {FEATURE_CODES.map((code) => (
-                      <tr key={code}>
-                        <th key={code} scope="row">
-                          {FEATURE_LABELS[code]}
-                        </th>
-                        {plans.map((plan) => {
-                          const included = plan.features.includes(code);
-                          return (
-                            <td key={plan.code} data-feature-code={code} data-plan-code={plan.code}>
-                              <span aria-label={included ? 'Termasuk' : 'Tidak termasuk'}>
-                                {included ? '✓' : '—'}
-                              </span>
-                            </td>
-                          );
-                        })}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              <p className={styles.billingNote}>{p.billingNote}</p>
+          </div>
+        </section>
+
+        <section className={styles.shell} aria-labelledby="banner-title">
+          <div className={styles.banner}>
+            <div className={styles.bannerCopy}>
+              <h2 id="banner-title" className={styles.bannerTitle}>
+                {p.banner.titleLines.map((line) => (
+                  <span className={styles.titleLine} key={line}>
+                    {line}
+                  </span>
+                ))}
+              </h2>
+              <p className={styles.bannerBody}>{p.banner.body(TRIAL_DAYS)}</p>
+              <a href={signup ?? c.primaryCta.href} className={styles.button} data-testid="banner-cta">
+                {p.banner.cta(TRIAL_DAYS)}
+              </a>
+              <a href={c.secondaryCta.href} className={styles.bannerLink}>
+                {c.secondaryCta.label} →
+              </a>
             </div>
-            )}
+            <div className={styles.bannerVisual}>
+              <Image
+                src={c.visual.image}
+                alt={p.banner.imageAlt}
+                width={1176}
+                height={800}
+                sizes="(max-width: 980px) 90vw, 45vw"
+                className={styles.shot}
+              />
+            </div>
           </div>
         </section>
       </main>

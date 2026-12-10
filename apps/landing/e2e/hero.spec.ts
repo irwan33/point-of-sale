@@ -1,10 +1,9 @@
 import { expect, test } from '@playwright/test';
-import { FEATURE_CODES, PLAN_CATALOG_BY_CODE, signupPlanCards } from '@pos/shared';
+import { signupPlanCards } from '@pos/shared';
 
 import { pricingContent } from '../content/pricing';
 
 const cards = signupPlanCards();
-const plans = cards.map((card) => PLAN_CATALOG_BY_CODE[card.code]);
 
 for (const width of [360, 1280]) {
   test(`hero, masalah, dan rate card tampil tanpa scroll horizontal pada ${width}px`, async ({ page }) => {
@@ -45,13 +44,7 @@ for (const width of [360, 1280]) {
       for (const item of card.highlights) await expect(article.getByText(item, { exact: true })).toBeVisible();
     }
 
-    await expect(page.getByRole('table', { name: 'Perbandingan fitur' })).toBeVisible();
-    for (const plan of plans) {
-      for (const feature of FEATURE_CODES) {
-        const cell = page.locator(`td[data-plan-code="${plan.code}"][data-feature-code="${feature}"]`);
-        await expect(cell).toHaveText((plan.features as readonly string[]).includes(feature) ? '✓' : '—');
-      }
-    }
+    await expect(page.getByRole('table')).toHaveCount(0);
 
     const metrics = await page.evaluate(() => ({
       scrollWidth: document.documentElement.scrollWidth,

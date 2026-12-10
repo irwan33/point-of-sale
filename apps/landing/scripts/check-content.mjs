@@ -14,12 +14,16 @@ const forbidden = [
   'ISI SENDIRI',
   'EMAIL_ANDA',
   'NOMOR_TELEPON',
+  'NAMA_BADAN_USAHA',
+  'ALAMAT_USAHA',
+  'KOTA_DOMISILI',
+  'JAM_OPERASIONAL',
 ];
 const files =
   process.argv.length > 2
     ? process.argv.slice(2)
     : // Beranda dirender per request (flag SELF_SIGNUP_ENABLED), jadi periksa bundel server halaman.
-      ['.next/server/app/page.js'];
+      ['.next/server/app/page.js', '.next/server/app/legal/privacy/page.js'];
 
 let failed = false;
 for (const file of files) {
