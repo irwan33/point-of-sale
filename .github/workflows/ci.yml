@@ -8,26 +8,25 @@ jobs:
   ci:
     runs-on: ubuntu-latest
     services:
-      postgres:
-        image: postgres:16-alpine
+      # MariaDB 10.6: versi minimum yang didukung (hosting cPanel).
+      mariadb:
+        image: mariadb:10.6
         env:
-          POSTGRES_USER: pos
-          POSTGRES_PASSWORD: pos
-          POSTGRES_DB: pos
+          MARIADB_ROOT_PASSWORD: root
+          MARIADB_DATABASE: pos_test
+          MARIADB_USER: pos
+          MARIADB_PASSWORD: pos
         ports:
-          - 5432:5432
+          - 3306:3306
         options: >-
-          --health-cmd pg_isready
+          --health-cmd "healthcheck.sh --connect --innodb_initialized"
           --health-interval 10s
           --health-timeout 5s
-          --health-retries 5
+          --health-retries 10
     env:
       NODE_ENV: test
-      DATABASE_URL: postgresql://pos:pos@localhost:5432/pos?schema=public
-      APP_DATABASE_URL: postgresql://pos_app:pos_app_password@localhost:5432/pos?schema=public
-      POSTGRES_DB: pos
-      APP_DB_USER: pos_app
-      APP_DB_PASSWORD: pos_app_password
+      DATABASE_URL: mysql://pos:pos@127.0.0.1:3306/pos_test
+      TEST_DATABASE_URL: mysql://pos:pos@127.0.0.1:3306/pos_test
       SEED_OWNER_PIN: '2468'
       ADMIN_BOOTSTRAP_EMAIL: admin@example.test
       ADMIN_BOOTSTRAP_PASSWORD: AdminExample123!
@@ -46,10 +45,10 @@ jobs:
           version: 9.9.0
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
+      - run: pnpm build
       - run: pnpm typecheck
       - run: pnpm test
-      - run: pnpm build
