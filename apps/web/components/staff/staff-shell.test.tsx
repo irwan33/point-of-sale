@@ -54,15 +54,12 @@ afterEach(() => {
   apiFetch.mockReset();
 });
 
-describe('StaffShell: masa trial', () => {
-  it('ditampilkan di header sebelum nama staf; pita di bawah header hanya untuk ponsel', async () => {
+describe('StaffShell: header', () => {
+  it('paket dan sisa trial satu pil di header; nama staf + mode kasir di bawah nama usaha', async () => {
     renderShell();
-    const badge = await screen.findByTestId('trial-badge');
-    expect(badge.textContent).toMatch(/^Masa trial · sisa 1[34] hari$/);
-    const staffBadge = screen.getByText('Pemilik · Pemilik');
-    expect(
-      badge.compareDocumentPosition(staffBadge) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
+    const badge = await screen.findByTestId('plan-badge');
+    expect(badge.textContent).toMatch(/^Basic · Trial 1[34] hari$/);
+    expect(screen.getByText('Pemilik · Mode Kasir Aktif')).toBeInTheDocument();
     const band = screen.getByText(/berakhir/).closest('div');
     expect(band?.className).toContain('sm:hidden');
   });

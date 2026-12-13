@@ -171,59 +171,80 @@ export function StaffShell({ children }: { children: ReactNode }) {
           </header>
         ) : (
           <>
-            <header className="flex items-center justify-between gap-3 border-b border-[#f0f0ee] px-4 py-3 sm:px-5">
-              <Link href="/app/home" className="flex min-w-0 items-center gap-2.5">
-                <span className="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full bg-action text-[11px] font-bold text-white">
+            <header className="flex items-center justify-between gap-3 px-4 pb-2 pt-4 sm:px-6">
+              <Link href="/app/home" className="flex min-w-0 items-center gap-3">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-action text-[14px] font-bold text-white">
                   {store?.logoUrl ? (
                     <img src={store.logoUrl} alt="" className="h-full w-full object-cover" />
                   ) : (
                     initials(brandName)
                   )}
                 </span>
-                <span className="truncate text-[14px] font-bold text-ink">{brandName}</span>
+                <span className="min-w-0">
+                  <span className="flex items-center gap-2">
+                    <span className="truncate text-[19px] font-bold leading-tight text-ink">
+                      {brandName}
+                    </span>
+                    <span
+                      className={cn(
+                        'hidden shrink-0 rounded-md px-2 py-0.5 text-[11px] font-semibold sm:inline',
+                        store?.operatingStatus.isOpen
+                          ? 'bg-[#e3f3ea] text-ok'
+                          : 'bg-[#fbe4e4] text-out',
+                      )}
+                    >
+                      {store
+                        ? store.operatingStatus.isOpen
+                          ? `Buka · Tutup ${store.operatingStatus.todayCloseTime ?? ''}`
+                          : 'Tutup'
+                        : '...'}
+                    </span>
+                  </span>
+                  {staff && (
+                    <span className="block truncate text-[12px] text-muted">
+                      {staff.name === STAFF_ROLE_LABELS[staff.role]
+                        ? staff.name
+                        : `${staff.name} · ${STAFF_ROLE_LABELS[staff.role]}`}
+                      {' · Mode Kasir Aktif'}
+                    </span>
+                  )}
+                </span>
               </Link>
 
-              <div className="flex items-center gap-1.5">
-                {/* Masa trial di header (layar sm ke atas); di ponsel tetap sebagai pita di bawah header. */}
-                {entitlements?.status === 'TRIAL' && (
-                  <Badge
-                    tone="muted"
-                    className="hidden sm:inline-flex"
-                    data-testid="trial-badge"
+              <div className="flex shrink-0 items-center gap-2">
+                {entitlements && (
+                  <span
+                    className="hidden rounded-full bg-soft px-3 py-1 text-[11px] font-semibold text-ink sm:inline"
+                    data-testid="plan-badge"
                     title={
-                      entitlements.endsAt
-                        ? `Berakhir ${formatDate(entitlements.endsAt)}`
+                      entitlements.status === 'TRIAL' && entitlements.endsAt
+                        ? `Trial berakhir ${formatDate(entitlements.endsAt)}`
                         : undefined
                     }
                   >
-                    {entitlements.endsAt
-                      ? `Masa trial · sisa ${trialDaysLeft(entitlements.endsAt)} hari`
-                      : 'Masa trial'}
-                  </Badge>
+                    {entitlements.plan.name}
+                    {entitlements.status === 'TRIAL' &&
+                      (entitlements.endsAt
+                        ? ` · Trial ${trialDaysLeft(entitlements.endsAt)} hari`
+                        : ' · Trial')}
+                  </span>
                 )}
-                {staff && (
-                  <Badge tone="muted" className="hidden sm:inline-flex">
-                    {staff.name} · {STAFF_ROLE_LABELS[staff.role]}
-                  </Badge>
-                )}
-                {entitlements && <Badge tone="dark">{entitlements.plan.name}</Badge>}
-                <Badge tone={store?.operatingStatus.isOpen ? 'ok' : 'out'}>
-                  {store
-                    ? store.operatingStatus.isOpen
-                      ? `Buka · tutup ${store.operatingStatus.todayCloseTime ?? ''}`
-                      : 'Tutup'
-                    : '...'}
-                </Badge>
                 <SwitchTenantButton />
-                <Button variant="ghost" size="sm" onClick={handleLogout}>
-                  Keluar
-                </Button>
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  aria-label="Keluar"
+                  className="flex items-center gap-1.5 rounded-full bg-soft px-3.5 py-2 text-[13px] font-semibold text-ink transition hover:bg-[#ececea]"
+                >
+                  <LogoutIcon className="h-4 w-4" />
+                  <span className="hidden sm:inline">Keluar</span>
+                </button>
               </div>
             </header>
 
             <nav
               aria-label="Navigasi utama"
-              className="no-scrollbar flex gap-1 overflow-x-auto border-b border-[#f0f0ee] px-2 py-2 sm:px-4"
+              className="no-scrollbar flex gap-1 overflow-x-auto border-b border-[#f0f0ee] px-3 pb-3 sm:px-5"
             >
               {visibleTabs.map((tab) => {
                 const href = TAB_PATHS[tab];
@@ -233,9 +254,10 @@ export function StaffShell({ children }: { children: ReactNode }) {
                   <Link
                     key={tab}
                     href={href}
+                    aria-current={active ? 'page' : undefined}
                     className={cn(
-                      'whitespace-nowrap rounded-lg px-2.5 py-1.5 text-[11px] text-muted transition hover:text-ink',
-                      active && 'bg-action font-bold text-white',
+                      'whitespace-nowrap rounded-full px-3.5 py-1.5 text-[14px] transition',
+                      active ? 'bg-action font-semibold text-white' : 'text-ink hover:bg-soft',
                     )}
                   >
                     {STAFF_TAB_LABELS[tab]}
@@ -284,7 +306,7 @@ export function StaffShell({ children }: { children: ReactNode }) {
         <main
           className={cn(
             'flex min-h-0 flex-1 flex-col',
-            cashier ? 'bg-canvas px-4 pb-3 pt-2' : 'p-3 sm:p-5 lg:p-6',
+            cashier ? 'bg-canvas px-4 pb-3 pt-2' : cn('p-3 sm:p-5 lg:p-6', (isPos || ['/app/home', '/app/orders', '/app/tables'].includes(pathname)) && 'bg-canvas'),
             isPos ? 'overflow-hidden' : 'overflow-y-auto',
           )}
         >
