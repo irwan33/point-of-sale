@@ -107,4 +107,45 @@ describe('omset semua usaha milik pemilik (beranda)', () => {
     expect(alone.businesses).toHaveLength(1);
     expect(alone.totalToday).toBe(300_000);
   });
+
+  it('beranda: metode bayar hari ini dan produk terlaris membawa omzet + gambar', async () => {
+    const { tenantId, storeId, slug, staffId } = owners.b!;
+    for (const [index, method] of (['QRIS', 'QRIS', 'CASH'] as const).entries()) {
+      await prismaAdmin.order.create({
+        data: {
+          tenantId,
+          storeId,
+          orderNo: `OMS-PM-${index}-${randomUUID().slice(0, 4)}`,
+          idempotencyKey: `IDEM-${randomUUID()}`,
+          channel: 'POS',
+          type: 'TAKEAWAY',
+          subtotal: 30_000,
+          total: 30_000,
+          hppAmount: 0,
+          status: 'CONFIRMED',
+          paymentStatus: 'PAID',
+          paymentMethod: method,
+          items: {
+            create: { tenantId, nameSnapshot: 'Kopi Uji', unitPrice: 15_000, quantity: 2, lineTotal: 30_000 },
+          },
+        },
+      });
+    }
+    const staff = await prismaAdmin.staff.findUniqueOrThrow({ where: { id: staffId } });
+    const token = app.jwt.sign({ sub: staffId, tenantId, storeId, name: staff.name, role: staff.role, sv: staff.sessionVersion });
+    const headers = { host: `${slug}.localhost`, authorization: `Bearer ${token}` };
+    const dashboard = (await app.inject({ method: 'GET', url: '/api/v1/dashboard', headers })).json().data;
+    // Pesanan awal tanpa metode bayar masuk ember UNPAID.
+    // Urut jumlah menurun; urutan di antara jumlah yang sama tidak dijamin.
+    expect(dashboard.kpis.paymentMethods[0]).toEqual({ method: 'QRIS', label: 'QRIS', count: 2 });
+    expect(dashboard.kpis.paymentMethods.slice(1)).toEqual(
+      expect.arrayContaining([
+        { method: 'CASH', label: 'Tunai', count: 1 },
+        { method: 'UNPAID', label: 'Belum dibayar', count: 1 },
+      ]),
+    );
+    expect(dashboard.kpis.paymentMethods).toHaveLength(3);
+    const top = (await app.inject({ method: 'GET', url: '/api/v1/reports/top-products?limit=5', headers })).json().data;
+    expect(top).toEqual([{ name: 'Kopi Uji', quantity: 6, revenue: 90_000, imageUrl: '' }]);
+  });
 });

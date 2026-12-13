@@ -173,6 +173,11 @@ export type OrderTypeInput = z.infer<typeof orderTypeSchema>;
 export type OrderStatusInput = z.infer<typeof orderStatusSchema>;
 export type PaymentStatusInput = z.infer<typeof paymentStatusSchema>;
 export type PaymentMethodInput = z.infer<typeof paymentMethodSchema>;
+export const addOrderItemsSchema = z.object({
+  lines: z.array(orderLineSchema).min(1, 'Keranjang tidak boleh kosong').max(100),
+});
+
+export type AddOrderItemsInput = z.infer<typeof addOrderItemsSchema>;
 export type OrderLineInput = z.infer<typeof orderLineSchema>;
 export type OrderCustomerInput = z.infer<typeof orderCustomerSchema>;
 export type CreateOrderInput = z.infer<typeof createOrderSchema>;

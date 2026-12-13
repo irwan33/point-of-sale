@@ -13,6 +13,11 @@ vi.mock('@/lib/api', async () => {
   return { ...original, apiFetch: (...args: unknown[]) => apiFetch(...args) };
 });
 
+// Kasir memakai useRouter untuk mode tambah pesanan; di tes tidak ada app router.
+vi.mock('next/navigation', async () => ({
+  ...((await vi.importActual('next/navigation')) as Record<string, unknown>),
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+}));
 vi.mock('@/components/providers/auth-provider', () => ({
   useAuth: () => ({
     staff: { id: 'staff-1', name: 'Pemilik', role: 'OWNER', permissions: ['view_reports', 'manage_products'] },

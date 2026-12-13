@@ -921,3 +921,181 @@ export async function getOrderByNo(orderNo: string): Promise<OrderWithRelations>
 export async function getOrderById(orderId: string): Promise<OrderWithRelations> {
   return loadOrderById(prisma, orderId);
 }
+
+/**
+ * Tambah item ke pesanan dine-in yang belum dibayar (open order / bayar nanti), termasuk yang sudah diantar (Selesai).
+ * Pesanan yang sudah dikonfirmasi langsung mengonsumsi stok dan menambah HPP; yang belum, mereservasi seperti pesanan baru.
+ * Total dihitung ulang dari subtotal baru dengan diskon pesanan dan tarif toko saat ini.
+ */
+export async function addOrderItems(params: {
+  store: StoreWithConfig;
+  orderId: string;
+  lines: CreateOrderLine[];
+  actor: { id?: string; name: string };
+}): Promise<OrderWithRelations> {
+  const settings = assertSettings(params.store);
+  const entitlements = await getEntitlements(params.store.tenantId);
+  const stockTracking = entitlements.features.inv;
+  if (params.lines.some((line) => line.modifierIds.length > 0)) {
+    assertFeature(entitlements, 'mod');
+  }
+
+  return withSerializableRetry(async (tx) => {
+    const order = await tx.order.findUnique({ where: { id: params.orderId } });
+    if (!order) {
+      throw notFound('Pesanan tidak ditemukan.');
+    }
+    if (order.type !== 'DINE_IN') {
+      throw invalidOrderState('Tambah pesanan hanya untuk pesanan dine-in.');
+    }
+    if (order.status === 'CANCELLED') {
+      throw invalidOrderState('Pesanan sudah dibatalkan.');
+    }
+    if (order.paymentStatus !== 'UNPAID') {
+      throw invalidOrderState('Pesanan yang sudah dibayar tidak dapat ditambah.');
+    }
+
+    // Item tambahan dipesan lewat kasir, jadi publikasi produk dicek untuk kanal POS.
+    const prepared = await prepareLines(tx, params.store, 'POS', params.lines, stockTracking);
+
+    let needs: IngredientNeeds = {};
+    for (const line of prepared) {
+      needs = mergeNeeds(needs, multiplyNeeds(line.needs, line.quantity));
+    }
+    await checkAndLockStock(tx, params.store, needs);
+
+    const confirmed = Boolean(order.confirmedAt);
+    let addedHpp = 0;
+
+    for (const [ingredientId, quantity] of Object.entries(needs)) {
+      if (quantity <= 0) {
+        continue;
+      }
+
+      const ingredient = await tx.ingredient.update({
+        where: { id: ingredientId },
+        data: confirmed
+          ? { currentStock: { decrement: quantity } }
+          : { reservedStock: { increment: quantity } },
+      });
+
+      await tx.stockMovement.create({
+        data: {
+          tenantId: order.tenantId,
+          storeId: order.storeId,
+          ingredientId,
+          orderId: order.id,
+          type: confirmed ? 'CONSUMPTION' : 'RESERVE',
+          quantity: confirmed ? -quantity : quantity,
+          isPhysical: confirmed,
+          reference: order.orderNo,
+          reason: 'Tambahan pesanan',
+          actorStaffId: params.actor.id ?? null,
+          actorName: params.actor.name,
+        },
+      });
+
+      await tx.orderIngredient.upsert({
+        where: { orderId_ingredientId: { orderId: order.id, ingredientId } },
+        update: confirmed
+          ? { consumedQuantity: { increment: quantity } }
+          : { reservedQuantity: { increment: quantity } },
+        create: {
+          tenantId: order.tenantId,
+          orderId: order.id,
+          ingredientId,
+          reservedQuantity: confirmed ? 0 : quantity,
+          consumedQuantity: confirmed ? quantity : 0,
+          status: confirmed ? 'CONSUMED' : 'RESERVED',
+        },
+      });
+
+      if (confirmed) {
+        addedHpp += quantity * numberValue(ingredient.costPerBaseUnit);
+      }
+    }
+
+    const productCosts = new Map(
+      (
+        await tx.product.findMany({
+          where: { id: { in: unique(prepared.map((line) => line.productId)) } },
+          select: { id: true, isTracked: true, costPrice: true },
+        })
+      ).map((product) => [product.id, product]),
+    );
+
+    for (const line of prepared) {
+      await tx.orderItem.create({
+        data: {
+          tenantId: order.tenantId,
+          orderId: order.id,
+          productId: line.productId,
+          nameSnapshot: line.productName,
+          unitPrice: line.unitPrice,
+          quantity: line.quantity,
+          note: line.note,
+          lineTotal: line.lineTotal,
+          ...(line.modifiers.length > 0
+            ? {
+                modifiers: {
+                  create: line.modifiers.map((modifier) => ({
+                    tenantId: order.tenantId,
+                    modifierId: modifier.id,
+                    nameSnapshot: modifier.name,
+                    price: modifier.price,
+                  })),
+                },
+              }
+            : {}),
+        },
+      });
+
+      // Sama dengan konfirmasi: HPP manual untuk item yang tidak memakai resep.
+      const product = productCosts.get(line.productId);
+      const recipeUsed = Object.keys(line.needs).length > 0;
+      if (confirmed && product && !(recipeUsed && product.isTracked)) {
+        addedHpp += line.quantity * (product.costPrice ?? 0);
+      }
+    }
+
+    const totals = computeOrderTotals({
+      subtotal: numberValue(order.subtotal) + prepared.reduce((total, line) => total + line.lineTotal, 0),
+      discountPercent: numberValue(order.discountPercent),
+      serviceRate: numberValue(settings.serviceRate),
+      taxRate: numberValue(settings.taxRate),
+      rounding: settings.rounding,
+    });
+
+    // Pesanan yang sudah siap/diantar dibuka lagi sebagai pesanan baru di dapur untuk item tambahan.
+    const nextStatus =
+      order.status === 'READY' || order.status === 'COMPLETED' ? 'CONFIRMED' : order.status;
+
+    await tx.order.update({
+      where: { id: order.id },
+      data: {
+        subtotal: totals.subtotal,
+        discountAmount: totals.discountAmount,
+        serviceAmount: totals.serviceAmount,
+        taxAmount: totals.taxAmount,
+        roundingAmount: totals.roundingAmount,
+        total: totals.total,
+        status: nextStatus,
+        ...(confirmed ? { hppAmount: { increment: addedHpp } } : {}),
+      },
+    });
+
+    await tx.orderStatusHistory.create({
+      data: {
+        tenantId: order.tenantId,
+        orderId: order.id,
+        fromStatus: order.status,
+        toStatus: nextStatus,
+        actorStaffId: params.actor.id ?? null,
+        actorName: params.actor.name,
+        note: `Tambahan: ${prepared.map((line) => `${line.quantity}× ${line.productName}`).join(', ')}`.slice(0, 200),
+      },
+    });
+
+    return loadOrderById(tx, order.id);
+  });
+}

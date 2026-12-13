@@ -63,6 +63,12 @@ Aplikasi tidur setelah 300 detik, jadi `setInterval` internal bisa terlewat. Di 
 curl -s -X POST -H "x-token: <BILLING_CRON_TOKEN>" https://ubykasir.com/internal/run-billing > /dev/null
 ```
 
+Terpasang 2026-12-10 lewat `crontab` akun, membaca token langsung dari `.env` agar token tidak pernah ditempel:
+`*/15 * * * * curl -s -X POST -H "x-token: $(grep ^BILLING_CRON_TOKEN= $HOME/ubykasir-app/.env | cut -d= -f2)" https://ubykasir.com/internal/run-billing > /dev/null 2>&1`.
+Saat semua aplikasi bangun, akun memakai ~33 thread (gateway+API 10, web 7, admin 7, penerus 5) dari batas ~38;
+perintah berat lewat SSH (mis. `crontab -l | ...` yang memakai Python) bisa gagal `fork: Resource temporarily
+unavailable`. Pakai perintah sesingkat mungkin atau jalankan saat aplikasi tidur.
+
 Siklus idempoten (kunci `GET_LOCK`, tagihan unik per tenant+periode, transisi berdasarkan status) dan
 bertahap (tiap tahap dibatasi 50-500 baris; panggilan berikutnya melanjutkan sisanya), jadi aman
 dipanggil berulang atau terlambat. Token disimpan di Cron Job cPanel (hanya terlihat oleh akun ini).
@@ -109,6 +115,10 @@ cloudlinux-selector create --json --interpreter nodejs --version 22 --app-root u
   --domain ubykasir.com --app-uri / --app-mode production --startup-file scripts/passenger-start.cjs
 cloudlinux-selector create --json --interpreter nodejs --version 22 --app-root ubykasir-tenant \
   --domain kopisore.ubykasir.com --app-uri / --app-mode production --startup-file app.cjs
+# 2026-12-10: dipindah ke wildcard dengan
+#   cloudlinux-selector set --json --interpreter nodejs --domain kopisore.ubykasir.com \
+#     --app-root ubykasir-tenant --new-domain '*.ubykasir.com' --skip-web-check
+# lalu subdomain kopisore dihapus di cPanel -> Domains.
 # untuk kedua app-root:
 cloudlinux-selector set --json --interpreter nodejs --app-root <root> \
   --env-vars '{"NODE_OPTIONS":"--v8-pool-size=2","UV_THREADPOOL_SIZE":"2","TOKIO_WORKER_THREADS":"2"}'

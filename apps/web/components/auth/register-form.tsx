@@ -32,7 +32,11 @@ type Turnstile = {
   remove(widgetId: string): void;
 };
 
-function TurnstileWidget(props: { siteKey: string; resetKey: number; onToken: (token: string) => void }) {
+function TurnstileWidget(props: {
+  siteKey: string;
+  resetKey: number;
+  onToken: (token: string) => void;
+}) {
   const container = useRef<HTMLDivElement>(null);
   const widgetId = useRef<string | null>(null);
   const { siteKey, onToken } = props;
@@ -111,7 +115,9 @@ export function RegisterForm(props: {
     }
     const controller = new AbortController();
     const timer = setTimeout(() => {
-      fetch(`/api/v1/public/register/slug?slug=${encodeURIComponent(slug)}`, { signal: controller.signal })
+      fetch(`/api/v1/public/register/slug?slug=${encodeURIComponent(slug)}`, {
+        signal: controller.signal,
+      })
         .then((response) => response.json())
         .then((body: { data?: { available: boolean; reason?: string } }) => {
           const result = body.data;
@@ -136,7 +142,8 @@ export function RegisterForm(props: {
     const next: Errors = {};
     if (name.trim().length < 2 || name.trim().length > 120) next.name = FIELD_MESSAGES.name;
     // Kosong boleh: server membuat alamat dari nama usaha.
-    if (slug && (!SLUG_PATTERN.test(slug) || slug.includes('--'))) next.slug = SLUG_MESSAGES.invalid;
+    if (slug && (!SLUG_PATTERN.test(slug) || slug.includes('--')))
+      next.slug = SLUG_MESSAGES.invalid;
     else if (slugState?.slug === slug && !slugState.available) next.slug = slugState.message;
     const pinResult = ownerPinSchema.safeParse(pin);
     if (!pinResult.success) next.pin = pinResult.error.issues[0]?.message ?? FIELD_MESSAGES.pin;
@@ -160,7 +167,15 @@ export function RegisterForm(props: {
       const response = await fetch('/api/v1/public/register', {
         method: 'POST',
         headers: { 'content-type': 'application/json', accept: 'application/json' },
-        body: JSON.stringify({ name: name.trim(), slug: slug || undefined, pin, consent, consentVersion: props.consentVersion, captchaToken, plan }),
+        body: JSON.stringify({
+          name: name.trim(),
+          slug: slug || undefined,
+          pin,
+          consent,
+          consentVersion: props.consentVersion,
+          captchaToken,
+          plan,
+        }),
       });
       const body = (await response.json().catch(() => ({}))) as {
         data?: { redirectUrl?: string };
@@ -176,7 +191,11 @@ export function RegisterForm(props: {
       if (details?.field && details.field !== 'session') {
         setErrors({ [details.field]: message });
       } else if (details?.fields?.length) {
-        setErrors(Object.fromEntries(details.fields.map((field) => [field, FIELD_MESSAGES[field] ?? message])));
+        setErrors(
+          Object.fromEntries(
+            details.fields.map((field) => [field, FIELD_MESSAGES[field] ?? message]),
+          ),
+        );
       } else {
         setErrors({ form: message });
       }
@@ -191,7 +210,12 @@ export function RegisterForm(props: {
 
   const fieldError = (field: Field) =>
     errors[field] ? (
-      <p role="alert" data-testid={`error-${field}`} id={`error-${field}`} className="mt-1 text-[11px] text-out">
+      <p
+        role="alert"
+        data-testid={`error-${field}`}
+        id={`error-${field}`}
+        className="mt-1 text-[11px] text-out"
+      >
         {errors[field]}
       </p>
     ) : null;
@@ -200,7 +224,11 @@ export function RegisterForm(props: {
 
   return (
     <form onSubmit={onSubmit} noValidate data-testid="register-form" className="space-y-4">
-      <ol aria-label="Langkah pendaftaran" data-testid="wizard-steps" className="space-y-1 text-[11px] text-muted">
+      <ol
+        aria-label="Langkah pendaftaran"
+        data-testid="wizard-steps"
+        className="space-y-1 text-[11px] text-muted"
+      >
         {steps.map((label, index) => {
           const number = index + 1;
           return (
@@ -213,7 +241,8 @@ export function RegisterForm(props: {
               Langkah {number} dari 4 · {label}
               {number === 1 && (
                 <>
-                  {' '}· <span data-testid="register-email">{props.email}</span>
+                  {' '}
+                  · <span data-testid="register-email">{props.email}</span>
                 </>
               )}
               {number < 3 && ' ✓ selesai'}
@@ -251,12 +280,18 @@ export function RegisterForm(props: {
                     <span className="flex items-center justify-between gap-2">
                       <b className="text-[14px] text-ink">{option.name}</b>
                       {selected && (
-                        <span data-testid="plan-selected" className="text-[11px] font-bold text-ink">
+                        <span
+                          data-testid="plan-selected"
+                          className="text-[11px] font-bold text-ink"
+                        >
                           <span aria-hidden="true">✓ </span>Dipilih
                         </span>
                       )}
                     </span>
-                    <span className="mt-1 block text-[15px] font-bold text-ink" data-testid={`plan-price-${code}`}>
+                    <span
+                      className="mt-1 block text-[15px] font-bold text-ink"
+                      data-testid={`plan-price-${code}`}
+                    >
                       {option.priceText}
                       <span className="text-[10px] font-normal text-muted"> /bulan per usaha</span>
                     </span>
@@ -271,102 +306,152 @@ export function RegisterForm(props: {
               })}
             </div>
           </fieldset>
-          <p className="text-[11px] text-muted">Tanpa kartu kredit. Bisa diganti kapan saja di Tagihan.</p>
+          <p className="text-[11px] text-muted">
+            Tanpa kartu kredit. Bisa diganti kapan saja di Tagihan.
+          </p>
           <Button type="submit" variant="dark" className="w-full" disabled={!plan}>
             Lanjut ke data usaha
           </Button>
         </div>
       )}
       <div hidden={step !== 4} className="space-y-4">
-      <p className="rounded-xl bg-canvas px-3 py-2 text-[12px] text-muted">
-        Akun <strong className="text-ink">{props.email}</strong> akan menjadi pemilik usaha.
-      </p>
-      <label className="block text-[11px] font-semibold text-muted">
-        Nama usaha
-        <Input className="mt-1" name="name" value={name} onChange={(event) => setName(event.target.value)} aria-invalid={Boolean(errors.name)} />
-        {fieldError('name')}
-      </label>
-      <label className="block text-[11px] font-semibold text-muted">
-        Alamat URL
-        <Input
-          className="mt-1"
-          name="slug"
-          value={slug}
-          onChange={(event) => setSlug(event.target.value.trim())}
-          aria-invalid={Boolean(errors.slug)}
-          autoCapitalize="none"
-          maxLength={30}
-          placeholder="Kosongkan untuk dibuat dari nama usaha"
-        />
-        {slugState && !errors.slug && (
-          <p
-            data-testid="slug-status"
-            data-available={slugState.available ? 'true' : 'false'}
-            className={`mt-1 text-[11px] font-normal ${slugState.available ? 'text-ink' : 'text-out'}`}
+        <p className="rounded-xl bg-canvas px-3 py-2 text-[12px] text-muted">
+          Akun <strong className="text-ink">{props.email}</strong> akan menjadi pemilik usaha.
+        </p>
+        <label className="block text-[11px] font-semibold text-muted">
+          Nama usaha
+          <Input
+            className="mt-1"
+            name="name"
+            autoComplete="organization"
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            aria-invalid={Boolean(errors.name)}
+          />
+          {fieldError('name')}
+        </label>
+        <label className="block text-[11px] font-semibold text-muted">
+          Alamat URL
+          <Input
+            className="mt-1"
+            name="slug"
+            value={slug}
+            onChange={(event) => setSlug(event.target.value.trim())}
+            aria-invalid={Boolean(errors.slug)}
+            autoComplete="off"
+            autoCapitalize="none"
+            maxLength={30}
+            placeholder="Kosongkan untuk dibuat dari nama usaha"
+          />
+          {slugState && !errors.slug && (
+            <p
+              data-testid="slug-status"
+              data-available={slugState.available ? 'true' : 'false'}
+              className={`mt-1 text-[11px] font-normal ${slugState.available ? 'text-ink' : 'text-out'}`}
+            >
+              {slugState.message}
+            </p>
+          )}
+          {fieldError('slug')}
+        </label>
+        <label className="block text-[11px] font-semibold text-muted">
+          PIN pemilik (4 digit)
+          <Input
+            className="mt-1"
+            name="pin"
+            type="password"
+            inputMode="numeric"
+            maxLength={4}
+            autoComplete="new-password"
+            value={pin}
+            onChange={(event) => setPin(event.target.value)}
+            aria-invalid={Boolean(errors.pin)}
+          />
+          {fieldError('pin')}
+        </label>
+        <label className="block text-[11px] font-semibold text-muted">
+          Konfirmasi PIN
+          <Input
+            className="mt-1"
+            name="pinConfirm"
+            type="password"
+            inputMode="numeric"
+            maxLength={4}
+            autoComplete="new-password"
+            value={pinConfirm}
+            onChange={(event) => setPinConfirm(event.target.value)}
+            aria-invalid={Boolean(errors.pinConfirm)}
+          />
+          {fieldError('pinConfirm')}
+        </label>
+        <label className="block text-[12px] text-muted">
+          <input
+            name="consent"
+            type="checkbox"
+            checked={consent}
+            onChange={(event) => setConsent(event.target.checked)}
+          />{' '}
+          Saya menyetujui{' '}
+          <a
+            className="font-semibold text-ink underline"
+            href="/legal/terms"
+            target="_blank"
+            rel="noreferrer"
           >
-            {slugState.message}
+            Syarat Layanan
+          </a>{' '}
+          dan{' '}
+          <a
+            className="font-semibold text-ink underline"
+            href="/legal/privacy"
+            target="_blank"
+            rel="noreferrer"
+          >
+            Kebijakan Privasi
+          </a>{' '}
+          versi <span data-testid="consent-version">{props.consentVersion}</span>.
+          {fieldError('consent')}
+        </label>
+        <div data-testid="captcha-widget" className="text-[12px] text-muted">
+          {props.fakeCaptcha ? (
+            <label>
+              <input
+                name="captcha"
+                type="checkbox"
+                checked={captchaToken !== ''}
+                onChange={(event) => setCaptchaToken(event.target.checked ? 'captcha-test' : '')}
+              />{' '}
+              Saya bukan robot (CAPTCHA uji)
+            </label>
+          ) : props.turnstileSiteKey ? (
+            <TurnstileWidget
+              siteKey={props.turnstileSiteKey}
+              resetKey={captchaReset}
+              onToken={setCaptchaToken}
+            />
+          ) : (
+            <p>CAPTCHA belum dikonfigurasi; pendaftaran belum dapat dikirim.</p>
+          )}
+          {fieldError('captchaToken')}
+        </div>
+        {errors.form && (
+          <p role="alert" data-testid="error-form" className="text-center text-[11px] text-out">
+            {errors.form}
           </p>
         )}
-        {fieldError('slug')}
-      </label>
-      <label className="block text-[11px] font-semibold text-muted">
-        PIN pemilik (4 digit)
-        <Input className="mt-1" name="pin" type="password" inputMode="numeric" maxLength={4} autoComplete="off" value={pin} onChange={(event) => setPin(event.target.value)} aria-invalid={Boolean(errors.pin)} />
-        {fieldError('pin')}
-      </label>
-      <label className="block text-[11px] font-semibold text-muted">
-        Konfirmasi PIN
-        <Input
-          className="mt-1"
-          name="pinConfirm"
-          type="password"
-          inputMode="numeric"
-          maxLength={4}
-          autoComplete="off"
-          value={pinConfirm}
-          onChange={(event) => setPinConfirm(event.target.value)}
-          aria-invalid={Boolean(errors.pinConfirm)}
-        />
-        {fieldError('pinConfirm')}
-      </label>
-      <label className="block text-[12px] text-muted">
-        <input name="consent" type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} /> Saya menyetujui{' '}
-        <a className="font-semibold text-ink underline" href="/legal/terms" target="_blank" rel="noreferrer">Syarat Layanan</a> dan{' '}
-        <a className="font-semibold text-ink underline" href="/legal/privacy" target="_blank" rel="noreferrer">Kebijakan Privasi</a> versi{' '}
-        <span data-testid="consent-version">{props.consentVersion}</span>.
-        {fieldError('consent')}
-      </label>
-      <div data-testid="captcha-widget" className="text-[12px] text-muted">
-        {props.fakeCaptcha ? (
-          <label>
-            <input
-              name="captcha"
-              type="checkbox"
-              checked={captchaToken !== ''}
-              onChange={(event) => setCaptchaToken(event.target.checked ? 'captcha-test' : '')}
-            />{' '}
-            Saya bukan robot (CAPTCHA uji)
-          </label>
-        ) : props.turnstileSiteKey ? (
-          <TurnstileWidget siteKey={props.turnstileSiteKey} resetKey={captchaReset} onToken={setCaptchaToken} />
-        ) : (
-          <p>CAPTCHA belum dikonfigurasi; pendaftaran belum dapat dikirim.</p>
-        )}
-        {fieldError('captchaToken')}
-      </div>
-      {errors.form && (
-        <p role="alert" data-testid="error-form" className="text-center text-[11px] text-out">
-          {errors.form}
-        </p>
-      )}
-      <div className="flex gap-2">
-        <Button type="button" variant="ghost" className="flex-1" onClick={() => setStep(3)}>
-          Kembali
-        </Button>
-        <Button type="submit" variant="dark" className="flex-1" disabled={submitting || !plan || !captchaReady}>
-          {submitting ? 'Membuat usaha…' : 'Buat usaha'}
-        </Button>
-      </div>
+        <div className="flex gap-2">
+          <Button type="button" variant="ghost" className="flex-1" onClick={() => setStep(3)}>
+            Kembali
+          </Button>
+          <Button
+            type="submit"
+            variant="dark"
+            className="flex-1"
+            disabled={submitting || !plan || !captchaReady}
+          >
+            {submitting ? 'Membuat usaha…' : 'Buat usaha'}
+          </Button>
+        </div>
       </div>
     </form>
   );

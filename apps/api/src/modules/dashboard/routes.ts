@@ -1,4 +1,4 @@
-import { ACTIVE_ORDER_STATUSES, TIMEZONE_IANA } from '@pos/shared';
+import { ACTIVE_ORDER_STATUSES, PAYMENT_METHOD_LABELS, TIMEZONE_IANA } from '@pos/shared';
 
 import { whyProductNotReady } from '../../lib/catalog';
 import { getEntitlements } from '../../lib/entitlements';
@@ -131,7 +131,7 @@ export async function dashboardRoutes(app: AppInstance): Promise<void> {
             status: { not: 'CANCELLED' },
             createdAt: range,
           },
-          select: { total: true },
+          select: { total: true, paymentMethod: true },
         }),
         prisma.ingredient.findMany({
           where: { storeId: store.id, isActive: true },
@@ -182,6 +182,18 @@ export async function dashboardRoutes(app: AppInstance): Promise<void> {
       const pendingOrders = activeOrders.filter((order) => order.status === 'PENDING_CONFIRMATION');
 
       const revenueToday = paidToday.reduce((total, order) => total + Number(order.total), 0);
+      const methodCounts = new Map<string, number>();
+      for (const order of paidToday) {
+        const method = order.paymentMethod ?? 'UNPAID';
+        methodCounts.set(method, (methodCounts.get(method) ?? 0) + 1);
+      }
+      const paymentMethods = [...methodCounts.entries()]
+        .sort((a, b) => b[1] - a[1])
+        .map(([method, count]) => ({
+          method,
+          label: PAYMENT_METHOD_LABELS[method as keyof typeof PAYMENT_METHOD_LABELS],
+          count,
+        }));
 
       return success({
         kpis: {
@@ -189,6 +201,7 @@ export async function dashboardRoutes(app: AppInstance): Promise<void> {
           paidCount: paidToday.length,
           activeOrders: activeOrders.length,
           badProducts: badProducts.length,
+          paymentMethods,
         },
         activeOrders: activeOrders.map(serializeOrderSummary),
         pendingOrders: pendingOrders.map((order) =>

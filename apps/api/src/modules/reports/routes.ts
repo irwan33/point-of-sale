@@ -148,23 +148,29 @@ export async function reportRoutes(app: AppInstance): Promise<void> {
             select: {
               nameSnapshot: true,
               quantity: true,
+              lineTotal: true,
+              product: { select: { imageUrl: true } },
             },
           },
         },
       });
 
-      const totals = new Map<string, number>();
+      const totals = new Map<string, { quantity: number; revenue: number; imageUrl: string }>();
       for (const order of orders) {
         for (const item of order.items) {
-          totals.set(item.nameSnapshot, (totals.get(item.nameSnapshot) ?? 0) + item.quantity);
+          const current = totals.get(item.nameSnapshot) ?? { quantity: 0, revenue: 0, imageUrl: '' };
+          current.quantity += item.quantity;
+          current.revenue += numberValue(item.lineTotal);
+          current.imageUrl ||= item.product?.imageUrl ?? '';
+          totals.set(item.nameSnapshot, current);
         }
       }
 
       return success(
         [...totals.entries()]
-          .sort((a, b) => b[1] - a[1])
+          .sort((a, b) => b[1].quantity - a[1].quantity)
           .slice(0, request.query.limit)
-          .map(([name, quantity]) => ({ name, quantity })),
+          .map(([name, total]) => ({ name, ...total })),
       );
     },
   );

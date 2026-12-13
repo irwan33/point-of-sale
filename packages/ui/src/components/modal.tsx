@@ -21,6 +21,10 @@ export interface ModalProps {
   footer?: ReactNode;
   size?: keyof typeof sizeClasses;
   closeOnBackdrop?: boolean;
+  /** `bottom`: lembar dari bawah layar (mobile), di layar lebar tetap di tengah. */
+  placement?: 'center' | 'bottom';
+  /** Nama dialog untuk pembaca layar bila judul tidak berupa teks. */
+  label?: string;
 }
 
 export function Modal({
@@ -32,6 +36,8 @@ export function Modal({
   footer,
   size = 'md',
   closeOnBackdrop = true,
+  placement = 'center',
+  label,
 }: ModalProps) {
   const dialogRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
@@ -64,7 +70,14 @@ export function Modal({
   }
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto p-4">
+    <div
+      className={cn(
+        'fixed inset-0 z-50 flex justify-center',
+        placement === 'bottom'
+          ? 'items-end sm:items-center sm:p-4'
+          : 'items-center overflow-y-auto p-4',
+      )}
+    >
       <button
         type="button"
         aria-label="Tutup dialog"
@@ -79,13 +92,19 @@ export function Modal({
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
-        aria-label={typeof title === 'string' ? title : 'Dialog'}
+        aria-label={label ?? (typeof title === 'string' ? title : 'Dialog')}
         tabIndex={-1}
         className={cn(
-          'relative my-auto w-full rounded-2xl border border-line bg-surface p-5 shadow-2xl outline-none',
+          'relative w-full border border-line bg-surface p-5 shadow-2xl outline-none',
+          placement === 'bottom'
+            ? 'max-h-[92dvh] overflow-y-auto rounded-t-[28px] pt-3 sm:rounded-[28px]'
+            : 'my-auto rounded-2xl',
           sizeClasses[size],
         )}
       >
+        {placement === 'bottom' && (
+          <div aria-hidden="true" className="mx-auto mb-4 h-1.5 w-12 rounded-full bg-line" />
+        )}
         {(title || description) && (
           <div className="mb-4">
             {title && <h2 className="text-[17px] font-bold tracking-tight text-ink">{title}</h2>}

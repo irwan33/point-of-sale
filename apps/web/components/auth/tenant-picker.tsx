@@ -24,7 +24,11 @@ export const ROLE_LABELS: Record<DashboardRole, { label: string; description: st
 function TenantLogo({ tenant }: { tenant: PickerTenant }) {
   return (
     <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-action text-[12px] font-bold text-white">
-      {tenant.logoUrl ? <img src={tenant.logoUrl} alt="" className="h-full w-full object-cover" /> : initials(tenant.name)}
+      {tenant.logoUrl ? (
+        <img src={tenant.logoUrl} alt="" className="h-full w-full object-cover" />
+      ) : (
+        initials(tenant.name)
+      )}
     </span>
   );
 }
@@ -61,8 +65,14 @@ export function TenantPicker(props: {
     setAdding(true);
     setAddError('');
     try {
-      const response = await fetch('/api/v1/public/register/add-tenant', { method: 'POST', headers: { accept: 'application/json' } });
-      const body = (await response.json().catch(() => ({}))) as { data?: { redirectUrl?: string }; error?: { message?: string } };
+      const response = await fetch('/api/v1/public/register/add-tenant', {
+        method: 'POST',
+        headers: { accept: 'application/json' },
+      });
+      const body = (await response.json().catch(() => ({}))) as {
+        data?: { redirectUrl?: string };
+        error?: { message?: string };
+      };
       if (response.ok && body.data?.redirectUrl) {
         window.location.assign(body.data.redirectUrl);
         return;
@@ -134,7 +144,11 @@ export function TenantPicker(props: {
             <p className="mb-4 text-[12px] text-muted">
               Sesi pemilihan usaha sudah kedaluwarsa. Masuk lagi.
             </p>
-            <a href="/masuk" className="text-[12px] font-semibold text-ink underline" data-testid="picker-login-again">
+            <a
+              href="/masuk"
+              className="text-[12px] font-semibold text-ink underline"
+              data-testid="picker-login-again"
+            >
               Kembali ke halaman masuk
             </a>
           </div>
@@ -142,18 +156,27 @@ export function TenantPicker(props: {
           <div role="alert" data-testid="picker-empty" className="text-center">
             <h1 className="mb-2 text-[19px] font-bold text-ink">Belum ada akses usaha</h1>
             <p className="text-[12px] text-muted">
-              Akun {props.email ?? 'ini'} belum memiliki akses pemilik atau manajer ke usaha aktif mana pun. Minta
-              undangan dari pemilik usaha{props.canAddTenant ? ', atau tambah usaha Anda sendiri' : ''}.
+              Akun {props.email ?? 'ini'} belum memiliki akses pemilik atau manajer ke usaha aktif
+              mana pun. Minta undangan dari pemilik usaha
+              {props.canAddTenant ? ', atau tambah usaha Anda sendiri' : ''}.
             </p>
           </div>
         ) : step === 'Usaha' ? (
           <>
             <div className="mb-4 text-center">
               <h1 className="text-[21px] font-bold tracking-tight text-ink">Pilih usaha</h1>
-              {props.email && <p className="mt-1 text-[11px] text-muted" data-testid="picker-email">{props.email}</p>}
+              {props.email && (
+                <p className="mt-1 text-[11px] text-muted" data-testid="picker-email">
+                  {props.email}
+                </p>
+              )}
             </div>
             {error && (
-              <p role="alert" className="mb-3 text-center text-[11px] text-out" data-testid="picker-error">
+              <p
+                role="alert"
+                className="mb-3 text-center text-[11px] text-out"
+                data-testid="picker-error"
+              >
                 {error}
               </p>
             )}
@@ -170,11 +193,14 @@ export function TenantPicker(props: {
                     <span className="min-w-0 flex-1">
                       <b className="block truncate text-[13px] text-ink">{item.name}</b>
                       <span className="text-[10px] text-muted">
-                        {item.roles.map((entry) => ROLE_LABELS[entry.role].label).join(', ')} · {item.outlets} outlet
+                        {item.roles.map((entry) => ROLE_LABELS[entry.role].label).join(', ')} ·{' '}
+                        {item.outlets} outlet
                       </span>
                     </span>
                     {props.current === item.slug && <Badge tone="muted">Saat ini</Badge>}
-                    <span className="text-[16px] text-faint" aria-hidden="true">→</span>
+                    <span className="text-[16px] text-faint" aria-hidden="true">
+                      →
+                    </span>
                   </button>
                 </li>
               ))}
@@ -182,14 +208,24 @@ export function TenantPicker(props: {
           </>
         ) : (
           <>
-            <div className="mb-4 flex items-center gap-3 rounded-xl border border-line bg-soft px-3 py-2" data-testid="selected-tenant">
+            <div
+              className="mb-4 flex items-center gap-3 rounded-xl border border-line bg-soft px-3 py-2"
+              data-testid="selected-tenant"
+            >
               <TenantLogo tenant={tenant!} />
               <span className="min-w-0 flex-1">
                 <b className="block truncate text-[13px] text-ink">{tenant!.name}</b>
-                <span className="text-[10px] text-muted">{role ? ROLE_LABELS[role.role].label : `${tenant!.outlets} outlet`}</span>
+                <span className="text-[10px] text-muted">
+                  {role ? ROLE_LABELS[role.role].label : `${tenant!.outlets} outlet`}
+                </span>
               </span>
               {props.tenants.length > 1 && (
-                <Button variant="ghost" size="sm" onClick={() => chooseTenant(undefined)} data-testid="change-tenant">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => chooseTenant(undefined)}
+                  data-testid="change-tenant"
+                >
                   Ganti
                 </Button>
               )}
@@ -211,7 +247,9 @@ export function TenantPicker(props: {
                       className="rounded-xl border border-line bg-surface px-4 py-3 text-left transition hover:border-action"
                     >
                       <b className="block text-[13px] text-ink">{ROLE_LABELS[item.role].label}</b>
-                      <span className="text-[10px] text-muted">{ROLE_LABELS[item.role].description}</span>
+                      <span className="text-[10px] text-muted">
+                        {ROLE_LABELS[item.role].description}
+                      </span>
                     </button>
                   ))}
                 </div>
@@ -219,18 +257,37 @@ export function TenantPicker(props: {
             ) : (
               <>
                 <h1 className="mb-1 text-center text-[19px] font-bold text-ink">Masukkan PIN</h1>
-                <p className="mb-4 text-center text-[11px] text-muted">PIN 4 digit akun Anda di usaha ini.</p>
-                <p className="mb-2 min-h-4 text-center text-[10px] text-out" role="alert" data-testid="pin-error">
+                <p className="mb-4 text-center text-[11px] text-muted">
+                  PIN 4 digit akun Anda di usaha ini.
+                </p>
+                <p
+                  className="mb-2 min-h-4 text-center text-[10px] text-out"
+                  role="alert"
+                  data-testid="pin-error"
+                >
                   {done ? '' : error}
                 </p>
                 {done ? (
-                  <p className="text-center text-[12px] text-ink" role="status" data-testid="pin-success">
+                  <p
+                    className="text-center text-[12px] text-ink"
+                    role="status"
+                    data-testid="pin-success"
+                  >
                     PIN benar. Membuka dashboard…
                   </p>
                 ) : (
-                  <PinPad value={pin} onChange={setPin} onComplete={(next) => void submit(next)} disabled={submitting} />
+                  <PinPad
+                    value={pin}
+                    onChange={setPin}
+                    onComplete={(next) => void submit(next)}
+                    disabled={submitting}
+                  />
                 )}
-                {submitting && !done && <p className="mt-3 text-center text-[11px] text-muted" role="status">Memeriksa PIN…</p>}
+                {submitting && !done && (
+                  <p className="mt-3 text-center text-[11px] text-muted" role="status">
+                    Memeriksa PIN…
+                  </p>
+                )}
                 {tenant!.roles.length > 1 && !done && (
                   <div className="mt-4 flex justify-center">
                     <Button
@@ -247,21 +304,29 @@ export function TenantPicker(props: {
                   </div>
                 )}
                 <p className="mt-4 text-center text-[10px] text-faint">
-                  Lupa PIN? Manajer: minta pemilik mengatur ulang PIN di menu Staf. Pemilik: hubungi admin UbyKasir.
+                  Lupa PIN? Manajer: minta pemilik mengatur ulang PIN di menu Staf. Pemilik: hubungi
+                  admin UbyKasir.
                 </p>
               </>
             )}
           </>
         )}
 
-        {!expired && props.canAddTenant && (
+        {/* Tambah usaha pindah ke Pengaturan (pemilik); di sini hanya untuk akun yang belum punya usaha. */}
+        {!expired && props.canAddTenant && props.tenants.length === 0 && (
           <div className="mt-6 border-t border-[#ececea] pt-4 text-center">
             {addError && (
               <p role="alert" className="mb-2 text-[11px] text-out" data-testid="add-tenant-error">
                 {addError}
               </p>
             )}
-            <Button variant="ghost" className="w-full" onClick={addTenant} disabled={adding} data-testid="add-tenant">
+            <Button
+              variant="ghost"
+              className="w-full"
+              onClick={addTenant}
+              disabled={adding}
+              data-testid="add-tenant"
+            >
               {adding ? 'Membuka…' : '+ Tambah usaha'}
             </Button>
           </div>

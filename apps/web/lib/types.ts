@@ -298,6 +298,7 @@ export interface OrderItemDto {
   quantity: number;
   note: string;
   lineTotal: number;
+  createdAt: string;
   modifiers: OrderItemModifierDto[];
 }
 
@@ -431,7 +432,10 @@ export interface OrderSummaryDto {
   paymentMethod: PaymentMethod | null;
   paymentMethodLabel: string | null;
   itemSummary: string;
+  /** Item tambahan yang belum diantar (setelah pesanan terakhir Siap/Selesai); null bila tidak ada. */
+  pendingItemSummary: string | null;
   itemCount: number;
+  lineCount: number;
   createdAt: string;
 }
 
@@ -456,6 +460,9 @@ export interface TableDto {
   orderCount: number;
   pendingConfirmationCount: number;
   unpaidTotal: number;
+  /** Pesanan yang sedang berjalan (sesi terbuka atau belum dibayar) dan totalnya. */
+  currentOrderCount: number;
+  currentTotal: number;
   requests: Array<{
     id: string;
     type: 'WAITER' | 'BILL';
@@ -484,6 +491,7 @@ export interface DashboardData {
     paidCount: number;
     activeOrders: number;
     badProducts: number;
+    paymentMethods: Array<{ method: string; label: string; count: number }>;
   };
   activeOrders: OrderSummaryDto[];
   pendingOrders: OrderDto[];
