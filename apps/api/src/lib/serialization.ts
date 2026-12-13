@@ -276,6 +276,7 @@ export function serializeOrder(
       quantity: item.quantity,
       note: item.note,
       lineTotal: numberValue(item.lineTotal),
+      createdAt: item.createdAt.toISOString(),
       modifiers: item.modifiers.map((modifier) => ({
         id: modifier.id,
         modifierId: modifier.modifierId,
@@ -357,6 +358,18 @@ export function serializeOrderPublic(
   };
 }
 
+/** Item yang belum diantar: dibuat setelah pesanan terakhir kali Siap/Selesai; null bila belum pernah diantar. */
+function pendingItemSummary(order: OrderWithRelations): string | null {
+  const served = order.statusHistory
+    .filter((entry) => entry.toStatus === 'READY' || entry.toStatus === 'COMPLETED')
+    .at(-1)?.createdAt;
+  if (!served) return null;
+  const pending = order.items.filter((item) => item.createdAt > served);
+  return pending.length > 0
+    ? pending.map((item) => `${item.quantity}× ${item.nameSnapshot}`).join(', ')
+    : null;
+}
+
 export function serializeOrderSummary(order: OrderWithRelations) {
   return {
     id: order.id,
@@ -376,7 +389,9 @@ export function serializeOrderSummary(order: OrderWithRelations) {
     paymentMethod: order.paymentMethod,
     paymentMethodLabel: order.paymentMethod ? PAYMENT_METHOD_LABELS[order.paymentMethod] : null,
     itemSummary: order.items.map((item) => `${item.quantity}× ${item.nameSnapshot}`).join(', '),
+    pendingItemSummary: pendingItemSummary(order),
     itemCount: order.items.reduce((total, item) => total + item.quantity, 0),
+    lineCount: order.items.length,
     createdAt: isoDate(order.createdAt),
   };
 }
@@ -389,6 +404,12 @@ export function serializeTable(table: TableWithRelations) {
   const unpaidTotal = orders
     .filter((order) => order.paymentStatus !== 'PAID')
     .reduce((total, order) => total + numberValue(order.total), 0);
+
+  // Pesanan yang sedang berjalan di meja: bagian sesi terbuka, atau belum dibayar (open order kasir tanpa sesi).
+  const currentOrders = orders.filter(
+    (order) =>
+      (session !== null && order.tableSessionId === session.id) || order.paymentStatus !== 'PAID',
+  );
 
   let status = { code: 'EMPTY', label: 'Kosong' };
 
@@ -434,6 +455,8 @@ export function serializeTable(table: TableWithRelations) {
     pendingConfirmationCount: orders.filter((order) => order.status === 'PENDING_CONFIRMATION')
       .length,
     unpaidTotal,
+    currentOrderCount: currentOrders.length,
+    currentTotal: currentOrders.reduce((total, order) => total + numberValue(order.total), 0),
     requests: pendingRequests.map((request) => ({
       id: request.id,
       type: request.type,

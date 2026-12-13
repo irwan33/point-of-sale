@@ -1,5 +1,6 @@
 import {
   ACTIVE_ORDER_STATUSES,
+  addOrderItemsSchema,
   cancelOrderSchema,
   createOrderSchema,
   orderListQuerySchema,
@@ -14,6 +15,7 @@ import { writeAudit } from '../../lib/audit';
 import { badRequest } from '../../lib/errors';
 import { success } from '../../lib/http';
 import {
+  addOrderItems,
   cancelOrder,
   confirmOrder,
   createOrder,
@@ -298,6 +300,44 @@ export async function orderRoutes(app: AppInstance): Promise<void> {
         'order',
         order.id,
       );
+
+      return success(
+        serializeOrder(updated, {
+          reservationMinutes: store.settings?.reservationMinutes,
+        }),
+      );
+    },
+  );
+
+  app.post(
+    '/orders/:orderNo/items',
+    {
+      preHandler: [app.requirePermission('manage_orders')],
+      schema: {
+        tags: ['Orders'],
+        summary: 'Tambah item ke pesanan dine-in yang belum dibayar',
+        security: [{ bearerAuth: [] }],
+        params: orderNoParamSchema,
+        body: addOrderItemsSchema,
+      },
+    },
+    async (request) => {
+      const store = await getStoreContext();
+      const actor = actorFromUser(request.user);
+      const order = await getOrderByNo(request.params.orderNo);
+      const updated = await addOrderItems({
+        store,
+        orderId: order.id,
+        lines: request.body.lines.map((line) => ({
+          productId: line.productId,
+          quantity: line.quantity,
+          modifierIds: line.modifierIds,
+          note: line.note,
+        })),
+        actor,
+      });
+
+      await writeAudit(actor, `Item ditambahkan ke pesanan ${order.orderNo}`, 'order', order.id);
 
       return success(
         serializeOrder(updated, {

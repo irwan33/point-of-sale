@@ -112,9 +112,19 @@ export default function KdsPage() {
                           {order.channelLabel}
                           {order.customerName ? ` · ${order.customerName}` : ''}
                         </div>
-                        <p className="my-2 border-y border-[#f0f0ee] py-2 text-[10px] text-ink">
-                          {order.itemSummary}
-                        </p>
+                        {order.pendingItemSummary ? (
+                          // Pesanan tambahan meja: dapur hanya membuat item baru; item lama sudah diantar.
+                          <div className="my-2 border-y border-[#f0f0ee] py-2 text-[10px]">
+                            <p className="font-bold text-ink">
+                              Tambahan: {order.pendingItemSummary}
+                            </p>
+                            <p className="mt-0.5 text-faint">Semua item meja: {order.itemSummary}</p>
+                          </div>
+                        ) : (
+                          <p className="my-2 border-y border-[#f0f0ee] py-2 text-[10px] text-ink">
+                            {order.itemSummary}
+                          </p>
+                        )}
                         <Button
                           variant="dark"
                           className="w-full"
