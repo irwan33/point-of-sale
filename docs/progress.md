@@ -964,3 +964,12 @@ Menjawab K1-K7 (catatan 07b423c); keputusan lengkap dan daftar endpoint terbatas
 - Bukti curl: GET /api/v1/products?limit=1 (kopisore, paket dengan Inventori) -> success true, `stockQty: null`, stockStatus AVAILABLE (QTY diabaikan di paket dengan resep).
 - Batas: komentar `shortcut:` di cancelOrder. Paket dibaca saat batal, bukan saat pesanan dibuat, jadi pesanan yang melintasi ganti paket bisa salah mengembalikan QTY. Edit/Hapus belum dicek di browser.
 - Menunggu pemilik: RISIKO DEPLOY. Semua produk tenant Basic yang sudah ada akan berstatus Habis dan tidak bisa dijual sampai QTY-nya diisi lewat Edit. Ini sesuai keputusan "kosong = stok habis"; beri tahu tenant Basic sebelum deploy. Deploy butuh `prisma migrate deploy`.
+
+## Deploy 2026-12-20: Closing Harian, Komplimen, edit item, Buka/Tutup Outlet, QTY Basic
+
+- Commit 16fee18 di branch `feat/closing-komplimen-qty` (di-push ke origin; belum di-merge ke main). CHANGELOG.md baru.
+- Gerbang sebelum commit: turbo lint+typecheck 14/14, build root 6/6, shared 118, ui 5, admin-web 7, web 175, api 374/374. `scripts/build-deploy.sh .env.production` lulus (paket 35 MB, tanpa file .env).
+- Backup DB produksi sebelum migrasi: `~/backups-pos/pos-20261220T123723Z-pre-deploy.sql.gz` (67 CREATE TABLE).
+- Insiden (sekitar 19.40–19.46 WIB, ±6 menit): urutan deploy mengekstrak paket dan me-restart aplikasi sebelum migrasi berhasil. `prisma generate` lalu `migrate deploy` gagal (panik thread, kemudian `spawn EAGAIN`: kuota proses akun habis selama aplikasi jalan). Kode baru jalan di skema lama: /masuk 502, /api/v1/public/store 500. Generate diulang dengan batas thread dan berhasil. Schema engine tetap EAGAIN, jadi 4 migrasi (`online_food_orders`, `compliment_payment`, `outlet_closed`, `product_stock_qty`) dijalankan lewat klien mysql dan dicatat di `_prisma_migrations` dengan checksum sha256 file. Kolom `products.stock_qty`, `store_settings.outlet_closed`, dan `orders.online_platform` terverifikasi ada. Panduan `docs/deploy-cpanel.md` ditambah catatan urutan dan cara ini.
+- Produksi setelah restart: /, /masuk, /daftar, /admin/login, kopisore /login, /api/v1/public/store, /app/reports, /app/products semua 200. PATCH /api/v1/store/outlet tanpa body -> 400 (rute terpasang).
+- Menunggu pemilik: produk tenant Basic yang sudah ada kini Habis sampai QTY diisi lewat Edit. Komplimen perlu dinyalakan per toko. Merge `feat/closing-komplimen-qty` ke main bila disetujui.

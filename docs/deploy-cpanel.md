@@ -100,6 +100,13 @@ set -a && . ../../.env && set +a && ./node_modules/.bin/prisma migrate deploy
 touch ~/ubykasir-app/tmp/restart.txt
 ```
 
+Catatan (deploy 2026-12-20): `prisma generate` dan `migrate deploy` gagal (panik thread / `spawn EAGAIN`)
+bila aplikasi sedang jalan, karena kuota proses akun habis. Jalankan dengan `GOMAXPROCS=2 TOKIO_WORKER_THREADS=2
+UV_THREADPOOL_SIZE=2 NODE_OPTIONS=--v8-pool-size=2 CHECKPOINT_DISABLE=1`, dan **sebelum** `tar -xzf` /
+`restart.txt`, supaya kode baru tidak jalan di skema lama. Bila schema engine tetap EAGAIN: backup dulu
+(`mysqldump ... | gzip > ~/backups-pos/...`), jalankan tiap `migration.sql` lewat klien `mysql`, lalu catat
+di `_prisma_migrations` (checksum = `sha256sum migration.sql`, `finished_at`, `applied_steps_count=1`).
+
 `~/ubykasir-app/.env` (600) berisi semua variabel produksi termasuk `TOKIO_WORKER_THREADS=2`,
 `UV_THREADPOOL_SIZE=2`, `NODE_OPTIONS=--v8-pool-size=2`, `GOMAXPROCS=2`. API menolak start tanpa
 SMTP, `VERIFICATION_CODE_KEY`, dan `CAPTCHA_SECRET`.
