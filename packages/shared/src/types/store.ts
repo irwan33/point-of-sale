@@ -34,6 +34,7 @@ export interface StoreSettingsValue {
   webEnabled: boolean;
   qrEnabled: boolean;
   hoursEnabled: boolean;
+  outletClosed: boolean;
   paymentMethods: Record<PaymentMethod, boolean>;
 }
 

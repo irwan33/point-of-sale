@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { STAFF_PERMISSIONS, STAFF_ROLES, roleCan } from './roles';
+import { STAFF_PERMISSIONS, STAFF_ROLES, STAFF_ROLE_TABS, roleCan } from './roles';
 
 describe('financial report permissions', () => {
   it.each(STAFF_ROLES)('view_reports hanya untuk OWNER dan MANAGER (%s)', (role) => {
@@ -44,5 +44,22 @@ describe('financial report permissions', () => {
 
   it.each(STAFF_ROLES)('manage_period_close hanya untuk OWNER (%s)', (role) => {
     expect(roleCan(role, 'manage_period_close')).toBe(role === 'OWNER');
+  });
+
+  it.each(STAFF_ROLES)('view_daily_closing untuk OWNER, MANAGER, CASHIER (%s)', (role) => {
+    expect(roleCan(role, 'view_daily_closing')).toBe(role !== 'KITCHEN');
+  });
+
+  it.each(STAFF_ROLES)('refund_order untuk OWNER, MANAGER, CASHIER (%s)', (role) => {
+    expect(roleCan(role, 'refund_order')).toBe(role !== 'KITCHEN');
+  });
+
+  it.each(STAFF_ROLES)('toggle_outlet untuk OWNER, MANAGER, CASHIER (%s)', (role) => {
+    expect(roleCan(role, 'toggle_outlet')).toBe(role !== 'KITCHEN');
+  });
+
+  it('tab Laporan tampil untuk kasir, tidak untuk dapur', () => {
+    expect(STAFF_ROLE_TABS.CASHIER).toContain('rep');
+    expect(STAFF_ROLE_TABS.KITCHEN).not.toContain('rep');
   });
 });

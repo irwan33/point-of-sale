@@ -2,11 +2,14 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  ONLINE_PLATFORMS,
+  ONLINE_PLATFORM_LABELS,
   ORDER_TYPE_LABELS,
   PAYMENT_METHOD_LABELS,
   computeOrderTotals,
   createIdempotencyKey,
   formatIDR,
+  type OnlinePlatform,
   type OrderType,
   type PaymentMethod,
 } from '@pos/shared';
@@ -47,7 +50,7 @@ interface CartLine {
   note: string;
 }
 
-const PAYMENT_METHODS: PaymentMethod[] = ['CASH', 'QRIS', 'CARD', 'UNPAID'];
+const PAYMENT_METHODS: PaymentMethod[] = ['CASH', 'QRIS', 'CARD', 'UNPAID', 'COMPLIMENT'];
 
 export default function PosPage() {
   const queryClient = useQueryClient();
@@ -60,6 +63,7 @@ export default function PosPage() {
   const [availableOnly, setAvailableOnly] = useState(false);
   const [cart, setCart] = useState<CartLine[]>([]);
   const [orderType, setOrderType] = useState<OrderType>('DINE_IN');
+  const [onlinePlatform, setOnlinePlatform] = useState<OnlinePlatform>('GOFOOD');
   const [tableId, setTableId] = useState('');
   const [note, setNote] = useState('');
   const [discountPercent, setDiscountPercent] = useState(0);
@@ -67,6 +71,8 @@ export default function PosPage() {
   const [paymentOpen, setPaymentOpen] = useState(false);
   const [orderOpen, setOrderOpen] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('CASH');
+  const [complimentReason, setComplimentReason] = useState('');
+  const isCompliment = paymentMethod === 'COMPLIMENT';
   const [selectedProduct, setSelectedProduct] = useState<ProductDto | null>(null);
   const [selectedModifiers, setSelectedModifiers] = useState<string[]>([]);
   const [itemNote, setItemNote] = useState('');
@@ -116,7 +122,9 @@ export default function PosPage() {
   const activeTables = tables.filter((table) => table.isActive);
 
   const availablePaymentMethods = useMemo(
-    () => PAYMENT_METHODS.filter((method) => store?.settings.paymentMethods[method] ?? true),
+    () => PAYMENT_METHODS.filter(
+        (method) => store?.settings.paymentMethods[method] ?? method !== 'COMPLIMENT',
+      ),
     [store?.settings.paymentMethods],
   );
 
@@ -166,7 +174,8 @@ export default function PosPage() {
   const subtotal = cart.reduce((total, line) => total + line.unitPrice * line.quantity, 0);
   const totals = computeOrderTotals({
     subtotal,
-    discountPercent,
+    // Sama dengan server: komplimen = diskon 100%.
+    discountPercent: isCompliment ? 100 : discountPercent,
     serviceRate: store?.settings.serviceRate ?? 0,
     taxRate: store?.settings.taxRate ?? 0,
     rounding: store?.settings.rounding ?? 0,
@@ -181,9 +190,11 @@ export default function PosPage() {
           channel: 'POS',
           type: orderType,
           tableId: orderType === 'DINE_IN' ? tableId : undefined,
+          onlinePlatform: orderType === 'ONLINE' ? onlinePlatform : undefined,
           note,
           discountPercent,
           paymentMethod,
+          complimentReason: isCompliment ? complimentReason.trim() : undefined,
           lines: cart.map((line) => ({
             productId: line.productId,
             quantity: line.quantity,
@@ -203,6 +214,7 @@ export default function PosPage() {
       setTableId('');
       setOrderType('DINE_IN');
       setPaymentMethod('CASH');
+      setComplimentReason('');
       setIdempotencyKey(createIdempotencyKey('pos'));
       toast('Order berhasil dibuat.', 'success');
       void queryClient.invalidateQueries({ queryKey: ['products'] });
@@ -370,6 +382,11 @@ export default function PosPage() {
 
   const itemCount = cart.reduce((total, line) => total + line.quantity, 0);
   const tableName = activeTables.find((table) => table.id === tableId)?.name;
+  const orderContextLabel = addTo
+    ? `Item tambahan · ${addTarget?.tableName ?? `#${addTo}`}`
+    : orderType === 'ONLINE'
+      ? `${ORDER_TYPE_LABELS.ONLINE} · ${ONLINE_PLATFORM_LABELS[onlinePlatform]}`
+      : `${ORDER_TYPE_LABELS[orderType]}${orderType === 'DINE_IN' && tableName ? ` · ${tableName}` : ''}`;
 
   const addBanner = addTo && (
     <div className="mb-3 flex shrink-0 items-center justify-between gap-3 rounded-2xl bg-action px-4 py-3 text-white">
@@ -577,11 +594,7 @@ export default function PosPage() {
             <div className="mb-4 flex items-start justify-between gap-3">
               <div>
                 <h2 className="text-[22px] font-bold tracking-tight text-ink">Order detail</h2>
-                <p className="mt-0.5 text-[13px] text-muted">
-                  {addTo
-                    ? `Item tambahan · ${addTarget?.tableName ?? `#${addTo}`}`
-                    : `${ORDER_TYPE_LABELS[orderType]}${orderType === 'DINE_IN' && tableName ? ` · ${tableName}` : ''}`}
-                </p>
+                <p className="mt-0.5 text-[13px] text-muted">{orderContextLabel}</p>
               </div>
               <div className="flex items-center gap-2">
                 <span className="rounded-full bg-soft px-3 py-1 text-[12px] font-semibold text-ink">
@@ -609,6 +622,7 @@ export default function PosPage() {
                     {qrEnabled && <option value="DINE_IN">Dine-in</option>}
                     <option value="TAKEAWAY">Takeaway</option>
                     <option value="LANGSUNG">Langsung</option>
+                    <option value="ONLINE">Online Food</option>
                   </Select>
                   {orderType === 'DINE_IN' ? (
                     <Select
@@ -620,6 +634,18 @@ export default function PosPage() {
                       {activeTables.map((table) => (
                         <option key={table.id} value={table.id}>
                           {table.name}
+                        </option>
+                      ))}
+                    </Select>
+                  ) : orderType === 'ONLINE' ? (
+                    <Select
+                      value={onlinePlatform}
+                      onChange={(event) => setOnlinePlatform(event.target.value as OnlinePlatform)}
+                      aria-label="Platform online"
+                    >
+                      {ONLINE_PLATFORMS.map((item) => (
+                        <option key={item} value={item}>
+                          {ONLINE_PLATFORM_LABELS[item]}
                         </option>
                       ))}
                     </Select>
@@ -697,72 +723,6 @@ export default function PosPage() {
                   </li>
                 ))}
               </ul>
-            )}
-
-            <div className="mt-3 rounded-xl bg-soft p-4">
-              <SheetRow label="Total item" value={String(itemCount)} />
-              <SheetRow label="Subtotal" value={formatIDR(totals.subtotal)} />
-              <SheetRow
-                label={`Diskon (${discountPercent}%)`}
-                value={`- ${formatIDR(totals.discountAmount)}`}
-              />
-              {(store?.settings.serviceRate ?? 0) > 0 && (
-                <SheetRow
-                  label={`Layanan (${store?.settings.serviceRate}%)`}
-                  value={formatIDR(totals.serviceAmount)}
-                />
-              )}
-              {(store?.settings.taxRate ?? 0) > 0 && (
-                <SheetRow
-                  label={`${store?.settings.taxName ?? 'Pajak'} (${store?.settings.taxRate}%)`}
-                  value={formatIDR(totals.taxAmount)}
-                />
-              )}
-              {totals.roundingAmount !== 0 && (
-                <SheetRow label="Pembulatan" value={formatIDR(totals.roundingAmount)} />
-              )}
-              <div className="mt-3 flex items-center justify-between border-t border-line pt-3 text-[17px] font-bold text-ink">
-                <span>Total pembayaran</span>
-                <span className="font-mono">{formatIDR(totals.total)}</span>
-              </div>
-            </div>
-
-            {!addTo && (
-              <>
-                <div className="mt-3 flex gap-2">
-                  <label className="flex min-w-0 flex-1 items-center justify-between gap-2 rounded-lg bg-soft px-4">
-                    <span className="text-[14px] text-muted">Diskon</span>
-                    <input
-                      type="number"
-                      inputMode="numeric"
-                      min={0}
-                      max={100}
-                      value={discountInput}
-                      onChange={(event) => setDiscountInput(event.target.value)}
-                      aria-label="Diskon persen"
-                      className="h-12 w-20 bg-transparent text-right font-mono text-[15px] outline-none"
-                    />
-                  </label>
-                  <Button
-                    className="h-12 shrink-0 px-5"
-                    onClick={() => {
-                      const next = Math.max(0, Math.min(100, Number(discountInput) || 0));
-                      setDiscountPercent(next);
-                      setDiscountInput(String(next));
-                    }}
-                  >
-                    Diskon %
-                  </Button>
-                </div>
-
-                <Input
-                  value={note}
-                  onChange={(event) => setNote(event.target.value)}
-                  placeholder="Catatan pesanan (opsional)"
-                  aria-label="Catatan pesanan"
-                  className="mt-3 h-12"
-                />
-              </>
             )}
 
             <button
@@ -947,7 +907,7 @@ export default function PosPage() {
                   <p className="mt-0.5 text-[12px] text-muted">
                     {addTo
                       ? `Item tambahan · ${addTarget?.tableName ?? `#${addTo}`}`
-                      : `${ORDER_TYPE_LABELS[orderType]} · ${orderType === 'DINE_IN' ? (tableName ?? 'Pilih meja') : 'Tanpa meja'}`}
+                      : `${ORDER_TYPE_LABELS[orderType]} · ${orderType === 'DINE_IN' ? (tableName ?? 'Pilih meja') : orderType === 'ONLINE' ? ONLINE_PLATFORM_LABELS[onlinePlatform] : 'Tanpa meja'}`}
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
@@ -977,6 +937,7 @@ export default function PosPage() {
                       {qrEnabled && <option value="DINE_IN">Dine-in</option>}
                       <option value="TAKEAWAY">Takeaway</option>
                       <option value="LANGSUNG">Langsung</option>
+                      <option value="ONLINE">Online Food</option>
                     </Select>
                     {orderType === 'DINE_IN' ? (
                       <Select
@@ -988,6 +949,20 @@ export default function PosPage() {
                         {activeTables.map((table) => (
                           <option key={table.id} value={table.id}>
                             {table.name}
+                          </option>
+                        ))}
+                      </Select>
+                    ) : orderType === 'ONLINE' ? (
+                      <Select
+                        value={onlinePlatform}
+                        onChange={(event) =>
+                          setOnlinePlatform(event.target.value as OnlinePlatform)
+                        }
+                        aria-label="Platform online"
+                      >
+                        {ONLINE_PLATFORMS.map((item) => (
+                          <option key={item} value={item}>
+                            {ONLINE_PLATFORM_LABELS[item]}
                           </option>
                         ))}
                       </Select>
@@ -1094,73 +1069,6 @@ export default function PosPage() {
                 )}
               </div>
 
-              <div className="mt-3 shrink-0 rounded-lg bg-soft px-3 py-2.5">
-                <SummaryRow label="Total item" value={String(itemCount)} />
-                <SummaryRow label="Subtotal" value={formatIDR(totals.subtotal)} />
-                <SummaryRow
-                  label={`Diskon (${discountPercent}%)`}
-                  value={`- ${formatIDR(totals.discountAmount)}`}
-                />
-                {(store?.settings.serviceRate ?? 0) > 0 && (
-                  <SummaryRow
-                    label={`Layanan (${store?.settings.serviceRate}%)`}
-                    value={formatIDR(totals.serviceAmount)}
-                  />
-                )}
-                {(store?.settings.taxRate ?? 0) > 0 && (
-                  <SummaryRow
-                    label={`${store?.settings.taxName ?? 'Pajak'} (${store?.settings.taxRate}%)`}
-                    value={formatIDR(totals.taxAmount)}
-                  />
-                )}
-                {totals.roundingAmount !== 0 && (
-                  <SummaryRow label="Pembulatan" value={formatIDR(totals.roundingAmount)} />
-                )}
-                <div className="mt-2 flex items-center justify-between border-t border-line pt-2 text-ink">
-                  <span className="text-[15px] font-semibold">Total pembayaran</span>
-                  <span className="text-[18px] font-bold">{formatIDR(totals.total)}</span>
-                </div>
-              </div>
-
-              {!addTo && (
-                <>
-                  <div className="mt-3 flex shrink-0 gap-2">
-                    <label className="flex min-w-0 flex-1 items-center justify-between gap-2 rounded-lg bg-soft px-3">
-                      <span className="text-[13px] text-muted">Diskon</span>
-                      <input
-                        type="number"
-                        inputMode="numeric"
-                        min={0}
-                        max={100}
-                        value={discountInput}
-                        onChange={(event) => setDiscountInput(event.target.value)}
-                        aria-label="Diskon persen"
-                        className="h-10 w-16 bg-transparent text-right font-mono text-[14px] outline-none"
-                      />
-                    </label>
-                    <Button
-                      variant="soft"
-                      className="h-10 shrink-0 px-4"
-                      onClick={() => {
-                        const next = Math.max(0, Math.min(100, Number(discountInput) || 0));
-                        setDiscountPercent(next);
-                        setDiscountInput(String(next));
-                      }}
-                    >
-                      Diskon %
-                    </Button>
-                  </div>
-
-                  <input
-                    value={note}
-                    onChange={(event) => setNote(event.target.value)}
-                    placeholder="Catatan pesanan (opsional)"
-                    aria-label="Catatan pesanan"
-                    className="mt-2 h-10 w-full shrink-0 rounded-lg bg-soft px-3 text-[14px] text-ink outline-none placeholder:text-muted"
-                  />
-                </>
-              )}
-
               <button
                 type="button"
                 onClick={openPayment}
@@ -1253,56 +1161,172 @@ export default function PosPage() {
       <Modal
         open={paymentOpen}
         onClose={() => setPaymentOpen(false)}
-        title="Lanjut ke pembayaran"
+        label="Lanjut ke pembayaran"
+        title={
+          <span className="flex flex-wrap items-center gap-2">
+            Lanjut ke pembayaran
+            <span className="inline-flex items-center gap-1 rounded-md bg-soft px-2 py-0.5 text-[11px] font-medium text-muted">
+              <PayIcon d="M4 10h16M6 10v8M18 10v8M5 6h14l1 4H4z" className="h-3.5 w-3.5" />
+              {orderContextLabel}
+            </span>
+          </span>
+        }
         description="Server memvalidasi ulang stok saat order dikonfirmasi."
         size="sm"
         footer={
           <>
             <Button
-              variant="ghost"
+              variant="soft"
               onClick={() => {
                 setPaymentOpen(false);
                 setOrderOpen(isPhone);
               }}
-              className="flex-1"
+              className="h-11 flex-[0.7] rounded-full border-transparent"
             >
               Kembali
             </Button>
             <Button
               variant="dark"
               onClick={() => createOrderMutation.mutate()}
-              disabled={createOrderMutation.isPending}
-              className="flex-1"
+              disabled={createOrderMutation.isPending || (isCompliment && !complimentReason.trim())}
+              className="h-11 flex-1 rounded-full"
             >
+              <PayIcon d={CHECK_CIRCLE} />
               Konfirmasi order
             </Button>
           </>
         }
       >
+        <div className="rounded-2xl bg-soft px-4 py-3.5">
+          <SummaryRow label="Total item" value={`${itemCount} item`} />
+          <SummaryRow label="Subtotal" value={formatIDR(totals.subtotal)} />
+          <SummaryRow
+            label={isCompliment ? 'Komplimen (100%)' : `Diskon (${discountPercent}%)`}
+            value={`- ${formatIDR(totals.discountAmount)}`}
+          />
+          {(store?.settings.serviceRate ?? 0) > 0 && (
+            <SummaryRow
+              label={`Layanan (${store?.settings.serviceRate}%)`}
+              value={formatIDR(totals.serviceAmount)}
+            />
+          )}
+          {(store?.settings.taxRate ?? 0) > 0 && (
+            <SummaryRow
+              label={`${store?.settings.taxName ?? 'Pajak'} (${store?.settings.taxRate}%)`}
+              value={formatIDR(totals.taxAmount)}
+            />
+          )}
+          {totals.roundingAmount !== 0 && (
+            <SummaryRow label="Pembulatan" value={formatIDR(totals.roundingAmount)} />
+          )}
+          <div className="mt-3 flex items-center justify-between border-t border-line pt-3 text-ink">
+            <span className="text-[15px] font-semibold">Total pembayaran</span>
+            <span className="text-[22px] font-bold tracking-tight">{formatIDR(totals.total)}</span>
+          </div>
+        </div>
+
+        {!addTo && (
+          <>
+            <div className="mt-3 flex shrink-0 gap-2">
+              <label className="flex min-w-0 flex-1 items-center justify-between gap-2 rounded-lg bg-soft px-3">
+                <span className="flex items-center gap-1.5 text-[13px] font-medium text-ink">
+                  <PayIcon d="M3 12V4h8l9 9-8 8zM7.5 7.5h.01" />
+                  Diskon
+                </span>
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
+                  max={100}
+                  value={discountInput}
+                  onChange={(event) => setDiscountInput(event.target.value)}
+                  aria-label="Diskon persen"
+                  className="h-10 w-16 bg-transparent text-right font-mono text-[14px] outline-none"
+                />
+              </label>
+              <Button
+                variant="soft"
+                className="h-10 shrink-0 border-transparent px-4"
+                onClick={() => {
+                  const next = Math.max(0, Math.min(100, Number(discountInput) || 0));
+                  setDiscountPercent(next);
+                  setDiscountInput(String(next));
+                }}
+              >
+                Diskon %
+              </Button>
+            </div>
+
+            <label className="mt-2 flex h-10 w-full shrink-0 items-center gap-2 rounded-lg bg-soft px-3 text-muted">
+              <PayIcon d="M4 6h16M4 11h10M4 16h7M15 19l5-5-2-2-5 5v2z" />
+              <input
+                value={note}
+                onChange={(event) => setNote(event.target.value)}
+                placeholder="Catatan pesanan (opsional)"
+                aria-label="Catatan pesanan"
+                className="h-full min-w-0 flex-1 bg-transparent text-[14px] text-ink outline-none placeholder:text-muted"
+              />
+            </label>
+          </>
+        )}
+
+        <div className="mb-2 mt-4 flex items-center justify-between">
+          <p className="text-[13px] font-semibold text-ink">Metode pembayaran</p>
+          {availablePaymentMethods.includes(paymentMethod) && (
+            <p className="text-[11px] font-medium text-muted">
+              Dipilih: {PAYMENT_METHOD_LABELS[paymentMethod]}
+            </p>
+          )}
+        </div>
         <div className="grid grid-cols-2 gap-2">
-          {availablePaymentMethods.map((method) => (
-            <button
-              key={method}
-              type="button"
-              onClick={() => setPaymentMethod(method)}
-              className={cn(
-                'rounded-xl border px-3 py-3 text-left text-[11px] transition hover:border-action',
-                paymentMethod === method ? 'border-action bg-[#f7f7f5]' : 'border-line bg-surface',
-              )}
-            >
-              {PAYMENT_METHOD_LABELS[method]}
-            </button>
-          ))}
+          {availablePaymentMethods.map((method) => {
+            const selected = paymentMethod === method;
+            const compliment = method === 'COMPLIMENT';
+            return (
+              <button
+                key={method}
+                type="button"
+                aria-pressed={selected}
+                onClick={() => setPaymentMethod(method)}
+                className={cn(
+                  'flex items-center gap-2 rounded-lg border px-3 text-left text-[14px] font-medium transition',
+                  compliment ? 'col-span-2 h-[52px]' : 'h-11',
+                  compliment
+                    ? selected
+                      ? 'border-[#b3261e] bg-[#f6cfcb] text-[#5c1410] ring-1 ring-[#b3261e]'
+                      : 'border-[#d46a62] bg-[#fadcd9] text-[#5c1410] hover:border-[#b3261e]'
+                    : selected
+                      ? 'border-action bg-action text-white'
+                      : 'border-transparent bg-soft text-ink hover:border-line',
+                )}
+              >
+                <PayIcon d={PAYMENT_METHOD_ICONS[method]} />
+                <span className="flex-1">{PAYMENT_METHOD_LABELS[method]}</span>
+                {compliment && (
+                  <span aria-hidden="true" className="rounded-full bg-[#b3261e] px-2.5 py-1 text-[11px] font-semibold text-white">
+                    Gratis · 100%
+                  </span>
+                )}
+                {selected && <PayIcon d={CHECK_CIRCLE} className="h-4 w-4 shrink-0" />}
+              </button>
+            );
+          })}
           {availablePaymentMethods.length === 0 && (
             <p className="col-span-2 text-[10px] text-out">
               Tidak ada metode pembayaran aktif. Aktifkan di Pengaturan.
             </p>
           )}
         </div>
-        <div className="mt-3 flex items-center justify-between rounded-lg bg-soft p-3 text-[12px] font-bold">
-          <span>Total pembayaran</span>
-          <span>{formatIDR(totals.total)}</span>
-        </div>
+        {isCompliment && (
+          <input
+            value={complimentReason}
+            onChange={(event) => setComplimentReason(event.target.value)}
+            maxLength={160}
+            placeholder="Alasan komplimen (wajib), mis. tamu pemilik"
+            aria-label="Alasan komplimen"
+            className="mt-2 h-10 w-full rounded-lg bg-soft px-3 text-[14px] text-ink outline-none placeholder:text-muted"
+          />
+        )}
       </Modal>
 
       <Modal
@@ -1345,18 +1369,36 @@ export default function PosPage() {
   );
 }
 
-function SummaryRow({ label, value }: { label: string; value: string }) {
+const CHECK_CIRCLE = 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M8.5 12l2.5 2.5 4.5-5';
+
+const PAYMENT_METHOD_ICONS: Record<PaymentMethod, string> = {
+  CASH: 'M3 7h18v10H3zM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5M6 10v4M18 10v4',
+  QRIS: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM14 18h2M18 14h2',
+  CARD: 'M3 6h18v12H3zM3 10h18M7 15h4',
+  UNPAID: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 7v5l3 2',
+  COMPLIMENT: 'M4 11h16v9H4zM3 7h18v4H3zM12 7v13M12 7c-2-4-6-3-5 0M12 7c2-4 6-3 5 0',
+};
+
+function PayIcon({ d, className = 'h-4 w-4 shrink-0' }: { d: string; className?: string }) {
   return (
-    <div className="mt-1 flex items-center justify-between text-[13px] text-muted">
-      <span>{label}</span>
-      <b className="font-mono font-semibold text-ink">{value}</b>
-    </div>
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className={className}
+    >
+      <path d={d} />
+    </svg>
   );
 }
 
-function SheetRow({ label, value }: { label: string; value: string }) {
+function SummaryRow({ label, value }: { label: string; value: string }) {
   return (
-    <div className="mt-1.5 flex items-center justify-between text-[14px] text-muted">
+    <div className="mt-1 flex items-center justify-between text-[13px] text-muted">
       <span>{label}</span>
       <b className="font-mono font-semibold text-ink">{value}</b>
     </div>

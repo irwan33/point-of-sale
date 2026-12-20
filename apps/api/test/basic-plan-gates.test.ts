@@ -80,9 +80,9 @@ describe('BASIC: endpoint di luar paket 402 fitur_tidak_tersedia', () => {
   it('BASIC: produk tanpa resep, bahan, dan modifier; HPP dari cost_price; pesanan dengan modifier 402', async () => {
     const shop = await tenantOnPlan(app, 'BASIC', tenantIds);
     const category = await shop.call('POST', '/categories', { name: 'Kopi' });
-    const created = await shop.call('POST', '/products', { categoryId: category.data.id, name: 'Americano', price: 20_000, costPrice: 5_000 });
+    const created = await shop.call('POST', '/products', { categoryId: category.data.id, name: 'Americano', price: 20_000, costPrice: 5_000, stockQty: 100 });
     const product = (await shop.call('GET', `/products/${created.data.id}`)).data;
-    expect(product).toMatchObject({ isTracked: false, recipe: [], modifiers: [], capacity: null, limitingIngredient: null, hpp: 5_000, marginPercent: 75, stockStatus: 'AVAILABLE' });
+    expect(product).toMatchObject({ isTracked: false, recipe: [], modifiers: [], capacity: 100, limitingIngredient: null, hpp: 5_000, marginPercent: 75, stockStatus: 'AVAILABLE' });
     const list = (await shop.call('GET', '/products?channel=POS&available=true')).data as Array<{ id: string }>;
     expect(list.map((item) => item.id)).toContain(created.data.id);
 
@@ -101,8 +101,8 @@ describe('BASIC: endpoint di luar paket 402 fitur_tidak_tersedia', () => {
   it('Beranda BASIC: produk belum punya HPP menggantikan stok menipis', async () => {
     const shop = await tenantOnPlan(app, 'BASIC', tenantIds);
     const category = await shop.call('POST', '/categories', { name: 'Kopi' });
-    await shop.call('POST', '/products', { categoryId: category.data.id, name: 'Tanpa HPP', price: 10_000 });
-    await shop.call('POST', '/products', { categoryId: category.data.id, name: 'Ada HPP', price: 10_000, costPrice: 3_000 });
+    await shop.call('POST', '/products', { categoryId: category.data.id, name: 'Tanpa HPP', price: 10_000, stockQty: 100 });
+    await shop.call('POST', '/products', { categoryId: category.data.id, name: 'Ada HPP', price: 10_000, costPrice: 3_000, stockQty: 100 });
     const { data } = await shop.call('GET', '/dashboard');
     expect(data.lowIngredients).toEqual([]);
     expect(data.badProducts.map((product: { name: string }) => product.name)).toEqual(['Tanpa HPP']);

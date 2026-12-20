@@ -4,6 +4,7 @@ import {
   NEXT_ORDER_STATUS_LABELS,
   ORDER_CHANNEL_LABELS,
   ORDER_STATUS_LABELS,
+  ONLINE_PLATFORM_LABELS,
   ORDER_TYPE_LABELS,
   PAYMENT_METHOD_LABELS,
   PAYMENT_STATUS_LABELS,
@@ -26,6 +27,13 @@ import { buildTableUrl } from './qr';
 import { getOperatingStatus } from './store';
 
 type DecimalLike = Prisma.Decimal | number | string | null | undefined;
+
+// Pesanan online food tampil dengan nama platformnya (GoFood, GrabFood, ShopeeFood) di mana pun tipe ditampilkan.
+function orderTypeLabel(order: Pick<Prisma.OrderGetPayload<object>, 'type' | 'onlinePlatform'>): string {
+  return order.type === 'ONLINE' && order.onlinePlatform
+    ? ONLINE_PLATFORM_LABELS[order.onlinePlatform]
+    : ORDER_TYPE_LABELS[order.type];
+}
 
 export function numberValue(value: DecimalLike): number {
   if (value === null || value === undefined) {
@@ -54,7 +62,7 @@ export function nullableIsoDate(value: Date | null): string | null {
 
 function paymentMethodsValue(
   value: Prisma.JsonValue,
-): Record<'CASH' | 'QRIS' | 'CARD' | 'UNPAID', boolean> {
+): Record<'CASH' | 'QRIS' | 'CARD' | 'UNPAID' | 'COMPLIMENT', boolean> {
   if (value && typeof value === 'object' && !Array.isArray(value)) {
     const record = value as Record<string, unknown>;
     return {
@@ -62,10 +70,12 @@ function paymentMethodsValue(
       QRIS: record.QRIS !== false,
       CARD: record.CARD !== false,
       UNPAID: record.UNPAID !== false,
+      // Komplimen harus diaktifkan pemilik secara eksplisit.
+      COMPLIMENT: record.COMPLIMENT === true,
     };
   }
 
-  return { CASH: true, QRIS: true, CARD: true, UNPAID: true };
+  return { CASH: true, QRIS: true, CARD: true, UNPAID: true, COMPLIMENT: false };
 }
 
 export function serializeStaff(
@@ -158,6 +168,7 @@ export function serializeStore(store: StoreWithConfig) {
       webEnabled: settings.webEnabled,
       qrEnabled: settings.qrEnabled,
       hoursEnabled: settings.hoursEnabled,
+      outletClosed: settings.outletClosed,
       paymentMethods: paymentMethodsValue(settings.paymentMethods),
     },
     receipt: {
@@ -236,7 +247,8 @@ export function serializeOrder(
     channel: order.channel,
     channelLabel: ORDER_CHANNEL_LABELS[order.channel],
     type: order.type,
-    typeLabel: ORDER_TYPE_LABELS[order.type],
+    typeLabel: orderTypeLabel(order),
+    onlinePlatform: order.onlinePlatform,
     tableId: order.tableId,
     tableName: order.table?.name ?? null,
     tableSessionId: order.tableSessionId,
@@ -330,6 +342,7 @@ export function serializeOrderPublic(
     channelLabel: full.channelLabel,
     type: full.type,
     typeLabel: full.typeLabel,
+    onlinePlatform: full.onlinePlatform,
     tableName: full.tableName,
     customerName: full.customerName,
     note: full.note,
@@ -377,7 +390,8 @@ export function serializeOrderSummary(order: OrderWithRelations) {
     channel: order.channel,
     channelLabel: ORDER_CHANNEL_LABELS[order.channel],
     type: order.type,
-    typeLabel: ORDER_TYPE_LABELS[order.type],
+    typeLabel: orderTypeLabel(order),
+    onlinePlatform: order.onlinePlatform,
     tableName: order.table?.name ?? null,
     customerName: order.customerName,
     customerPhone: order.customerPhone,

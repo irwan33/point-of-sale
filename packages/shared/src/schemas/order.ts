@@ -1,7 +1,13 @@
 import { z } from 'zod';
 
 import { ORDER_CHANNELS } from '../constants/channels';
-import { ORDER_STATUSES, ORDER_TYPES, PAYMENT_METHODS, PAYMENT_STATUSES } from '../constants/order';
+import {
+  ONLINE_PLATFORMS,
+  ORDER_STATUSES,
+  ORDER_TYPES,
+  PAYMENT_METHODS,
+  PAYMENT_STATUSES,
+} from '../constants/order';
 import {
   MAX_DISCOUNT_PERCENT,
   MAX_ITEM_NOTE_LENGTH,
@@ -43,13 +49,47 @@ export const createOrderSchema = z
     type: orderTypeSchema,
     tableId: uuidSchema.optional(),
     tableSessionId: uuidSchema.optional(),
+    onlinePlatform: z.enum(ONLINE_PLATFORMS).optional(),
     customer: orderCustomerSchema.optional(),
     note: z.string().trim().max(MAX_ORDER_NOTE_LENGTH).default(''),
     discountPercent: z.number().finite().min(0).max(MAX_DISCOUNT_PERCENT).default(0),
     paymentMethod: paymentMethodSchema.default('CASH'),
+    complimentReason: z.string().trim().max(160).optional(),
     lines: z.array(orderLineSchema).min(1, 'Keranjang tidak boleh kosong').max(100),
   })
   .superRefine((value, context) => {
+    if (value.paymentMethod === 'COMPLIMENT' && value.channel !== 'POS') {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Komplimen hanya bisa dipilih di kasir',
+        path: ['paymentMethod'],
+      });
+    }
+
+    if (value.paymentMethod === 'COMPLIMENT' && !value.complimentReason) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Alasan komplimen wajib diisi',
+        path: ['complimentReason'],
+      });
+    }
+
+    if (value.type === 'ONLINE' && (value.channel !== 'POS' || !value.onlinePlatform)) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Pesanan online food dibuat dari kasir dan wajib memilih platform',
+        path: ['onlinePlatform'],
+      });
+    }
+
+    if (value.type !== 'ONLINE' && value.onlinePlatform) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Platform online hanya untuk pesanan online food',
+        path: ['onlinePlatform'],
+      });
+    }
+
     if (value.type === 'DINE_IN' && !value.tableId) {
       context.addIssue({
         code: z.ZodIssueCode.custom,
@@ -177,6 +217,19 @@ export const addOrderItemsSchema = z.object({
   lines: z.array(orderLineSchema).min(1, 'Keranjang tidak boleh kosong').max(100),
 });
 
+// quantity 0 = hapus item.
+export const updateOrderItemSchema = z.object({
+  quantity: z.number().int().min(0).max(999),
+  note: z.string().trim().max(MAX_ITEM_NOTE_LENGTH).default(''),
+  reason: z.string().trim().min(1, 'Alasan wajib diisi').max(160),
+});
+
+export const orderItemParamSchema = z.object({
+  orderNo: z.string().trim().min(3).max(32),
+  itemId: uuidSchema,
+});
+
+export type UpdateOrderItemInput = z.infer<typeof updateOrderItemSchema>;
 export type AddOrderItemsInput = z.infer<typeof addOrderItemsSchema>;
 export type OrderLineInput = z.infer<typeof orderLineSchema>;
 export type OrderCustomerInput = z.infer<typeof orderCustomerSchema>;

@@ -145,11 +145,12 @@ describe('BASIC di dashboard: menu dan endpoint di luar paket tidak dipanggil', 
     expect(calledPaths().filter((path) => GATED.test(path))).toEqual([]);
   });
 
-  it('Produk: kolom HPP manual dan tombol HPP; tanpa tombol Resep dan tanpa panggilan bahan', async () => {
+  it('Produk: kolom HPP manual dan tombol Edit (pengganti tombol HPP); tanpa tombol Resep dan tanpa panggilan bahan', async () => {
     mockApi(BASIC);
     renderPage(<ProductsPage />);
     expect(await screen.findByText('Belum diisi')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'HPP' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Edit / })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'HPP' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Resep' })).not.toBeInTheDocument();
     expect(screen.queryByText('QR')).not.toBeInTheDocument();
     expect(calledPaths().filter((path) => GATED.test(path))).toEqual([]);

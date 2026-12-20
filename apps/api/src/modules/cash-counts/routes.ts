@@ -121,6 +121,7 @@ export async function cashCountRoutes(app: AppInstance): Promise<void> {
         storeId: store.id,
         tenantId: store.tenantId,
         date: request.body.date,
+        timezone,
       });
       const difference = Math.round((request.body.countedAmount - systemAmount) * 100) / 100;
 

@@ -1,0 +1,4 @@
+-- AlterTable
+ALTER TABLE `orders` ADD COLUMN `online_platform` ENUM('GOFOOD', 'GRABFOOD', 'SHOPEEFOOD') NULL,
+    MODIFY `type` ENUM('DINE_IN', 'TAKEAWAY', 'LANGSUNG', 'ONLINE') NOT NULL;
+

@@ -17,6 +17,14 @@ export const productChannelSchema = z.enum(PRODUCT_CHANNELS);
 /** HPP manual: Rupiah bulat >= 0, null = belum diisi. */
 export const costPriceSchema = z.number().int('HPP harus Rupiah bulat').min(0, 'HPP tidak boleh negatif').max(1_000_000_000).nullable();
 
+/** Stok jual produk (paket tanpa Inventori). null = belum diisi, dianggap habis. */
+export const stockQtySchema = z
+  .number()
+  .int('QTY harus bilangan bulat')
+  .min(0, 'QTY tidak boleh negatif')
+  .max(1_000_000)
+  .nullable();
+
 export const recipeItemSchema = z.object({
   ingredientId: uuidSchema,
   quantity: quantitySchema,
@@ -30,6 +38,7 @@ export const createProductSchema = z.object({
   imageUrl: z.string().trim().max(2048).default(''),
   isTracked: z.boolean().default(true),
   costPrice: costPriceSchema.optional(),
+  stockQty: stockQtySchema.optional(),
   publishedChannels: z.array(productChannelSchema).max(3).default([...PRODUCT_CHANNELS]),
   recipe: z.array(recipeItemSchema).max(100).default([]),
 });
@@ -44,6 +53,7 @@ export const updateProductSchema = z
     isTracked: z.boolean().optional(),
     isActive: z.boolean().optional(),
     costPrice: costPriceSchema.optional(),
+    stockQty: stockQtySchema.optional(),
   })
   .refine((value) => Object.keys(value).length > 0, 'Tidak ada perubahan');
 

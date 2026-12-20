@@ -1,4 +1,4 @@
-export const ORDER_TYPES = ['DINE_IN', 'TAKEAWAY', 'LANGSUNG'] as const;
+export const ORDER_TYPES = ['DINE_IN', 'TAKEAWAY', 'LANGSUNG', 'ONLINE'] as const;
 
 export type OrderType = (typeof ORDER_TYPES)[number];
 
@@ -6,6 +6,17 @@ export const ORDER_TYPE_LABELS: Record<OrderType, string> = {
   DINE_IN: 'Dine-in',
   TAKEAWAY: 'Takeaway',
   LANGSUNG: 'Langsung',
+  ONLINE: 'Online Food',
+};
+
+export const ONLINE_PLATFORMS = ['GOFOOD', 'GRABFOOD', 'SHOPEEFOOD'] as const;
+
+export type OnlinePlatform = (typeof ONLINE_PLATFORMS)[number];
+
+export const ONLINE_PLATFORM_LABELS: Record<OnlinePlatform, string> = {
+  GOFOOD: 'GoFood',
+  GRABFOOD: 'GrabFood',
+  SHOPEEFOOD: 'ShopeeFood',
 };
 
 export const ORDER_STATUSES = [
@@ -40,7 +51,7 @@ export const PAYMENT_STATUS_LABELS: Record<PaymentStatus, string> = {
   REFUNDED: 'Dikembalikan',
 };
 
-export const PAYMENT_METHODS = ['CASH', 'QRIS', 'CARD', 'UNPAID'] as const;
+export const PAYMENT_METHODS = ['CASH', 'QRIS', 'CARD', 'UNPAID', 'COMPLIMENT'] as const;
 
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 
@@ -49,6 +60,7 @@ export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
   QRIS: 'QRIS',
   CARD: 'Kartu',
   UNPAID: 'Belum dibayar',
+  COMPLIMENT: 'Komplimen',
 };
 
 export const TERMINAL_ORDER_STATUSES = ['COMPLETED', 'CANCELLED'] as const;

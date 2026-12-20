@@ -147,5 +147,47 @@ describe('omset semua usaha milik pemilik (beranda)', () => {
     expect(dashboard.kpis.paymentMethods).toHaveLength(3);
     const top = (await app.inject({ method: 'GET', url: '/api/v1/reports/top-products?limit=5', headers })).json().data;
     expect(top).toEqual([{ name: 'Kopi Uji', quantity: 6, revenue: 90_000, imageUrl: '' }]);
+
+    const closing = (await app.inject({ method: 'GET', url: '/api/v1/reports/daily-closing', headers })).json().data;
+    const [qris, cash, card, compliment] = closing.methods;
+    expect(qris).toEqual({ method: 'QRIS', label: 'QRIS', amount: 60_000, items: 4, transactions: 2 });
+    // Pesanan lunas lama tanpa metode (tanpa item) masuk Tunai; selisihnya tampil sebagai penyesuaian.
+    expect(cash).toMatchObject({ method: 'CASH', amount: closing.totalAmount - 60_000, items: 2, transactions: 2 });
+    expect(card).toMatchObject({ method: 'CARD', amount: 0, transactions: 0 });
+    expect(compliment).toMatchObject({ method: 'COMPLIMENT', label: 'Komplimen', amount: 0, transactions: 0 });
+    expect(closing.transactions).toBe(4);
+    expect(closing.unpaidCount).toBe(0);
+    expect(typeof closing.firstOrderAt).toBe('string');
+    expect(closing.adjustment).toBe(closing.totalAmount - 90_000);
+    expect(closing.rows).toEqual([
+      {
+        name: 'Kopi Uji',
+        // Item tes tanpa produk tertaut masuk kategori Lainnya.
+        category: 'Lainnya',
+        unitPrice: 15_000,
+        imageUrl: '',
+        quantity: 6,
+        subtotal: 90_000,
+        cells: {
+          QRIS: { amount: 60_000, quantity: 4 },
+          CASH: { amount: 30_000, quantity: 2 },
+          CARD: { amount: 0, quantity: 0 },
+          COMPLIMENT: { amount: 0, quantity: 0 },
+        },
+      },
+    ]);
+    // Kasir boleh melihat closing harian; dapur tidak.
+    for (const [role, expected] of [['CASHIER', 200], ['KITCHEN', 403]] as const) {
+      const member = await prismaAdmin.staff.create({ data: { tenantId, storeId, name: role, role, pinHash: 'x' } });
+      const roleToken = app.jwt.sign({ sub: member.id, tenantId, storeId, name: member.name, role, sv: member.sessionVersion });
+      const response = await app.inject({
+        method: 'GET',
+        url: '/api/v1/reports/daily-closing',
+        headers: { host: headers.host, authorization: `Bearer ${roleToken}` },
+      });
+      expect(response.statusCode).toBe(expected);
+    }
+    const kemarin = (await app.inject({ method: 'GET', url: '/api/v1/reports/daily-closing?date=2020-01-01', headers })).json().data;
+    expect(kemarin).toMatchObject({ date: '2020-01-01', totalAmount: 0, rows: [], unpaidCount: 0, firstOrderAt: null });
   });
 });

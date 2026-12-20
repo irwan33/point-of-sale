@@ -237,6 +237,10 @@ export async function productRoutes(app: AppInstance): Promise<void> {
       if (request.body.recipe.length > 0) {
         assertFeature(entitlements, 'hpp');
       }
+      // Paket tanpa Inventori: QTY jual adalah stok produk, wajib diisi saat membuat produk.
+      if (!entitlements.features.inv && (request.body.stockQty ?? null) === null) {
+        throw badRequest('QTY produk wajib diisi.');
+      }
       await assertCategory(store.id, request.body.categoryId);
       await assertIngredients(
         store.id,
@@ -256,6 +260,7 @@ export async function productRoutes(app: AppInstance): Promise<void> {
             imageUrl: request.body.imageUrl,
             isTracked: request.body.isTracked,
             costPrice: request.body.costPrice ?? null,
+            stockQty: request.body.stockQty ?? null,
             isActive: true,
             ...(request.body.recipe.length > 0
               ? {

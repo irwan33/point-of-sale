@@ -78,4 +78,22 @@ button {
   .print-hidden {
     display: none !important;
   }
+
+  /* Hanya struk yang tercetak (kertas thermal 58/80 mm), sisa halaman disembunyikan. */
+  body:has(.print-receipt) * {
+    visibility: hidden;
+  }
+
+  body:has(.print-receipt) .print-receipt,
+  body:has(.print-receipt) .print-receipt * {
+    visibility: visible;
+  }
+
+  .print-receipt {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 58mm;
+    border: 0 !important;
+  }
 }

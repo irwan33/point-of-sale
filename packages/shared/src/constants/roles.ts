@@ -51,7 +51,7 @@ export const STAFF_ROLE_DESCRIPTIONS: Record<StaffRole, string> = {
 export const STAFF_ROLE_TABS: Record<StaffRole, readonly StaffTab[] | null> = {
   OWNER: null,
   MANAGER: null,
-  CASHIER: ['pos', 'orders', 'kds', 'tables'],
+  CASHIER: ['pos', 'orders', 'kds', 'tables', 'rep'],
   KITCHEN: ['kds', 'orders'],
 };
 
@@ -81,6 +81,8 @@ export const STAFF_PERMISSIONS = {
     'manage_cash_counts',
     'manage_period_close',
     'view_reports',
+    'view_daily_closing',
+    'toggle_outlet',
     'view_billing',
     'confirm_order',
     'advance_order',
@@ -102,6 +104,8 @@ export const STAFF_PERMISSIONS = {
     'manage_purchases',
     'manage_cash_counts',
     'view_reports',
+    'view_daily_closing',
+    'toggle_outlet',
     'confirm_order',
     'advance_order',
     'cancel_order',
@@ -113,6 +117,9 @@ export const STAFF_PERMISSIONS = {
     'manage_table_sessions',
     'confirm_order',
     'advance_order',
+    'view_daily_closing',
+    'toggle_outlet',
+    'refund_order',
   ],
   KITCHEN: ['advance_order'],
 } as const satisfies Record<StaffRole, readonly string[]>;

@@ -40,6 +40,7 @@ interface ProductForm {
   price: string;
   imageUrl: string;
   costPrice: string;
+  stockQty: string;
 }
 
 const CHANNEL_FEATURES: Partial<Record<ProductChannel, FeatureCode>> = { QR: 'qr', WEB: 'web' };
@@ -51,7 +52,11 @@ const emptyProductForm: ProductForm = {
   price: '',
   imageUrl: '',
   costPrice: '',
+  stockQty: '',
 };
+
+const validQty = (value: string) =>
+  value !== '' && Number.isInteger(Number(value)) && Number(value) >= 0;
 
 export default function ProductsPage() {
   const queryClient = useQueryClient();
@@ -73,8 +78,9 @@ export default function ProductsPage() {
     const feature = CHANNEL_FEATURES[channel];
     return !feature || hasFeature(entitlementsQuery.data, feature);
   });
-  const [costProduct, setCostProduct] = useState<ProductDto | null>(null);
-  const [costValue, setCostValue] = useState('');
+  const [editProduct, setEditProduct] = useState<ProductDto | null>(null);
+  const [editForm, setEditForm] = useState<ProductForm>(emptyProductForm);
+  const [deleteProduct, setDeleteProduct] = useState<ProductDto | null>(null);
 
   const productsQuery = useQuery({
     queryKey: ['products', 'manage'],
@@ -92,7 +98,8 @@ export default function ProductsPage() {
     enabled: hasFeature(entitlementsQuery.data, 'inv'),
   });
 
-  const products = productsQuery.data ?? [];
+  // Produk yang dihapus (nonaktif) disembunyikan; riwayat pesanan tetap menyimpannya.
+  const products = (productsQuery.data ?? []).filter((product) => product.isActive);
   const categories = categoriesQuery.data ?? [];
   const ingredients = ingredientsQuery.data ?? [];
 
@@ -158,12 +165,16 @@ export default function ProductsPage() {
           ...(manualHpp && productForm.costPrice !== ''
             ? { costPrice: Number(productForm.costPrice) }
             : {}),
+          ...(manualHpp ? { stockQty: Number(productForm.stockQty) } : {}),
           publishedChannels: [...PRODUCT_CHANNELS],
           recipe: [],
         },
       }),
     onSuccess: (product) => {
-      toast(manualHpp ? 'Produk baru dibuat.' : 'Produk baru dibuat. Lengkapi resepnya.', 'success');
+      toast(
+        manualHpp ? 'Produk baru dibuat.' : 'Produk baru dibuat. Lengkapi resepnya.',
+        'success',
+      );
       setNewOpen(false);
       setProductForm(emptyProductForm);
       invalidateProducts();
@@ -172,19 +183,51 @@ export default function ProductsPage() {
     onError: (error) => toast(getApiErrorMessage(error), 'error'),
   });
 
-  const costMutation = useMutation({
+  const editMutation = useMutation({
     mutationFn: async () =>
-      apiFetch<ProductDto>(`/products/${costProduct?.id}`, {
+      apiFetch<ProductDto>(`/products/${editProduct?.id}`, {
         method: 'PATCH',
-        body: { costPrice: costValue === '' ? null : Number(costValue) },
+        body: {
+          name: editForm.name,
+          description: editForm.description,
+          categoryId: editForm.categoryId,
+          price: Number(editForm.price),
+          imageUrl: editForm.imageUrl,
+          costPrice: editForm.costPrice === '' ? null : Number(editForm.costPrice),
+          stockQty: Number(editForm.stockQty),
+        },
       }),
     onSuccess: () => {
-      toast('HPP produk disimpan. Pesanan lama tidak berubah.', 'success');
-      setCostProduct(null);
+      toast('Produk disimpan. HPP pesanan lama tidak berubah.', 'success');
+      setEditProduct(null);
       invalidateProducts();
     },
     onError: (error) => toast(getApiErrorMessage(error), 'error'),
   });
+
+  const deleteMutation = useMutation({
+    mutationFn: async (product: ProductDto) =>
+      apiFetch<ProductDto>(`/products/${product.id}`, { method: 'DELETE' }),
+    onSuccess: (product) => {
+      toast(`Produk ${product.name} dihapus.`, 'success');
+      setDeleteProduct(null);
+      invalidateProducts();
+    },
+    onError: (error) => toast(getApiErrorMessage(error), 'error'),
+  });
+
+  function openEdit(product: ProductDto) {
+    setEditProduct(product);
+    setEditForm({
+      name: product.name,
+      description: product.description,
+      categoryId: product.category.id,
+      price: String(product.price),
+      imageUrl: product.imageUrl,
+      costPrice: product.costPrice === null ? '' : String(product.costPrice),
+      stockQty: product.stockQty === null ? '' : String(product.stockQty),
+    });
+  }
 
   const recipeMutation = useMutation({
     mutationFn: async () => {
@@ -288,6 +331,7 @@ export default function ProductsPage() {
             <tr>
               <Th>Produk</Th>
               <Th align="right">Harga</Th>
+              {manualHpp && <Th align="right">QTY</Th>}
               {(hppEnabled || manualHpp) && (
                 <Th align="right">{manualHpp ? 'HPP' : 'HPP bahan'}</Th>
               )}
@@ -312,9 +356,14 @@ export default function ProductsPage() {
                   </div>
                 </Td>
                 <Td align="right">{formatIDR(product.price)}</Td>
+                {manualHpp && <Td align="right">{product.stockQty ?? 0}</Td>}
                 {(hppEnabled || manualHpp) && (
                   <Td align="right">
-                    {product.hpp === null ? (manualHpp ? 'Belum diisi' : '-') : formatIDR(product.hpp)}
+                    {product.hpp === null
+                      ? manualHpp
+                        ? 'Belum diisi'
+                        : '-'
+                      : formatIDR(product.hpp)}
                   </Td>
                 )}
                 {(hppEnabled || manualHpp) && (
@@ -359,22 +408,30 @@ export default function ProductsPage() {
                   </Badge>
                 </Td>
                 <Td align="right">
-                  {hppEnabled && (
-                    <Button size="sm" onClick={() => openRecipe(product)}>
-                      Resep
-                    </Button>
-                  )}
-                  {manualHpp && (
+                  <div className="flex justify-end gap-1.5">
+                    {hppEnabled && (
+                      <Button size="sm" onClick={() => openRecipe(product)}>
+                        Resep
+                      </Button>
+                    )}
+                    {manualHpp && (
+                      <Button
+                        size="sm"
+                        onClick={() => openEdit(product)}
+                        aria-label={`Edit ${product.name}`}
+                      >
+                        Edit
+                      </Button>
+                    )}
                     <Button
                       size="sm"
-                      onClick={() => {
-                        setCostProduct(product);
-                        setCostValue(product.costPrice === null ? '' : String(product.costPrice));
-                      }}
+                      onClick={() => setDeleteProduct(product)}
+                      aria-label={`Hapus ${product.name}`}
+                      className="text-out"
                     >
-                      HPP
+                      Hapus
                     </Button>
-                  )}
+                  </div>
                 </Td>
               </Tr>
             ))}
@@ -441,7 +498,8 @@ export default function ProductsPage() {
                 createMutation.isPending ||
                 !productForm.name ||
                 !productForm.categoryId ||
-                Number(productForm.price) <= 0
+                Number(productForm.price) <= 0 ||
+                (manualHpp && !validQty(productForm.stockQty))
               }
             >
               Buat produk
@@ -449,109 +507,74 @@ export default function ProductsPage() {
           </>
         }
       >
-        <div className="space-y-2">
-          <Field label="Nama produk">
-            <Input
-              value={productForm.name}
-              onChange={(event) =>
-                setProductForm((current) => ({ ...current, name: event.target.value }))
-              }
-            />
-          </Field>
-          <div className="grid grid-cols-2 gap-2">
-            <Field label="Harga">
-              <Input
-                type="number"
-                min={0}
-                value={productForm.price}
-                onChange={(event) =>
-                  setProductForm((current) => ({ ...current, price: event.target.value }))
-                }
-              />
-            </Field>
-            <Field label="Kategori">
-              <Select
-                value={productForm.categoryId}
-                onChange={(event) =>
-                  setProductForm((current) => ({
-                    ...current,
-                    categoryId: event.target.value,
-                  }))
-                }
-              >
-                {categories.map((category) => (
-                  <option key={category.id} value={category.id}>
-                    {category.name}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-          </div>
-          <Field label="Deskripsi">
-            <Input
-              value={productForm.description}
-              onChange={(event) =>
-                setProductForm((current) => ({
-                  ...current,
-                  description: event.target.value,
-                }))
-              }
-            />
-          </Field>
-          <Field label="URL gambar (opsional)">
-            <Input
-              value={productForm.imageUrl}
-              onChange={(event) =>
-                setProductForm((current) => ({ ...current, imageUrl: event.target.value }))
-              }
-              placeholder="https://..."
-            />
-          </Field>
-          {manualHpp ? (
-            <Field label="HPP per porsi (opsional)" hint="Modal bahan per porsi; dipakai Laba Rugi">
-              <Input
-                type="number"
-                min={0}
-                step={1}
-                value={productForm.costPrice}
-                onChange={(event) =>
-                  setProductForm((current) => ({ ...current, costPrice: event.target.value }))
-                }
-              />
-            </Field>
-          ) : (
-            <p className="text-[10px] text-muted">
-              Produk baru berstatus “Setup belum lengkap” sampai resep diisi.
-            </p>
-          )}
-        </div>
+        <ProductFields
+          form={productForm}
+          setForm={setProductForm}
+          categories={categories}
+          manualHpp={manualHpp}
+        />
       </Modal>
 
       <Modal
-        open={Boolean(costProduct)}
-        onClose={() => setCostProduct(null)}
-        title={costProduct ? `HPP ${costProduct.name}` : 'HPP'}
+        open={Boolean(editProduct)}
+        onClose={() => setEditProduct(null)}
+        title={editProduct ? `Edit ${editProduct.name}` : 'Edit produk'}
         description="Mengubah HPP tidak mengubah HPP pesanan yang sudah dikonfirmasi."
         size="sm"
         footer={
-          <Button
-            variant="dark"
-            onClick={() => costMutation.mutate()}
-            disabled={costMutation.isPending || (costValue !== '' && !(Number(costValue) >= 0))}
-          >
-            Simpan HPP
-          </Button>
+          <>
+            <Button variant="ghost" onClick={() => setEditProduct(null)} className="flex-1">
+              Batal
+            </Button>
+            <Button
+              variant="dark"
+              className="flex-1"
+              onClick={() => editMutation.mutate()}
+              disabled={
+                editMutation.isPending ||
+                !editForm.name ||
+                !editForm.categoryId ||
+                Number(editForm.price) <= 0 ||
+                (editForm.costPrice !== '' && !(Number(editForm.costPrice) >= 0)) ||
+                !validQty(editForm.stockQty)
+              }
+            >
+              {editMutation.isPending ? 'Menyimpan...' : 'Simpan'}
+            </Button>
+          </>
         }
       >
-        <Field label="HPP per porsi (Rupiah)">
-          <Input
-            type="number"
-            min={0}
-            step={1}
-            value={costValue}
-            onChange={(event) => setCostValue(event.target.value)}
-          />
-        </Field>
+        <ProductFields
+          form={editForm}
+          setForm={setEditForm}
+          categories={categories}
+          manualHpp={manualHpp}
+        />
+      </Modal>
+
+      <Modal
+        open={Boolean(deleteProduct)}
+        onClose={() => setDeleteProduct(null)}
+        title={deleteProduct ? `Hapus ${deleteProduct.name}?` : 'Hapus produk?'}
+        description="Produk hilang dari daftar, kasir, QR, dan website. Riwayat pesanan dan laporan tetap menyimpannya."
+        size="sm"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setDeleteProduct(null)} className="flex-1">
+              Batal
+            </Button>
+            <Button
+              variant="dark"
+              className="flex-1"
+              onClick={() => deleteProduct && deleteMutation.mutate(deleteProduct)}
+              disabled={deleteMutation.isPending}
+            >
+              {deleteMutation.isPending ? 'Menghapus...' : 'Hapus produk'}
+            </Button>
+          </>
+        }
+      >
+        <p className="text-[13px] text-muted">Tindakan ini tercatat di audit log.</p>
       </Modal>
 
       <Modal
@@ -678,6 +701,108 @@ export default function ProductsPage() {
           </div>
         )}
       </Modal>
+    </div>
+  );
+}
+
+function ProductFields({
+  form,
+  setForm,
+  categories,
+  manualHpp,
+}: {
+  form: ProductForm;
+  setForm: (update: (current: ProductForm) => ProductForm) => void;
+  categories: CategoryDto[];
+  manualHpp: boolean;
+}) {
+  return (
+    <div className="space-y-2">
+      <Field label="Nama produk">
+        <Input
+          value={form.name}
+          onChange={(event) => setForm((current) => ({ ...current, name: event.target.value }))}
+        />
+      </Field>
+      <div className="grid grid-cols-2 gap-2">
+        <Field label="Harga">
+          <Input
+            type="number"
+            min={0}
+            value={form.price}
+            onChange={(event) => setForm((current) => ({ ...current, price: event.target.value }))}
+          />
+        </Field>
+        <Field label="Kategori">
+          <Select
+            value={form.categoryId}
+            onChange={(event) =>
+              setForm((current) => ({
+                ...current,
+                categoryId: event.target.value,
+              }))
+            }
+          >
+            {categories.map((category) => (
+              <option key={category.id} value={category.id}>
+                {category.name}
+              </option>
+            ))}
+          </Select>
+        </Field>
+      </div>
+      <Field label="Deskripsi">
+        <Input
+          value={form.description}
+          onChange={(event) =>
+            setForm((current) => ({
+              ...current,
+              description: event.target.value,
+            }))
+          }
+        />
+      </Field>
+      <Field label="URL gambar (opsional)">
+        <Input
+          value={form.imageUrl}
+          onChange={(event) => setForm((current) => ({ ...current, imageUrl: event.target.value }))}
+          placeholder="https://..."
+        />
+      </Field>
+      {manualHpp ? (
+        <>
+          <Field label="HPP per porsi (opsional)" hint="Modal bahan per porsi; dipakai Laba Rugi">
+            <Input
+              type="number"
+              min={0}
+              step={1}
+              value={form.costPrice}
+              onChange={(event) =>
+                setForm((current) => ({ ...current, costPrice: event.target.value }))
+              }
+            />
+          </Field>
+          <Field
+            label="QTY dijual"
+            hint="Stok produk; berkurang tiap terjual, kosong atau 0 = habis"
+          >
+            <Input
+              type="number"
+              min={0}
+              step={1}
+              value={form.stockQty}
+              aria-label="QTY dijual"
+              onChange={(event) =>
+                setForm((current) => ({ ...current, stockQty: event.target.value }))
+              }
+            />
+          </Field>
+        </>
+      ) : (
+        <p className="text-[10px] text-muted">
+          Produk baru berstatus “Setup belum lengkap” sampai resep diisi.
+        </p>
+      )}
     </div>
   );
 }

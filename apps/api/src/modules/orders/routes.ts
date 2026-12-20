@@ -6,7 +6,10 @@ import {
   orderListQuerySchema,
   orderNoParamSchema,
   recordPaymentSchema,
+  orderItemParamSchema,
   refundOrderSchema,
+  roleCan,
+  updateOrderItemSchema,
   updateOrderStatusSchema,
 } from '@pos/shared';
 
@@ -22,6 +25,7 @@ import {
   getOrderByNo,
   recordPayment,
   refundOrder,
+  updateOrderItem,
   updateOrderStatus,
 } from '../../lib/order-service';
 import { prisma } from '../../lib/prisma';
@@ -177,10 +181,12 @@ export async function orderRoutes(app: AppInstance): Promise<void> {
         type: request.body.type,
         tableId: request.body.tableId ?? null,
         tableSessionId,
+        onlinePlatform: request.body.onlinePlatform ?? null,
         customer: request.body.customer ?? null,
         note: request.body.note,
         discountPercent: request.body.discountPercent,
         paymentMethod: request.body.paymentMethod,
+        complimentReason: request.body.complimentReason,
         idempotencyKey: request.body.idempotencyKey,
         lines: request.body.lines.map((line) => ({
           productId: line.productId,
@@ -192,7 +198,17 @@ export async function orderRoutes(app: AppInstance): Promise<void> {
       });
 
       if (!result.duplicate) {
-        await writeAudit(actor, `Pesanan ${result.order.orderNo} dibuat`, 'order', result.order.id);
+        if (request.body.paymentMethod === 'COMPLIMENT') {
+          await writeAudit(
+            actor,
+            `Pesanan ${result.order.orderNo} dibuat sebagai komplimen`,
+            'order',
+            result.order.id,
+            { complimentReason: request.body.complimentReason ?? '' },
+          );
+        } else {
+          await writeAudit(actor, `Pesanan ${result.order.orderNo} dibuat`, 'order', result.order.id);
+        }
       }
 
       return success({
@@ -341,6 +357,56 @@ export async function orderRoutes(app: AppInstance): Promise<void> {
 
       return success(
         serializeOrder(updated, {
+          reservationMinutes: store.settings?.reservationMinutes,
+        }),
+      );
+    },
+  );
+
+  app.patch(
+    '/orders/:orderNo/items/:itemId',
+    {
+      preHandler: [app.requirePermission('manage_orders')],
+      schema: {
+        tags: ['Orders'],
+        summary: 'Ubah jumlah/catatan item atau hapus item (quantity 0); pesanan lunas direfund sebagian',
+        security: [{ bearerAuth: [] }],
+        params: orderItemParamSchema,
+        body: updateOrderItemSchema,
+      },
+    },
+    async (request) => {
+      const store = await getStoreContext();
+      const actor = actorFromUser(request.user);
+      const order = await getOrderByNo(request.params.orderNo);
+      const result = await updateOrderItem({
+        store,
+        orderId: order.id,
+        itemId: request.params.itemId,
+        quantity: request.body.quantity,
+        note: request.body.note,
+        reason: request.body.reason,
+        canRefund: roleCan(request.user.role, 'refund_order'),
+        actor,
+      });
+
+      await writeAudit(
+        actor,
+        request.body.quantity === 0
+          ? `Item dihapus dari pesanan ${order.orderNo}`
+          : `Item pesanan ${order.orderNo} diubah`,
+        'order',
+        order.id,
+        {
+          itemId: request.params.itemId,
+          quantity: request.body.quantity,
+          reason: request.body.reason,
+          refundAmount: result.refundAmount,
+        },
+      );
+
+      return success(
+        serializeOrder(result.order, {
           reservationMinutes: store.settings?.reservationMinutes,
         }),
       );

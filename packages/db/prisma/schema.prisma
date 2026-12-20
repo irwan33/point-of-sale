@@ -26,6 +26,13 @@ enum OrderType {
   DINE_IN
   TAKEAWAY
   LANGSUNG
+  ONLINE
+}
+
+enum OnlinePlatform {
+  GOFOOD
+  GRABFOOD
+  SHOPEEFOOD
 }
 
 enum OrderStatus {
@@ -50,6 +57,7 @@ enum PaymentMethod {
   QRIS
   CARD
   UNPAID
+  COMPLIMENT
 }
 
 enum ProductChannel {
@@ -167,6 +175,7 @@ model StoreSetting {
   webEnabled         Boolean       @default(true) @map("web_enabled")
   qrEnabled          Boolean       @default(true) @map("qr_enabled")
   hoursEnabled       Boolean       @default(false) @map("hours_enabled")
+  outletClosed       Boolean       @default(false) @map("outlet_closed")
   paymentMethods     Json          @default("{\"CASH\":true,\"QRIS\":true,\"CARD\":true,\"UNPAID\":true}") @map("payment_methods")
   createdAt          DateTime      @default(now()) @map("created_at") @db.DateTime(3)
   updatedAt          DateTime      @updatedAt @map("updated_at") @db.DateTime(3)
@@ -359,6 +368,8 @@ model Product {
   isTracked   Boolean  @default(true) @map("is_tracked")
   /// HPP manual (Rupiah bulat). BASIC memakainya; paket dengan resep memakainya hanya untuk produk tanpa resep.
   costPrice   Int?     @map("cost_price")
+  /// Stok jual per produk untuk paket tanpa Inventori (BASIC); null = belum diisi = habis. Paket dengan resep mengabaikannya.
+  stockQty    Int?     @map("stock_qty")
   isActive    Boolean  @default(true) @map("is_active")
   createdAt   DateTime @default(now()) @map("created_at") @db.DateTime(3)
   updatedAt   DateTime @updatedAt @map("updated_at") @db.DateTime(3)
@@ -533,6 +544,7 @@ model Order {
   type            OrderType
   tableId         String?        @map("table_id") @db.Char(36)
   tableSessionId  String?        @map("table_session_id") @db.Char(36)
+  onlinePlatform  OnlinePlatform? @map("online_platform")
   customerName    String?        @map("customer_name") @db.VarChar(80)
   customerPhone   String?        @map("customer_phone") @db.VarChar(20)
   note            String         @default("") @db.VarChar(200)

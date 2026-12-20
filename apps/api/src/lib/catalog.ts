@@ -169,6 +169,7 @@ export function serializeProduct(product: ProductWithRelations) {
     isTracked: product.isTracked,
     isActive: product.isActive,
     costPrice: product.costPrice,
+    stockQty: product.stockQty,
     publishedChannels: metrics.channels,
     recipe: metrics.recipe,
     modifiers: metrics.modifiers,
@@ -186,6 +187,12 @@ export function serializeProduct(product: ProductWithRelations) {
  * Produk sesuai paket. Tanpa Inventori (BASIC): tanpa resep, bahan, modifier, dan stok; HPP = cost_price.
  * Dengan Inventori: cost_price hanya cadangan HPP untuk produk tanpa resep; tanpa fitur modifier, modifier disembunyikan.
  */
+/** Status stok dari QTY jual produk (paket tanpa Inventori): kosong atau 0 = habis. */
+export function qtyStockStatus(stockQty: number | null): ProductStockStatus {
+  if (stockQty === null || stockQty <= 0) return 'OUT';
+  return stockQty <= LOW_STOCK_THRESHOLD ? 'LOW' : 'AVAILABLE';
+}
+
 export function serializeProductForPlan(
   product: ProductWithRelations,
   features: { inv: boolean; mod: boolean },
@@ -201,8 +208,8 @@ export function serializeProductForPlan(
       isTracked: false,
       recipe: [],
       modifiers: [],
-      capacity: null,
-      stockStatus: 'AVAILABLE' as ProductStockStatus,
+      capacity: product.stockQty ?? 0,
+      stockStatus: qtyStockStatus(product.stockQty),
       limitingIngredient: null,
       ...manual(product.costPrice),
     };
@@ -211,9 +218,12 @@ export function serializeProductForPlan(
   return features.mod ? withCost : { ...withCost, modifiers: [] };
 }
 
-export function serializeProductPublic(product: ProductWithRelations) {
-  const metrics = computeProductMetrics(product);
-  const available = !product.isTracked || metrics.stockStatus !== 'OUT';
+export function serializeProductPublic(product: ProductWithRelations, features: { inv: boolean }) {
+  const computed = computeProductMetrics(product);
+  const metrics = features.inv
+    ? computed
+    : { ...computed, stockStatus: qtyStockStatus(product.stockQty), capacity: product.stockQty ?? 0 };
+  const available = features.inv ? !product.isTracked || metrics.stockStatus !== 'OUT' : metrics.stockStatus !== 'OUT';
 
   return {
     id: product.id,

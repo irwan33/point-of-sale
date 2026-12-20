@@ -76,14 +76,25 @@ export function storeScheduleInput(store: StoreWithConfig) {
 }
 
 export function getOperatingStatus(store: StoreWithConfig): StoreOperatingStatus {
+  if (store.settings?.outletClosed) {
+    return { isOpen: false, todayCloseTime: null, nextOpeningText: null };
+  }
   return getStoreOperatingStatus(storeScheduleInput(store));
 }
 
 export function storeIsOpen(store: StoreWithConfig): boolean {
-  return isStoreOpen(storeScheduleInput(store));
+  return !store.settings?.outletClosed && isStoreOpen(storeScheduleInput(store));
+}
+
+// Tutup manual dari tombol Tutup outlet: menghentikan semua pemesanan (kasir, QR, website).
+export function assertOutletOpen(store: StoreWithConfig): void {
+  if (store.settings?.outletClosed) {
+    throw storeClosed('Outlet sedang tutup. Pemesanan dibuka kembali setelah outlet dibuka.', getOperatingStatus(store));
+  }
 }
 
 export function assertStoreOpen(store: StoreWithConfig): void {
+  assertOutletOpen(store);
   if (!store.settings?.hoursEnabled) {
     return;
   }

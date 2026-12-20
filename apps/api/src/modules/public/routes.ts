@@ -254,7 +254,7 @@ export async function publicRoutes(app: AppInstance): Promise<void> {
       });
 
       const serialized = products
-        .map(serializeProductPublic)
+        .map((product) => serializeProductPublic(product, entitlements.features))
         .filter((product) => product.stockStatus !== 'SETUP');
 
       const categoryMap = new Map<string, { id: string; name: string; productCount: number }>();

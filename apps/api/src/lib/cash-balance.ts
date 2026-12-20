@@ -1,5 +1,8 @@
+import type { TimezoneCode } from '@pos/shared';
+
 import { prisma } from './prisma';
 import { numberValue } from './serialization';
+import { endOfLocalDateExclusive } from './time';
 
 function dateOnly(value: string): Date {
   return new Date(`${value}T00:00:00.000Z`);
@@ -9,10 +12,11 @@ export async function computeSystemCash(input: {
   storeId: string;
   tenantId: string;
   date: string;
+  timezone: TimezoneCode;
 }): Promise<number> {
-  const dayStart = dateOnly(input.date);
-  const dayEnd = new Date(dayStart.getTime() + 86_400_000);
-  const dateFilter = { lte: dayStart };
+  const dateFilter = { lte: dateOnly(input.date) };
+  // Pembayaran bertimestamp: potong di akhir hari lokal toko, bukan tengah malam UTC.
+  const dayEnd = endOfLocalDateExclusive(input.date, input.timezone);
 
   const [
     payments,
