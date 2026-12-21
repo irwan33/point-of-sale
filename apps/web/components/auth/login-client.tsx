@@ -87,7 +87,7 @@ export function LoginClient({ centralLoginHref }: { centralLoginHref: string | n
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-canvas p-4 sm:p-8">
-      <div className="w-full max-w-md rounded-[22px] border border-[#ececea] bg-surface p-6 shadow-sm sm:p-8">
+      <div className="w-full max-w-md rounded-[22px] border border-line bg-surface p-6 shadow-sm sm:p-8">
         <div className="mb-4 flex items-center justify-between">
           <Link href="/">
             <Button variant="ghost" size="sm">
@@ -98,7 +98,7 @@ export function LoginClient({ centralLoginHref }: { centralLoginHref: string | n
         </div>
 
         <div className="mb-5 text-center">
-          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center overflow-hidden rounded-full bg-action text-[14px] font-bold text-white">
+          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center overflow-hidden rounded-full bg-gradient-to-b from-[#8b7ce8] to-action shadow-lift text-[14px] font-bold text-white">
             {store?.logoUrl ? (
               <img src={store.logoUrl} alt="" className="h-full w-full object-cover" />
             ) : (
@@ -142,7 +142,7 @@ export function LoginClient({ centralLoginHref }: { centralLoginHref: string | n
                     setError('');
                     setPin('');
                   }}
-                  className="flex items-center justify-between rounded-xl border border-line bg-surface px-4 py-3 text-left transition hover:border-action"
+                  className="flex items-center justify-between rounded-xl border border-line bg-surface shadow-soft px-4 py-3 text-left transition hover:border-action"
                 >
                   <span>
                     <b className="block text-[13px] text-ink">{staff.name}</b>
@@ -180,7 +180,7 @@ export function LoginClient({ centralLoginHref }: { centralLoginHref: string | n
         )}
 
         {centralLoginHref && (
-          <div className="mt-6 border-t border-[#ececea] pt-5 text-center" data-testid="central-login">
+          <div className="mt-6 border-t border-line pt-5 text-center" data-testid="central-login">
             {selectedStaff && (selectedStaff.role === 'CASHIER' || selectedStaff.role === 'KITCHEN') ? (
               <p className="text-[12px] text-muted" data-testid="pin-only-message">
                 Kasir dan staf dapur masuk dengan PIN. Masuk dengan email hanya untuk pemilik dan manajer.

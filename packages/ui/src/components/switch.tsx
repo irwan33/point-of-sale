@@ -17,7 +17,7 @@ export function Switch({ className, label, ...props }: SwitchProps) {
           className="peer sr-only"
           {...props}
         />
-        <span className="h-[17px] w-[30px] rounded-full bg-[#d4d4d1] transition peer-checked:bg-action peer-disabled:opacity-40 peer-focus-visible:ring-2 peer-focus-visible:ring-[#aaa] peer-focus-visible:ring-offset-1" />
+        <span className="h-[17px] w-[30px] rounded-full bg-[#dcd6f2] transition peer-checked:bg-action peer-disabled:opacity-40 peer-focus-visible:ring-2 peer-focus-visible:ring-[#aaa] peer-focus-visible:ring-offset-1" />
         <span className="pointer-events-none absolute left-[2px] h-[13px] w-[13px] rounded-full bg-white transition peer-checked:left-[15px]" />
       </span>
       {label && <span className="text-[11px] text-ink">{label}</span>}

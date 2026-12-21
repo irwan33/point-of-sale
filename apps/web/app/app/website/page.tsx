@@ -171,7 +171,7 @@ export default function WebsitePage() {
             {syncs.map((sync) => (
               <div
                 key={sync.id}
-                className="flex items-center justify-between gap-3 border-b border-[#f0f0ee] py-2.5 last:border-0"
+                className="flex items-center justify-between gap-3 border-b border-line py-2.5 last:border-0"
               >
                 <div>
                   <b className="text-[11px]">{sync.channelLabel}</b>
@@ -214,7 +214,7 @@ export default function WebsitePage() {
               webProducts.map((product) => (
                 <div
                   key={product.id}
-                  className="flex items-center justify-between gap-3 border-b border-[#f0f0ee] py-2 last:border-0"
+                  className="flex items-center justify-between gap-3 border-b border-line py-2 last:border-0"
                 >
                   <span className="text-[11px]">{product.name}</span>
                   <Badge

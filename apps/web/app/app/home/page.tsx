@@ -33,9 +33,9 @@ type HomeTab = 'pesanan' | 'meja' | 'stok' | 'produk';
 type InboxKind = 'order' | 'request' | 'product' | 'stock';
 
 const PILL =
-  'whitespace-nowrap rounded-full bg-surface px-3.5 py-1.5 text-[12px] font-semibold text-ink shadow-sm transition hover:bg-[#ececea] disabled:opacity-60';
+  'whitespace-nowrap rounded-full bg-[#e4dffb] px-3.5 py-1.5 text-[12px] font-semibold text-[#4a3fa8] transition hover:bg-[#d6cff9] disabled:opacity-60';
 const DARK_PILL =
-  'whitespace-nowrap rounded-full bg-action px-3.5 py-1.5 text-[12px] font-semibold text-white transition hover:bg-hover disabled:opacity-60';
+  'whitespace-nowrap rounded-full bg-gradient-to-b from-[#8b7ce8] to-action shadow-lift px-3.5 py-1.5 text-[12px] font-semibold text-white transition hover:bg-hover disabled:opacity-60';
 
 export default function HomePage() {
   const { staff } = useAuth();
@@ -279,7 +279,7 @@ export default function HomePage() {
         <div className="flex items-center gap-2">
           <Link
             href="/app/orders"
-            className="flex items-center gap-2 rounded-full bg-surface px-4 py-2 text-[13px] font-semibold text-ink shadow-sm transition hover:bg-soft"
+            className="flex items-center gap-2 rounded-full border border-line bg-surface px-4 py-2 text-[13px] font-semibold text-[#4a3fa8] shadow-soft transition hover:border-[#cfc7f2]"
           >
             <LineIcon path="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6" className="h-4 w-4" />
             Lihat Pesanan
@@ -289,7 +289,7 @@ export default function HomePage() {
           </Link>
           <Link
             href="/app/pos"
-            className="flex items-center gap-2 rounded-full bg-action px-4 py-2 text-[13px] font-semibold text-white transition hover:bg-hover"
+            className="flex items-center gap-2 rounded-full bg-gradient-to-b from-[#8b7ce8] to-action shadow-lift px-4 py-2 text-[13px] font-semibold text-white transition hover:bg-hover"
           >
             <LineIcon path="M4 10h16v10H4zM7 10V5h10v5M8 14h2M14 14h2M8 17h8" className="h-4 w-4" />
             Mulai Transaksi
@@ -302,7 +302,7 @@ export default function HomePage() {
 
       {variant === 'FOKUS' && (
         <div className="grid gap-4 lg:grid-cols-2">
-          <div className="min-w-0 rounded-[22px] bg-surface p-5">
+          <div className="min-w-0 rounded-[22px] border border-line bg-surface shadow-soft p-5">
             <div className="mb-3 flex items-start justify-between gap-2">
               <div>
                 <b className="text-[16px] text-ink">Perlu tindakan</b>
@@ -321,7 +321,7 @@ export default function HomePage() {
             ) : (
               <div className="space-y-2">
                 {inbox.slice(0, 8).map((item) => (
-                  <div key={item.key} className="flex items-center justify-between gap-3 rounded-xl bg-soft p-3">
+                  <div key={item.key} className="flex items-center justify-between gap-3 rounded-xl bg-[#f3f1fb] p-3">
                     <div className="flex min-w-0 items-start gap-2.5">
                       <InboxIcon kind={item.kind} />
                       <div className="min-w-0">
@@ -336,7 +336,7 @@ export default function HomePage() {
             )}
           </div>
 
-          <div className="min-w-0 rounded-[22px] bg-surface p-5">
+          <div className="min-w-0 rounded-[22px] border border-line bg-surface shadow-soft p-5">
             <div className="mb-3 flex items-start justify-between gap-2">
               <div>
                 <b className="text-[16px] text-ink">Produk terlaris hari ini</b>
@@ -370,7 +370,7 @@ export default function HomePage() {
                         <b className="block truncate text-[14px] font-semibold text-ink">{product.name}</b>
                         <div className="mt-1 h-1.5 max-w-[140px] overflow-hidden rounded-full bg-soft">
                           <div
-                            className="h-full rounded-full bg-action"
+                            className="h-full rounded-full bg-gradient-to-b from-[#8b7ce8] to-action shadow-lift"
                             style={{ width: `${Math.max(6, Math.round((product.quantity / max) * 100))}%` }}
                           />
                         </div>
@@ -507,7 +507,7 @@ export default function HomePage() {
                 data.activeOrders.map((order) => (
                   <div
                     key={order.id}
-                    className="flex items-center justify-between gap-3 border-b border-[#f0f0ee] py-2.5 last:border-0"
+                    className="flex items-center justify-between gap-3 border-b border-line py-2.5 last:border-0"
                   >
                     <div>
                       <b className="text-[11px]">{order.orderNo}</b> · {order.channelLabel}
@@ -537,7 +537,7 @@ export default function HomePage() {
                   .map((table) => (
                     <div
                       key={table.id}
-                      className="flex items-center justify-between gap-3 border-b border-[#f0f0ee] py-2.5 last:border-0"
+                      className="flex items-center justify-between gap-3 border-b border-line py-2.5 last:border-0"
                     >
                       <div>
                         <b className="text-[11px]">{table.name}</b>
@@ -569,7 +569,7 @@ export default function HomePage() {
               data.lowIngredients.map((ingredient) => (
                 <div
                   key={ingredient.id}
-                  className="flex items-center justify-between gap-3 border-b border-[#f0f0ee] py-2.5 last:border-0"
+                  className="flex items-center justify-between gap-3 border-b border-line py-2.5 last:border-0"
                 >
                   <div>
                     <b className="text-[11px]">{ingredient.name}</b>
@@ -597,7 +597,7 @@ export default function HomePage() {
               data.badProducts.map((product) => (
                 <div
                   key={product.id}
-                  className="flex items-center justify-between gap-3 border-b border-[#f0f0ee] py-2.5 last:border-0"
+                  className="flex items-center justify-between gap-3 border-b border-line py-2.5 last:border-0"
                 >
                   <div>
                     <b className="text-[11px]">{product.name}</b>
@@ -629,7 +629,7 @@ export default function HomePage() {
                 active.map((order) => (
                   <div
                     key={order.id}
-                    className="flex items-center justify-between gap-3 border-b border-[#f0f0ee] py-2.5 last:border-0"
+                    className="flex items-center justify-between gap-3 border-b border-line py-2.5 last:border-0"
                   >
                     <div>
                       <b className="text-[11px]">{order.orderNo}</b> · {order.channelLabel}
@@ -695,7 +695,7 @@ export default function HomePage() {
                     data.badProducts.map((product) => (
                       <div
                         key={product.id}
-                        className="flex items-center justify-between gap-3 border-b border-[#f0f0ee] py-2 last:border-0"
+                        className="flex items-center justify-between gap-3 border-b border-line py-2 last:border-0"
                       >
                         <b className="text-[11px]">{product.name}</b>
                         <Link href="/app/products">
@@ -713,7 +713,7 @@ export default function HomePage() {
                   data.lowIngredients.map((ingredient) => (
                     <div
                       key={ingredient.id}
-                      className="flex items-center justify-between gap-3 border-b border-[#f0f0ee] py-2 last:border-0"
+                      className="flex items-center justify-between gap-3 border-b border-line py-2 last:border-0"
                     >
                       <div>
                         <b className="text-[11px]">{ingredient.name}</b>
@@ -748,7 +748,7 @@ export default function HomePage() {
                 aria-pressed={variant === view}
                 className={cn(
                   'whitespace-nowrap rounded-full px-3 py-1 text-[12px] font-semibold transition',
-                  variant === view ? 'bg-action text-white' : 'text-muted hover:text-ink',
+                  variant === view ? 'bg-gradient-to-b from-[#8b7ce8] to-action text-white shadow-lift' : 'text-muted hover:text-ink',
                 )}
               >
                 {HOME_VIEW_LABELS[view]}
@@ -853,7 +853,7 @@ function RevenueBars({ points }: { points: RevenueSeries['daily'] }) {
               <div
                 className={cn(
                   'w-full rounded-t-2xl transition',
-                  isLast ? 'bg-action' : 'bg-[#e8e8e6] group-hover:bg-[#d6d6d3]',
+                  isLast ? 'bg-gradient-to-b from-[#8b7ce8] to-[#5a49c2]' : 'bg-[#d5cffa] group-hover:bg-[#c4bcf6]',
                 )}
                 style={{ height: `${height}%` }}
               />
@@ -906,26 +906,26 @@ function RevenueLine({ points }: { points: RevenueSeries['monthly'] }) {
       <svg viewBox={`0 0 ${width} ${height}`} className="h-auto w-full" aria-hidden="true">
         <defs>
           <linearGradient id="omset-area" x1="0" x2="0" y1="0" y2="1">
-            <stop offset="0" stopColor="#d9d9d6" stopOpacity="0.9" />
-            <stop offset="1" stopColor="#d9d9d6" stopOpacity="0.1" />
+            <stop offset="0" stopColor="#c9c1f7" stopOpacity="0.6" />
+            <stop offset="1" stopColor="#c9c1f7" stopOpacity="0.05" />
           </linearGradient>
         </defs>
         {[60, 105].map((y) => (
-          <line key={y} x1="0" x2={width} y1={y} y2={y} stroke="#e4e4e2" strokeDasharray="5 5" />
+          <line key={y} x1="0" x2={width} y1={y} y2={y} stroke="#e6e2f4" strokeDasharray="5 5" />
         ))}
-        <line x1="0" x2={width} y1={bottom} y2={bottom} stroke="#e4e4e2" />
+        <line x1="0" x2={width} y1={bottom} y2={bottom} stroke="#e6e2f4" />
         {first && end && (
           <path d={`${line} L${end.x},${bottom} L${first.x},${bottom} Z`} fill="url(#omset-area)" />
         )}
-        <path d={line} fill="none" stroke="#111" strokeWidth="3" strokeLinecap="round" />
+        <path d={line} fill="none" stroke="#5a49c2" strokeWidth="3" strokeLinecap="round" />
         {coords.map((point, index) => (
           <circle
             key={points[index]!.key}
             cx={point.x}
             cy={point.y}
             r="5.5"
-            fill={index === coords.length - 1 ? '#111' : '#fff'}
-            stroke="#111"
+            fill={index === coords.length - 1 ? '#5a49c2' : '#fff'}
+            stroke="#5a49c2"
             strokeWidth="2.5"
           >
             <title>{`${points[index]!.label}: ${formatIDR(points[index]!.revenue)}`}</title>
@@ -981,7 +981,7 @@ function RevenueOverview({
   return (
     <>
       <div className="grid min-w-0 gap-4 md:grid-cols-2 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)_minmax(0,1fr)]">
-        <div className="flex flex-col rounded-[22px] bg-action p-5 text-white md:col-span-2 lg:col-span-1">
+        <div className="flex flex-col rounded-[22px] bg-gradient-to-br from-[#8b7ce8] to-[#4f3fb8] p-5 text-white shadow-lift md:col-span-2 lg:col-span-1">
           <div className="flex items-center justify-between gap-2">
             <span className="flex items-center gap-2.5 text-[14px] font-semibold">
               <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white/15">
@@ -1013,9 +1013,9 @@ function RevenueOverview({
           </div>
         </div>
 
-        <div className="flex flex-col rounded-[22px] bg-surface p-5">
+        <div className="flex flex-col rounded-[22px] border border-line bg-surface shadow-soft p-5">
           <div className="flex items-start justify-between gap-2">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-soft text-ink">
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#ddd7fb] text-action">
               <LineIcon path="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6" className="h-5 w-5" />
             </span>
             {average > 0 && <span className="text-[12px] text-muted">Rata-rata {formatIDR(average)}</span>}
@@ -1035,7 +1035,7 @@ function RevenueOverview({
           </div>
         </div>
 
-        <div className="flex flex-col rounded-[22px] bg-surface p-5">
+        <div className="flex flex-col rounded-[22px] border border-line bg-surface shadow-soft p-5">
           <div className="flex items-start justify-between gap-2">
             <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#fdf1cf] text-[#9a6b00]">
               <LineIcon path="M5 3h14v18H5zM8 7h8M8 11h2M12 11h2M8 15h2M12 15h2M16 11v4" className="h-5 w-5" />
@@ -1055,7 +1055,7 @@ function RevenueOverview({
       </div>
 
       <div className="grid min-w-0 gap-4 lg:grid-cols-2">
-        <div className="min-w-0 rounded-[22px] bg-surface p-5">
+        <div className="min-w-0 rounded-[22px] border border-line bg-surface shadow-soft p-5">
           <div className="flex items-start justify-between gap-2">
             <div>
               <b className="text-[16px] text-ink">Omset harian</b>
@@ -1072,7 +1072,7 @@ function RevenueOverview({
                   aria-pressed={range === key}
                   className={cn(
                     'rounded-full px-3 py-1 text-[11px] font-semibold transition',
-                    range === key ? 'bg-action text-white' : 'text-muted hover:text-ink',
+                    range === key ? 'bg-gradient-to-b from-[#8b7ce8] to-action text-white shadow-lift' : 'text-muted hover:text-ink',
                   )}
                 >
                   {key}
@@ -1089,7 +1089,7 @@ function RevenueOverview({
           )}
         </div>
 
-        <div className="min-w-0 rounded-[22px] bg-surface p-5">
+        <div className="min-w-0 rounded-[22px] border border-line bg-surface shadow-soft p-5">
           <div className="flex items-start justify-between gap-2">
             <div>
               <b className="text-[16px] text-ink">Omset bulanan</b>

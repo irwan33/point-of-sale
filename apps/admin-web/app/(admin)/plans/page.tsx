@@ -152,7 +152,7 @@ function PlanCard({ plan }: { plan: PlanSummary }) {
         {FEATURE_CODES.map((code) => (
           <div
             key={code}
-            className="flex items-center justify-between border-b border-[#f0f0ee] py-1.5 text-[11px] last:border-0"
+            className="flex items-center justify-between border-b border-line py-1.5 text-[11px] last:border-0"
           >
             <span>{FEATURE_LABELS[code]}</span>
             <Switch

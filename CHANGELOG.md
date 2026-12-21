@@ -18,6 +18,9 @@ Migrasi database baru (jalankan sebelum aplikasi baru jalan): `20261221100000_te
 ### Dapur
 - Kartu pesanan tambahan hanya menampilkan item tambahan (baris "Semua item meja" dihapus).
 
+### Tampilan
+- Tampilan baru **Lavender OS** untuk aplikasi kasir dan panel admin: latar lavender, aksen ungu, tombol pill, sudut membulat, dan bayangan halus. Beranda, Kasir, Pesanan, Dapur, dan popup pembayaran disamakan dengan referensi desain tablet dan mobile. Alur dan fungsi tidak berubah.
+
 ### Admin
 - Toggle **Meja & QR** per tenant di detail tenant. Bisa dinyalakan untuk paket Basic; paket yang sudah berisi QR menampilkannya menyala dan terkunci.
 

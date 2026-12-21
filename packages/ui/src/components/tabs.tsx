@@ -30,7 +30,7 @@ export function Tabs<T extends string>({
       <div
         role="tablist"
         aria-label={ariaLabel}
-        className={cn('flex gap-1 border-b border-[#f0f0ee]', className)}
+        className={cn('flex gap-1 border-b border-line', className)}
       >
         {items.map((item) => (
           <button
@@ -73,10 +73,10 @@ export function Tabs<T extends string>({
             aria-selected={item.value === value}
             onClick={() => onChange(item.value)}
             className={cn(
-              'whitespace-nowrap rounded-lg border px-2.5 py-1.5 text-[10px] transition',
+              'whitespace-nowrap rounded-full border px-3 py-1.5 text-[10px] transition',
               item.value === value
-                ? 'border-action bg-action text-white'
-                : 'border-line bg-surface text-ink hover:border-[#c9c9c6]',
+                ? 'border-transparent bg-accent font-semibold text-[#4a3fa8]'
+                : 'border-line bg-surface text-ink hover:border-[#cfc7f2]',
             )}
           >
             {item.label}
@@ -93,7 +93,7 @@ export function Tabs<T extends string>({
     <div
       role="tablist"
       aria-label={ariaLabel}
-      className={cn('flex gap-1 overflow-x-auto pb-1', className)}
+      className={cn('flex w-fit max-w-full gap-1 overflow-x-auto rounded-full bg-surface p-1 shadow-soft', className)}
     >
       {items.map((item) => (
         <button
@@ -103,8 +103,10 @@ export function Tabs<T extends string>({
           aria-selected={item.value === value}
           onClick={() => onChange(item.value)}
           className={cn(
-            'flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-[11px] transition',
-            item.value === value ? 'bg-action font-bold text-white' : 'text-muted hover:text-ink',
+            'flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-[11px] transition',
+            item.value === value
+              ? 'bg-gradient-to-b from-[#8b7ce8] to-action font-bold text-white shadow-lift'
+              : 'text-muted hover:text-ink',
           )}
         >
           {item.label}

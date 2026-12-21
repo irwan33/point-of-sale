@@ -104,7 +104,7 @@ export default function AdminDashboardPage() {
             data.attention.map((tenant) => (
               <div
                 key={tenant.id}
-                className="flex items-center justify-between gap-3 border-b border-[#f0f0ee] py-2.5 last:border-0"
+                className="flex items-center justify-between gap-3 border-b border-line py-2.5 last:border-0"
               >
                 <div>
                   <b className="text-[11px]">{tenant.name}</b>
@@ -133,7 +133,7 @@ export default function AdminDashboardPage() {
           data.recentAudit.map((log) => (
             <div
               key={log.id}
-              className="flex items-center justify-between gap-3 border-b border-[#f0f0ee] py-2 last:border-0"
+              className="flex items-center justify-between gap-3 border-b border-line py-2 last:border-0"
             >
               <div>
                 <b className="text-[11px]">{log.actorName}</b>

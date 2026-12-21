@@ -18,9 +18,9 @@ import { PeriodReports } from './period-reports';
 type Method = DailyClosing['methods'][number]['method'];
 
 const PILL =
-  'inline-flex items-center gap-2 whitespace-nowrap rounded-full bg-surface px-4 py-2 text-[13px] font-semibold text-ink shadow-sm transition hover:bg-[#ececea] disabled:opacity-60';
+  'inline-flex items-center gap-2 whitespace-nowrap rounded-full bg-surface px-4 py-2 text-[13px] font-semibold text-ink shadow-sm transition hover:bg-accent disabled:opacity-60';
 const DARK_PILL =
-  'inline-flex items-center gap-2 whitespace-nowrap rounded-full bg-action px-4 py-2 text-[13px] font-semibold text-white transition hover:bg-hover disabled:opacity-60';
+  'inline-flex items-center gap-2 whitespace-nowrap rounded-full bg-gradient-to-b from-[#8b7ce8] to-action shadow-lift px-4 py-2 text-[13px] font-semibold text-white transition hover:bg-hover disabled:opacity-60';
 
 const GRID = 'grid grid-cols-[minmax(200px,2.4fr)_1fr_0.6fr_1.1fr_1.1fr] items-center gap-3';
 
@@ -300,7 +300,7 @@ export default function ReportsPage() {
                     onClick={() => setCategory(key)}
                     className={cn(
                       'whitespace-nowrap rounded-full px-3.5 py-1 text-[12px] font-semibold',
-                      category === key ? 'bg-action text-white' : 'text-ink hover:bg-[#ececea]',
+                      category === key ? 'bg-action text-white' : 'text-ink hover:bg-accent',
                     )}
                   >
                     {key === 'ALL' ? 'Semua' : key}

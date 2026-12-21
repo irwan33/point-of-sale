@@ -449,7 +449,7 @@ export default function PosPage() {
                     aria-pressed={active}
                     className={cn(
                       'shrink-0 whitespace-nowrap rounded-full px-4 py-2 text-[13px] font-semibold transition',
-                      active ? 'bg-action text-white' : 'bg-surface text-ink hover:bg-soft',
+                      active ? 'bg-gradient-to-b from-[#8b7ce8] to-action text-white shadow-lift' : 'bg-surface text-ink shadow-soft hover:bg-soft',
                     )}
                   >
                     {item}{' '}
@@ -524,7 +524,7 @@ export default function PosPage() {
                       <li
                         key={product.id}
                         className={cn(
-                          'relative flex items-center gap-2.5 rounded-2xl bg-surface p-3',
+                          'relative flex items-center gap-2.5 rounded-2xl border border-line bg-surface shadow-soft p-3',
                           out && 'opacity-60',
                         )}
                       >
@@ -557,7 +557,7 @@ export default function PosPage() {
                             </p>
                           )}
                         </div>
-                        <span className="shrink-0 font-mono text-[14px] font-semibold text-ink">
+                        <span className="shrink-0 font-mono text-[14px] font-semibold text-action">
                           {formatIDR(product.price)}
                         </span>
                         <button
@@ -565,7 +565,7 @@ export default function PosPage() {
                           onClick={() => openProduct(product)}
                           disabled={out}
                           aria-label={`Tambah ${product.name}`}
-                          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#ececea] after:absolute after:inset-0 after:rounded-2xl text-[22px] leading-none text-ink transition hover:bg-[#e0e0dd] disabled:cursor-not-allowed disabled:text-faint"
+                          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#ddd7fb] after:absolute after:inset-0 after:rounded-2xl text-[22px] leading-none text-action transition hover:bg-[#cfc7f8] disabled:cursor-not-allowed disabled:text-faint"
                         >
                           +
                         </button>
@@ -579,7 +579,7 @@ export default function PosPage() {
             <button
               type="button"
               onClick={() => setOrderOpen(true)}
-              className="mt-2 flex shrink-0 items-center gap-3 rounded-full bg-action px-5 py-3.5 text-white shadow-lg transition hover:bg-hover"
+              className="mt-2 flex shrink-0 items-center gap-3 rounded-full bg-gradient-to-b from-[#8b7ce8] to-action shadow-lift px-5 py-3.5 text-white shadow-lg transition hover:bg-hover"
             >
               <svg
                 viewBox="0 0 24 24"
@@ -622,7 +622,7 @@ export default function PosPage() {
                   type="button"
                   onClick={() => setOrderOpen(false)}
                   aria-label="Tutup order detail"
-                  className="flex h-10 w-10 items-center justify-center rounded-full bg-soft text-[18px] text-ink hover:bg-[#ececea]"
+                  className="flex h-10 w-10 items-center justify-center rounded-full bg-soft text-[18px] text-ink hover:bg-accent"
                 >
                   ✕
                 </button>
@@ -738,7 +738,7 @@ export default function PosPage() {
                         type="button"
                         onClick={() => changeQuantity(index, 1)}
                         aria-label={`Tambah jumlah ${line.name}`}
-                        className="flex h-9 w-9 items-center justify-center rounded-full bg-[#e6e6e3] text-[18px] text-ink"
+                        className="flex h-9 w-9 items-center justify-center rounded-full bg-accent text-[18px] text-ink"
                       >
                         +
                       </button>
@@ -752,7 +752,7 @@ export default function PosPage() {
               type="button"
               onClick={openPayment}
               disabled={cart.length === 0}
-              className="mt-4 flex w-full items-center justify-between rounded-full bg-action px-6 py-4 text-white transition hover:bg-hover disabled:cursor-not-allowed disabled:opacity-50"
+              className="mt-4 flex w-full items-center justify-between rounded-full bg-gradient-to-b from-[#8b7ce8] to-action shadow-lift px-6 py-4 text-white transition hover:bg-hover disabled:cursor-not-allowed disabled:opacity-50"
             >
               <span className="text-[16px] font-semibold">
                 {mergeTarget ? 'Tambah Pesanan' : 'Lanjut Pembayaran'}
@@ -792,7 +792,7 @@ export default function PosPage() {
                         aria-pressed={active}
                         className={cn(
                           'shrink-0 whitespace-nowrap rounded-full px-4 py-2 text-[14px] font-semibold transition',
-                          active ? 'bg-action text-white' : 'bg-surface text-ink hover:bg-soft',
+                          active ? 'bg-gradient-to-b from-[#8b7ce8] to-action text-white shadow-lift' : 'bg-surface text-ink shadow-soft hover:bg-soft',
                         )}
                       >
                         {item}{' '}
@@ -877,7 +877,7 @@ export default function PosPage() {
                         <article
                           key={product.id}
                           className={cn(
-                            'relative flex flex-col rounded-2xl bg-surface p-3',
+                            'relative flex flex-col rounded-2xl border border-line bg-surface shadow-soft p-3',
                             out && 'opacity-60',
                           )}
                         >
@@ -901,7 +901,7 @@ export default function PosPage() {
                           </h3>
                           <p className="mt-0.5 text-[12px] text-muted">{meta}</p>
                           <div className="mt-auto flex items-center justify-between pt-3">
-                            <span className="font-mono text-[14px] font-semibold text-ink">
+                            <span className="font-mono text-[14px] font-semibold text-action">
                               {formatIDR(product.price)}
                             </span>
                             <button
@@ -909,7 +909,7 @@ export default function PosPage() {
                               onClick={() => openProduct(product)}
                               disabled={out}
                               aria-label={`Tambah ${product.name}`}
-                              className="flex h-10 w-10 items-center justify-center rounded-full bg-[#ececea] after:absolute after:inset-0 after:rounded-2xl text-[22px] leading-none text-ink transition hover:bg-[#e0e0dd] disabled:cursor-not-allowed disabled:text-faint"
+                              className="flex h-10 w-10 items-center justify-center rounded-full bg-[#ddd7fb] after:absolute after:inset-0 after:rounded-2xl text-[22px] leading-none text-action transition hover:bg-[#cfc7f8] disabled:cursor-not-allowed disabled:text-faint"
                             >
                               +
                             </button>
@@ -923,7 +923,7 @@ export default function PosPage() {
             </section>
 
             {/* Panel tanpa gulir: bagian tetap dibuat ringkas, hanya daftar item yang menyesuaikan sisa tinggi. */}
-            <aside className="flex max-h-[55vh] min-h-0 w-full shrink-0 flex-col self-start rounded-2xl bg-surface p-5 lg:max-h-full lg:w-[380px]">
+            <aside className="flex max-h-[55vh] min-h-0 w-full shrink-0 flex-col self-start rounded-2xl bg-surface shadow-soft p-5 lg:max-h-full lg:w-[380px]">
               <div className="mb-3 flex items-start justify-between gap-2">
                 <div>
                   <h2 className="text-[20px] font-bold tracking-tight text-ink">Order detail</h2>
@@ -1026,7 +1026,7 @@ export default function PosPage() {
 
               <div className="min-h-[56px] flex-1 overflow-y-auto">
                 {cart.length === 0 ? (
-                  <div className="flex flex-col items-center rounded-lg bg-soft px-4 py-6 text-center">
+                  <div className="flex flex-col items-center rounded-2xl bg-[#f3f1fb] px-4 py-6 text-center">
                     <svg
                       viewBox="0 0 24 24"
                       aria-hidden="true"
@@ -1046,7 +1046,7 @@ export default function PosPage() {
                 ) : (
                   <ul className="space-y-2">
                     {cart.map((line, index) => (
-                      <li key={line.key} className="flex items-center gap-3 rounded-lg bg-soft p-2">
+                      <li key={line.key} className="flex items-center gap-3 rounded-xl bg-[#f3f1fb] p-2">
                         <div className="h-11 w-11 shrink-0 overflow-hidden rounded-md bg-surface">
                           {line.imageUrl && (
                             <img
@@ -1086,7 +1086,7 @@ export default function PosPage() {
                             type="button"
                             onClick={() => changeQuantity(index, 1)}
                             aria-label={`Tambah jumlah ${line.name}`}
-                            className="flex h-7 w-7 items-center justify-center rounded-full bg-[#e6e6e3] text-[15px] text-ink"
+                            className="flex h-7 w-7 items-center justify-center rounded-full bg-accent text-[15px] text-ink"
                           >
                             +
                           </button>
@@ -1101,7 +1101,7 @@ export default function PosPage() {
                 type="button"
                 onClick={openPayment}
                 disabled={cart.length === 0}
-                className="mt-3 flex w-full shrink-0 items-center justify-between rounded-full bg-action px-5 py-3.5 text-white transition hover:bg-hover disabled:cursor-not-allowed disabled:opacity-50"
+                className="mt-3 flex w-full shrink-0 items-center justify-between rounded-full bg-gradient-to-b from-[#8b7ce8] to-action shadow-lift px-5 py-3.5 text-white transition hover:bg-hover disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <span className="text-[15px] font-semibold">
                   {mergeTarget ? 'Tambah Pesanan' : 'Lanjut ke pembayaran'}
@@ -1137,7 +1137,7 @@ export default function PosPage() {
             {selectedProduct.modifiers.map((modifier) => (
               <div
                 key={modifier.id}
-                className="flex items-center justify-between border-b border-[#f0f0ee] py-2 text-[11px]"
+                className="flex items-center justify-between border-b border-line py-2 text-[11px]"
               >
                 <span>
                   {modifier.name}
@@ -1324,8 +1324,8 @@ export default function PosPage() {
                       ? 'border-[#b3261e] bg-[#f6cfcb] text-[#5c1410] ring-1 ring-[#b3261e]'
                       : 'border-[#d46a62] bg-[#fadcd9] text-[#5c1410] hover:border-[#b3261e]'
                     : selected
-                      ? 'border-action bg-action text-white'
-                      : 'border-transparent bg-soft text-ink hover:border-line',
+                      ? 'border-transparent bg-gradient-to-b from-[#8b7ce8] to-action text-white shadow-lift'
+                      : 'border-line bg-[#f6f4fd] text-ink hover:border-[#cfc7f2]',
                 )}
               >
                 <PayIcon d={PAYMENT_METHOD_ICONS[method]} />

@@ -34,7 +34,7 @@ export function ErrorState({
   action?: ReactNode;
 }) {
   return (
-    <div className="rounded-xl border border-[#f0d6d6] bg-[#fbf3f3] px-4 py-5 text-center">
+    <div className="rounded-2xl border border-[#f3d3da] bg-[#fdf3f5] px-4 py-5 text-center">
       <p className="text-[12px] font-bold text-out">{title}</p>
       {description && <p className="mt-1 text-[11px] text-[#8c5a5a]">{description}</p>}
       {action && <div className="mt-3 flex justify-center">{action}</div>}

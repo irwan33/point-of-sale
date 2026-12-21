@@ -48,7 +48,7 @@ export function PinPad(props: {
               onClick={() => press(key)}
               disabled={disabled}
               aria-label={key === '⌫' ? 'Hapus digit' : undefined}
-              className="h-[50px] rounded-xl border border-line bg-surface text-[16px] font-semibold text-ink transition hover:border-action disabled:cursor-not-allowed disabled:opacity-40"
+              className="h-[50px] rounded-xl border border-line bg-surface shadow-soft text-[16px] font-semibold text-ink transition hover:border-action disabled:cursor-not-allowed disabled:opacity-40"
             >
               {key}
             </button>

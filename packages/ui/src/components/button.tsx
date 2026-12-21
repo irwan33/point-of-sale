@@ -2,15 +2,16 @@ import { forwardRef, type ButtonHTMLAttributes } from 'react';
 
 import { cn } from '../lib/cn';
 
-export type ButtonVariant = 'default' | 'dark' | 'danger' | 'ghost' | 'soft';
+export type ButtonVariant = 'default' | 'dark' | 'danger' | 'ghost' | 'soft' | 'success';
 export type ButtonSize = 'sm' | 'md' | 'icon';
 
 const variantClasses: Record<ButtonVariant, string> = {
-  default: 'border border-line bg-surface text-ink hover:border-[#c9c9c6]',
-  dark: 'border border-action bg-action text-white hover:bg-hover',
-  danger: 'border border-line bg-surface text-out hover:border-[#ecc4c4]',
+  default: 'border border-line bg-surface text-[#4a3fa8] shadow-soft hover:border-[#cfc7f2]',
+  dark: 'border border-transparent bg-gradient-to-b from-[#8b7ce8] to-action text-white shadow-lift hover:to-hover',
+  danger: 'border border-line bg-surface text-out shadow-soft hover:border-[#efc3cc] hover:bg-[#fdf3f5]',
   ghost: 'border border-transparent bg-transparent text-muted hover:text-ink',
-  soft: 'border border-line bg-soft text-ink hover:border-[#c9c9c6]',
+  soft: 'border border-transparent bg-[#d9d3fb] text-[#4a3fa8] hover:bg-[#cdc5f8]',
+  success: 'border border-transparent bg-[#127a5c] text-white hover:bg-[#0e664c]',
 };
 
 const sizeClasses: Record<ButtonSize, string> = {
@@ -30,7 +31,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
       ref={ref}
       type={type}
       className={cn(
-        'inline-flex items-center justify-center gap-1.5 rounded-lg font-semibold transition disabled:cursor-not-allowed disabled:border-[#d7d7d4] disabled:bg-[#d7d7d4] disabled:text-[#8c8c87]',
+        'inline-flex items-center justify-center gap-1.5 rounded-full font-semibold transition disabled:cursor-not-allowed disabled:border-transparent disabled:bg-none disabled:bg-[#ebe8f5] disabled:text-[#a5a1bb] disabled:shadow-none',
         variantClasses[variant],
         sizeClasses[size],
         className,

@@ -54,7 +54,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           <div
             key={item.id}
             className={cn(
-              'rounded-lg bg-action px-4 py-2.5 text-[11px] font-medium text-white shadow-lg',
+              'rounded-full bg-action px-4 py-2.5 text-[11px] font-medium text-white shadow-lift',
               item.tone === 'success' && 'bg-ok',
               item.tone === 'error' && 'bg-out',
             )}

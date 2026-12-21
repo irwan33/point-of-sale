@@ -604,7 +604,7 @@ export default function SettingsPage() {
           <div className="space-y-3">
             <div className="rounded-xl border border-line p-3.5">
               <div className="mb-3 flex items-center gap-3">
-                <div className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-full bg-action text-[15px] font-bold text-white">
+                <div className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-full bg-gradient-to-b from-[#8b7ce8] to-action shadow-lift text-[15px] font-bold text-white">
                   {store.logoUrl ? (
                     <img src={store.logoUrl} alt="" className="h-full w-full object-cover" />
                   ) : (
@@ -737,7 +737,7 @@ export default function SettingsPage() {
               <h3 className="mb-2 text-[12px] font-bold">Pratinjau</h3>
               <div className="rounded-lg border border-line bg-soft p-3">
                 <div className="flex items-center gap-2.5">
-                  <div className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full bg-action text-[12px] font-bold text-white">
+                  <div className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full bg-gradient-to-b from-[#8b7ce8] to-action shadow-lift text-[12px] font-bold text-white">
                     {store.logoUrl ? (
                       <img src={store.logoUrl} alt="" className="h-full w-full object-cover" />
                     ) : (
@@ -924,7 +924,7 @@ export default function SettingsPage() {
                   holidayList.map((holiday) => (
                     <div
                       key={holiday.id}
-                      className="flex items-center justify-between border-b border-[#f0f0ee] py-2 last:border-0"
+                      className="flex items-center justify-between border-b border-line py-2 last:border-0"
                     >
                       <div>
                         <b className="text-[11px]">{holiday.date}</b>
@@ -1187,7 +1187,7 @@ export default function SettingsPage() {
             {PAYMENT_METHODS.map((method) => (
               <div
                 key={method}
-                className="flex items-center justify-between border-b border-[#f0f0ee] py-2.5 text-[11px] last:border-0"
+                className="flex items-center justify-between border-b border-line py-2.5 text-[11px] last:border-0"
               >
                 <span>
                   {method === 'UNPAID'
@@ -1226,7 +1226,7 @@ export default function SettingsPage() {
               <h3 className="mb-2 text-[12px] font-bold">Isi struk</h3>
 
               <div className="mb-3 flex flex-wrap items-center gap-3 rounded-lg border border-line bg-soft p-3">
-                <div className="flex h-14 w-14 items-center justify-center overflow-hidden rounded-full bg-action text-[14px] font-bold text-white">
+                <div className="flex h-14 w-14 items-center justify-center overflow-hidden rounded-full bg-gradient-to-b from-[#8b7ce8] to-action shadow-lift text-[14px] font-bold text-white">
                   {store.logoUrl ? (
                     <img src={store.logoUrl} alt="" className="h-full w-full object-cover" />
                   ) : (
@@ -1538,7 +1538,7 @@ export default function SettingsPage() {
               {STAFF_ROLES.map((role) => (
                 <div
                   key={role}
-                  className="border-b border-[#f0f0ee] py-2 text-[11px] last:border-0"
+                  className="border-b border-line py-2 text-[11px] last:border-0"
                 >
                   <b>{STAFF_ROLE_LABELS[role]}</b>
                   <p className="mt-0.5 text-[10px] text-muted">
@@ -1597,7 +1597,7 @@ export default function SettingsPage() {
                 !auditQuery.isLoading &&
                 !auditQuery.isError && <EmptyState title="Belum ada catatan audit" />}
               {(auditQuery.data ?? []).map((log) => (
-                <div key={log.id} className="border-b border-[#f0f0ee] py-2 last:border-0">
+                <div key={log.id} className="border-b border-line py-2 last:border-0">
                   <b className="text-[11px]">{log.action}</b>
                   <p className="text-[10px] text-muted">
                     {log.actorName} · {formatDateTime(log.createdAt)}
