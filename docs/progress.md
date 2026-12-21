@@ -1018,3 +1018,12 @@ Menjawab K1-K7 (catatan 07b423c); keputusan lengkap dan daftar endpoint terbatas
 - Penyesuaian fixture (perbaikan 1/2, karena spesifikasi berubah, bukan pelonggaran): `order-add-items` dan `order-item-edit` membuat meja baru untuk tiap pesanan dine-in. Tes kartu meja kini menyusun skenarionya sendiri (1 lunas + 1 open order ditambah item -> orderCount 2, currentOrderCount 1). Stok awal fixture `order-add-items` dinaikkan 100 -> 1000 g karena tes itu kini membuat pesanan sendiri; asersi stok memakai selisih.
 - Gerbang: lint dan typecheck 7/7, build root 6/6, api 382, web 179, shared 122, ui 5, admin-web 9.
 - Catatan: pesanan ganda yang sudah terbentuk sebelum perbaikan tidak digabung otomatis; batalkan salah satunya. Diskon dan catatan pesanan di panel kasir tidak ikut terkirim saat menambah ke open order (perilaku alur tambah pesanan yang sudah ada).
+
+## 2026-12-21 — Deploy produksi (commit 9f24dae)
+
+- Branch `feat/cancel-refund-qr-addon` (dari main 3f35ade), commit `9f24dae`, sudah di-push. Belum di-merge ke main. CHANGELOG.md menambah entri 2026-12-21.
+- Paket `scripts/build-deploy.sh .env.production`: 34 MB, 0 file .env, memuat migrasi `20261221100000_tenant_qr_addon`.
+- Urutan sesuai panduan: backup, lalu migrasi, baru ekstrak dan restart. Backup `~/backups-pos/pos-20261221T030824Z-pre-deploy.sql.gz` (67 CREATE TABLE). Migrasi dijalankan lewat klien mysql (kredensial dibaca dari `.env` server ke file sementara 600 yang langsung dihapus) dan dicatat di `_prisma_migrations` dengan checksum sha256. Kolom `tenants.qr_addon` terverifikasi (1). Tanpa downtime: kolom ber-default aman untuk kode lama.
+- Setelah restart: /, /masuk, /daftar, /admin/login, kopisore /login, /app/pos, /app/orders, /app/kds, /api/v1/public/store semua 200. `PATCH /api/v1/admin/tenants/:id/features` tanpa body -> 400 VALIDATION_ERROR, sama dengan route `/status` yang lama; path yang tidak ada -> 404 (route terpasang).
+- Belum dicek: alur yang butuh login (batal + refund, toggle admin, tambah pesanan meja) belum dicoba manual di produksi.
+- Menunggu pemilik: merge `feat/cancel-refund-qr-addon` ke main bila disetujui.
