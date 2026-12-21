@@ -1049,3 +1049,11 @@ Menjawab K1-K7 (catatan 07b423c); keputusan lengkap dan daftar endpoint terbatas
 - Bukti: screenshot Playwright lokal (tablet 1280x1024, mobile 393x852) sebagai Pemilik dan Kasir memakai cookie sesi lokal bertanda tangan. Tiga percobaan PIN otomatis sebelumnya gagal (PIN `.env` tidak sama dengan PIN lokal); `failedPinAttempts` Pemilik lokal dikembalikan ke 0.
 - Tidak diikuti dari referensi karena mengubah fungsi atau butuh data baru: font geometris (tetap Inter), target harian dan "+12% kemarin", omzet per cabang, tab Semua/Open Order/Selesai di Pesanan (filter dropdown tetap), stepper jumlah di daftar produk ponsel, navigasi bawah untuk peran selain Kasir.
 - Gerbang: lint dan typecheck 7/7, build root 6/6, api 382, web 179, shared 122, ui 5, admin-web 9 (tidak ada tes yang diubah).
+
+## 2026-12-21 — Deploy produksi tampilan Lavender OS (commit 27e9b47)
+
+- Branch `feat/lavender-os-ui` (dari main 5ecfdc4), commit `27e9b47`, sudah di-push; belum di-merge ke main. CHANGELOG.md menambah bagian "Tampilan" di entri 2026-12-21.
+- Tanpa migrasi. Paket 34 MB, 0 file .env. Langsung diekstrak lalu restart.
+- Setelah restart: /, /masuk, /daftar, /admin/login, kopisore /login, /app/home, /app/pos, /app/orders, /app/kds, /api/v1/public/store semua 200. CSS produksi `/_next/static/css/209cb2cdd2fcefed.css` berisi `--action:#7464d8` dan `--accent:#ece9fc` (token baru aktif).
+- Belum dicek: tampilan halaman staf di produksi setelah login.
+- Menunggu pemilik: merge `feat/lavender-os-ui` ke main bila disetujui.
