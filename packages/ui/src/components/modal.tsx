@@ -81,7 +81,7 @@ export function Modal({
       <button
         type="button"
         aria-label="Tutup dialog"
-        className="absolute inset-0 cursor-default bg-black/40"
+        className="absolute inset-0 cursor-default bg-[#2a2450]/35 backdrop-blur-[2px]"
         onClick={() => {
           if (closeOnBackdrop) {
             onClose();
@@ -95,10 +95,10 @@ export function Modal({
         aria-label={label ?? (typeof title === 'string' ? title : 'Dialog')}
         tabIndex={-1}
         className={cn(
-          'relative w-full border border-line bg-surface p-5 shadow-2xl outline-none',
+          'relative w-full border border-line bg-surface p-5 shadow-[0_24px_60px_-20px_rgba(60,46,140,0.35)] outline-none',
           placement === 'bottom'
             ? 'max-h-[92dvh] overflow-y-auto rounded-t-[28px] pt-3 sm:rounded-[28px]'
-            : 'my-auto rounded-2xl',
+            : 'my-auto rounded-[24px]',
           sizeClasses[size],
         )}
       >

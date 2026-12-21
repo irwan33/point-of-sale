@@ -44,7 +44,7 @@ export function AuthShell({ title, children, footer }: { title: string; children
       </section>
 
       <section className="flex flex-1 flex-col items-center justify-center px-4 py-10 sm:px-8">
-        <div className="w-full max-w-md rounded-2xl bg-surface p-6 shadow-sm ring-1 ring-[#ececea] sm:p-10">
+        <div className="w-full max-w-md rounded-2xl bg-surface p-6 shadow-sm ring-1 ring-accent sm:p-10">
           <div className="mb-6 text-center">
             <Logo className="mx-auto h-auto w-40" />
             <h1 className="mt-4 text-[24px] font-bold tracking-tight text-ink">{title}</h1>

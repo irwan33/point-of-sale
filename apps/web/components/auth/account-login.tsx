@@ -116,7 +116,7 @@ export function AccountLogin({ baseDomain }: { baseDomain: string }) {
         </Button>
       </form>
       {sentTo && <CodeStep email={sentTo} purpose="LOGIN" submitLabel="Verifikasi" onSubmit={verify} onCancel={() => setSentTo(null)} />}
-      <p className="mt-6 border-t border-[#ececea] pt-4 text-center text-[12px] text-muted" data-testid="staff-hint">
+      <p className="mt-6 border-t border-line pt-4 text-center text-[12px] text-muted" data-testid="staff-hint">
         Kasir dan staf dapur masuk dengan PIN di alamat usaha masing-masing, misalnya{' '}
         <span className="font-semibold text-ink">namausaha.{baseDomain}</span>.
       </p>

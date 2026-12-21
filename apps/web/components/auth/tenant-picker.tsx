@@ -23,7 +23,7 @@ export const ROLE_LABELS: Record<DashboardRole, { label: string; description: st
 
 function TenantLogo({ tenant }: { tenant: PickerTenant }) {
   return (
-    <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-action text-[12px] font-bold text-white">
+    <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-b from-[#8b7ce8] to-action shadow-lift text-[12px] font-bold text-white">
       {tenant.logoUrl ? (
         <img src={tenant.logoUrl} alt="" className="h-full w-full object-cover" />
       ) : (
@@ -135,7 +135,7 @@ export function TenantPicker(props: {
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-canvas p-4 sm:p-8">
-      <div className="w-full max-w-md rounded-[22px] border border-[#ececea] bg-surface p-6 shadow-sm sm:p-8">
+      <div className="w-full max-w-md rounded-[22px] border border-line bg-surface p-6 shadow-sm sm:p-8">
         <LoginSteps current={expired ? 'Akun' : step} />
 
         {expired ? (
@@ -187,7 +187,7 @@ export function TenantPicker(props: {
                     type="button"
                     onClick={() => chooseTenant(item)}
                     data-testid={`tenant-${item.slug}`}
-                    className="flex w-full items-center gap-3 rounded-xl border border-line bg-surface px-4 py-3 text-left transition hover:border-action"
+                    className="flex w-full items-center gap-3 rounded-xl border border-line bg-surface shadow-soft px-4 py-3 text-left transition hover:border-action"
                   >
                     <TenantLogo tenant={item} />
                     <span className="min-w-0 flex-1">
@@ -244,7 +244,7 @@ export function TenantPicker(props: {
                         setError('');
                       }}
                       data-testid={`role-${item.role}`}
-                      className="rounded-xl border border-line bg-surface px-4 py-3 text-left transition hover:border-action"
+                      className="rounded-xl border border-line bg-surface shadow-soft px-4 py-3 text-left transition hover:border-action"
                     >
                       <b className="block text-[13px] text-ink">{ROLE_LABELS[item.role].label}</b>
                       <span className="text-[10px] text-muted">
@@ -314,7 +314,7 @@ export function TenantPicker(props: {
 
         {/* Tambah usaha pindah ke Pengaturan (pemilik); di sini hanya untuk akun yang belum punya usaha. */}
         {!expired && props.canAddTenant && props.tenants.length === 0 && (
-          <div className="mt-6 border-t border-[#ececea] pt-4 text-center">
+          <div className="mt-6 border-t border-line pt-4 text-center">
             {addError && (
               <p role="alert" className="mb-2 text-[11px] text-out" data-testid="add-tenant-error">
                 {addError}

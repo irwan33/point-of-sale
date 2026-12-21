@@ -131,7 +131,7 @@ export default function OrdersPage() {
   }
 
   const filterClass =
-    'h-10 rounded-lg bg-soft px-3 text-[14px] font-semibold text-ink outline-none';
+    'h-10 rounded-full bg-soft px-4 text-[14px] font-semibold text-ink outline-none';
 
   return (
     <div className="space-y-4">
@@ -145,14 +145,14 @@ export default function OrdersPage() {
         <button
           type="button"
           onClick={() => void ordersQuery.refetch()}
-          className="flex items-center gap-2 rounded-full bg-surface px-4 py-2 text-[13px] font-semibold text-ink shadow-sm hover:bg-soft"
+          className="flex items-center gap-2 rounded-full border border-line bg-surface px-4 py-2 text-[13px] font-semibold text-[#4a3fa8] shadow-soft transition hover:border-[#cfc7f2]"
         >
           <span aria-hidden="true">↻</span> Muat ulang
         </button>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-surface p-3">
-        <label className="flex h-10 min-w-[220px] flex-1 items-center gap-2 rounded-lg bg-soft px-3">
+      <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-surface shadow-soft p-3">
+        <label className="flex h-10 min-w-[220px] flex-1 items-center gap-2 rounded-full border border-line bg-surface px-4">
           <svg
             viewBox="0 0 24 24"
             aria-hidden="true"
@@ -249,18 +249,18 @@ export default function OrdersPage() {
                     onClick={() => select(order.orderNo)}
                     aria-current={active ? 'true' : undefined}
                     className={cn(
-                      'flex w-full items-center gap-3 rounded-2xl border-2 bg-surface px-4 py-3.5 text-left transition',
-                      active ? 'border-action' : 'border-transparent hover:border-line',
+                      'flex w-full items-center gap-3 rounded-2xl border-2 bg-surface px-4 py-3.5 text-left shadow-soft transition',
+                      active ? 'border-action' : 'border-line hover:border-[#cfc7f2]',
                     )}
                   >
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="font-mono text-[14px] font-semibold text-ink">
+                        <span className={cn('font-mono text-[14px] font-semibold', active ? 'text-action' : 'text-ink')}>
                           #{order.orderNo}
                         </span>
                         <Pill className="bg-soft text-muted">{order.channelLabel}</Pill>
                         {isOpenOrder(order) && (
-                          <Pill className="bg-action text-white">Open Order</Pill>
+                          <Pill className="bg-[#fde9d6] text-[#9a5b12]">Open Order</Pill>
                         )}
                         <Pill className={short.className}>{short.label}</Pill>
                       </div>
@@ -297,7 +297,7 @@ export default function OrdersPage() {
           </ul>
 
           {!isPhone && activeNo && (
-            <div className="sticky top-0 min-w-0 rounded-2xl bg-surface p-5">
+            <div className="sticky top-0 min-w-0 rounded-2xl bg-surface shadow-soft p-5">
               <OrderPanel orderNo={activeNo} onChanged={() => void ordersQuery.refetch()} />
             </div>
           )}
@@ -414,7 +414,7 @@ function OrderPanel({ orderNo, onChanged }: { orderNo: string; onChanged: () => 
           </h2>
         </div>
         <div className="flex shrink-0 flex-wrap justify-end gap-1.5">
-          {open && <Pill className="bg-action text-white">Open Order</Pill>}
+          {open && <Pill className="bg-[#fde9d6] text-[#9a5b12]">Open Order</Pill>}
           <Pill className={short.className}>{short.label}</Pill>
         </div>
       </div>
@@ -447,12 +447,12 @@ function OrderPanel({ orderNo, onChanged }: { orderNo: string; onChanged: () => 
                   type="button"
                   onClick={() => setEditingItem(item)}
                   aria-label={`Ubah item ${item.name}`}
-                  className="flex w-full items-center gap-3 rounded-lg bg-soft px-3 py-2.5 text-left transition hover:bg-[#ececea]"
+                  className="flex w-full items-center gap-3 rounded-xl bg-[#f3f1fb] px-3 py-2.5 text-left transition hover:bg-accent"
                 >
                   {content}
                 </button>
               ) : (
-                <div className="flex items-center gap-3 rounded-lg bg-soft px-3 py-2.5">{content}</div>
+                <div className="flex items-center gap-3 rounded-xl bg-[#f3f1fb] px-3 py-2.5">{content}</div>
               )}
             </li>
           );
@@ -463,7 +463,7 @@ function OrderPanel({ orderNo, onChanged }: { orderNo: string; onChanged: () => 
         <button
           type="button"
           onClick={() => router.push(`/app/pos?tambah=${encodeURIComponent(order.orderNo)}`)}
-          className="mt-3 flex w-full items-center justify-center gap-2 rounded-full bg-soft py-3 text-[14px] font-semibold text-ink transition hover:bg-[#ececea]"
+          className="mt-3 flex w-full items-center justify-center gap-2 rounded-full bg-soft py-3 text-[14px] font-semibold text-ink transition hover:bg-accent"
         >
           <span aria-hidden="true">+</span> Tambah Pesanan
         </button>
@@ -475,7 +475,7 @@ function OrderPanel({ orderNo, onChanged }: { orderNo: string; onChanged: () => 
         </p>
       )}
 
-      <div className="mt-3 rounded-lg bg-soft px-3 py-2.5">
+      <div className="mt-3 rounded-2xl bg-[#f3f1fb] px-3.5 py-3">
         <div className="flex items-center justify-between gap-2 border-b border-line pb-1.5 text-[12px]">
           <span className="text-muted">Status Pembayaran</span>
           <span className="font-semibold text-ink">
@@ -496,7 +496,7 @@ function OrderPanel({ orderNo, onChanged }: { orderNo: string; onChanged: () => 
         )}
         <div className="mt-1.5 flex items-center justify-between text-ink">
           <span className="text-[16px] font-semibold">Total</span>
-          <span className="text-[20px] font-bold">{formatIDR(order.total)}</span>
+          <span className="text-[24px] font-bold text-action">{formatIDR(order.total)}</span>
         </div>
       </div>
 
@@ -510,7 +510,7 @@ function OrderPanel({ orderNo, onChanged }: { orderNo: string; onChanged: () => 
                 type="button"
                 disabled={payMutation.isPending}
                 onClick={() => payMutation.mutate(method.value)}
-                className="rounded-full bg-action py-2.5 text-[13px] font-semibold text-white hover:bg-hover disabled:opacity-60"
+                className="rounded-full bg-gradient-to-b from-[#8b7ce8] to-action shadow-lift py-2.5 text-[13px] font-semibold text-white hover:bg-hover disabled:opacity-60"
               >
                 {method.label}
               </button>
@@ -529,7 +529,7 @@ function OrderPanel({ orderNo, onChanged }: { orderNo: string; onChanged: () => 
           <button
             type="button"
             onClick={() => setShowReceipt(true)}
-            className="flex items-center justify-center gap-2 rounded-full bg-soft py-3 text-[14px] font-semibold text-ink hover:bg-[#ececea]"
+            className="flex items-center justify-center gap-2 rounded-full border border-line bg-surface py-3 text-[14px] font-semibold text-[#4a3fa8] shadow-soft hover:border-[#cfc7f2]"
           >
             <span aria-hidden="true">⎙</span> Cetak Struk
           </button>
@@ -537,7 +537,7 @@ function OrderPanel({ orderNo, onChanged }: { orderNo: string; onChanged: () => 
             <button
               type="button"
               onClick={() => setChoosingMethod(true)}
-              className="flex items-center justify-center gap-2 rounded-full bg-action py-3 text-[14px] font-semibold text-white hover:bg-hover"
+              className="flex items-center justify-center gap-2 rounded-full bg-gradient-to-b from-[#8b7ce8] to-action shadow-lift py-3 text-[14px] font-semibold text-white hover:bg-hover"
             >
               <span aria-hidden="true">✓</span> Bayar & Tutup
             </button>
@@ -546,7 +546,7 @@ function OrderPanel({ orderNo, onChanged }: { orderNo: string; onChanged: () => 
               type="button"
               disabled={advanceMutation.isPending}
               onClick={() => advanceMutation.mutate(order.nextStatus!)}
-              className="rounded-full bg-action py-3 text-[14px] font-semibold text-white hover:bg-hover disabled:opacity-60"
+              className="rounded-full bg-gradient-to-b from-[#8b7ce8] to-action shadow-lift py-3 text-[14px] font-semibold text-white hover:bg-hover disabled:opacity-60"
             >
               {order.nextStatusLabel ?? 'Lanjutkan'}
             </button>
@@ -554,7 +554,7 @@ function OrderPanel({ orderNo, onChanged }: { orderNo: string; onChanged: () => 
             <button
               type="button"
               onClick={() => setShowMore(true)}
-              className="rounded-full bg-soft py-3 text-[14px] font-semibold text-ink hover:bg-[#ececea]"
+              className="rounded-full border border-line bg-surface py-3 text-[14px] font-semibold text-[#4a3fa8] shadow-soft hover:border-[#cfc7f2]"
             >
               Detail & riwayat
             </button>
@@ -720,7 +720,7 @@ function ItemEditModal({
             onClick={() => setQuantity((value) => Math.min(999, value + 1))}
             disabled={paid && quantity >= item.quantity}
             aria-label={`Tambah jumlah ${item.name}`}
-            className="flex h-9 w-9 items-center justify-center rounded-full bg-[#e6e6e3] text-[18px] text-ink disabled:opacity-40"
+            className="flex h-9 w-9 items-center justify-center rounded-full bg-accent text-[18px] text-ink disabled:opacity-40"
           >
             +
           </button>

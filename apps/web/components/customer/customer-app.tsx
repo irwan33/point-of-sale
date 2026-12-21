@@ -543,7 +543,7 @@ export function CustomerApp({ mode, token }: { mode: CustomerMode; token?: strin
                   <div
                     key={product.id}
                     className={cn(
-                      'flex items-center gap-2.5 border-b border-[#f0f0ee] py-2.5 last:border-0',
+                      'flex items-center gap-2.5 border-b border-line py-2.5 last:border-0',
                       !product.available && 'opacity-50',
                     )}
                   >
@@ -596,7 +596,7 @@ export function CustomerApp({ mode, token }: { mode: CustomerMode; token?: strin
                   {cart.map((line, index) => (
                     <div
                       key={line.key}
-                      className="flex items-start justify-between gap-2 border-b border-[#f0f0ee] py-2.5"
+                      className="flex items-start justify-between gap-2 border-b border-line py-2.5"
                     >
                       <div>
                         <b className="text-[12px]">{line.name}</b>
@@ -678,7 +678,7 @@ export function CustomerApp({ mode, token }: { mode: CustomerMode; token?: strin
                       setSelectedOrderNo(order.orderNo);
                       setView('track');
                     }}
-                    className="w-full border-b border-[#f0f0ee] py-3 text-left last:border-0"
+                    className="w-full border-b border-line py-3 text-left last:border-0"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <b className="text-[12px]">{order.orderNo}</b>
@@ -780,7 +780,7 @@ export function CustomerApp({ mode, token }: { mode: CustomerMode; token?: strin
                     {selectedOrder.items.map((item) => (
                       <div
                         key={item.id}
-                        className="flex items-start justify-between gap-2 border-b border-[#f0f0ee] py-2 text-[11px] last:border-0"
+                        className="flex items-start justify-between gap-2 border-b border-line py-2 text-[11px] last:border-0"
                       >
                         <span>
                           {item.quantity}× {item.name}
@@ -804,10 +804,10 @@ export function CustomerApp({ mode, token }: { mode: CustomerMode; token?: strin
                     </div>
                   </div>
 
-                  <div className="border-l-2 border-[#eee] pl-3">
+                  <div className="border-l-2 border-line pl-3">
                     {selectedOrder.statusHistory.map((history) => (
                       <div key={history.id} className="relative mb-2 text-[10px] text-muted">
-                        <span className="absolute -left-[17px] top-1 h-1.5 w-1.5 rounded-full bg-action" />
+                        <span className="absolute -left-[17px] top-1 h-1.5 w-1.5 rounded-full bg-gradient-to-b from-[#8b7ce8] to-action shadow-lift" />
                         <b className="text-ink">{history.toStatusLabel}</b> ·{' '}
                         {formatDateTime(history.createdAt)}
                         {history.note ? ` · ${history.note}` : ''}
@@ -909,7 +909,7 @@ export function CustomerApp({ mode, token }: { mode: CustomerMode; token?: strin
             {selectedProduct.modifiers.map((modifier) => (
               <label
                 key={modifier.id}
-                className="flex items-center justify-between border-b border-[#f0f0ee] py-2 text-[11px]"
+                className="flex items-center justify-between border-b border-line py-2 text-[11px]"
               >
                 <span>
                   {modifier.name}{' '}
@@ -974,7 +974,7 @@ function CustomerFrame({
         <header className="border-b border-line px-4 py-3">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <span className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-full bg-action text-[11px] font-bold text-white">
+              <span className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-full bg-gradient-to-b from-[#8b7ce8] to-action shadow-lift text-[11px] font-bold text-white">
                 {store?.logoUrl ? (
                   <img src={store.logoUrl} alt="" className="h-full w-full object-cover" />
                 ) : (

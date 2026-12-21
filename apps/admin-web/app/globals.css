@@ -3,18 +3,20 @@
 @tailwind utilities;
 
 :root {
-  --canvas: #f2f2f2;
+  /* Design system v2.0: lavender lembut, aksen ungu, sudut membulat, bayangan halus. */
+  --canvas: #f3f1fb;
   --surface: #ffffff;
-  --soft: #f8f8f7;
-  --text: #202020;
-  --muted: #777777;
-  --faint: #a0a0a0;
-  --line: #e8e8e6;
-  --action: #171717;
-  --hover: #333333;
+  --soft: #f7f6fd;
+  --text: #24213a;
+  --muted: #6c6884;
+  --faint: #a29eb8;
+  --line: #e8e4f4;
+  --action: #7464d8;
+  --hover: #6352c8;
+  --accent: #ece9fc;
   --low: #b7791f;
-  --out: #b83a3a;
-  --ok: #247a53;
+  --out: #c2455a;
+  --ok: #2c8a5e;
 }
 
 * {
@@ -28,7 +30,8 @@ body {
 
 body {
   margin: 0;
-  background: var(--canvas);
+  background: radial-gradient(1200px 600px at 100% 0%, #ebe6fb 0%, transparent 60%), var(--canvas);
+  background-attachment: fixed;
   color: var(--text);
   font-family: Inter, Arial, system-ui, sans-serif;
   font-size: 15px;
@@ -59,7 +62,7 @@ button {
 
 ::-webkit-scrollbar-thumb {
   border-radius: 999px;
-  background: #d8d8d5;
+  background: #d9d3f1;
 }
 
 .no-scrollbar::-webkit-scrollbar {

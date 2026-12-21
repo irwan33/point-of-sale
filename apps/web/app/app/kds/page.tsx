@@ -2,7 +2,6 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  Badge,
   Button,
   Card,
   EmptyState,
@@ -18,9 +17,9 @@ import { formatDateTime } from '@/lib/format';
 import type { OrderSummaryDto } from '@/lib/types';
 
 const COLUMNS = [
-  { status: 'CONFIRMED', title: 'Baru', action: 'Mulai proses', target: 'PREPARING' },
-  { status: 'PREPARING', title: 'Diproses', action: 'Tandai siap', target: 'READY' },
-  { status: 'READY', title: 'Siap diantar', action: 'Selesaikan', target: 'COMPLETED' },
+  { status: 'CONFIRMED', title: 'Baru', action: 'Mulai proses', target: 'PREPARING', variant: 'dark', chip: 'bg-[#fdebd8] text-[#9a5b12]' },
+  { status: 'PREPARING', title: 'Diproses', action: 'Tandai siap', target: 'READY', variant: 'soft', chip: 'bg-[#e4dffb] text-[#4a3fa8]' },
+  { status: 'READY', title: 'Siap diantar', action: 'Selesaikan', target: 'COMPLETED', variant: 'success', chip: 'bg-[#dcf3e8] text-ok' },
 ] as const;
 
 export default function KdsPage() {
@@ -90,42 +89,44 @@ export default function KdsPage() {
             const columnOrders = orders.filter((order) => order.status === column.status);
 
             return (
-              <div key={column.status}>
-                <div className="mb-2 flex items-center justify-between">
-                  <b className="text-[11px]">{column.title}</b>
-                  <Badge tone="muted">{columnOrders.length}</Badge>
+              <div key={column.status} className="self-start rounded-3xl border border-line bg-[#f6f4fd] p-3.5">
+                <div className="mb-3 flex items-center justify-between px-1">
+                  <b className="text-[16px] text-ink">{column.title}</b>
+                  <span className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${column.chip}`}>
+                    {columnOrders.length}
+                  </span>
                 </div>
                 <div className="space-y-2">
                   {columnOrders.length === 0 ? (
                     <EmptyState title="Kosong" />
                   ) : (
                     columnOrders.map((order) => (
-                      <Card key={order.id} className="p-3">
+                      <Card key={order.id} className="p-3.5">
                         <div className="flex items-start justify-between gap-2">
-                          <b className="text-[11px]">{order.orderNo}</b>
-                          <span className="text-[9px] text-faint">
+                          <b className="font-mono text-[11px] font-semibold text-action">#{order.orderNo}</b>
+                          <span className="text-[11px] font-semibold text-muted">
                             {formatDateTime(order.createdAt)}
                           </span>
                         </div>
-                        <div className="mt-0.5 text-[9px] text-muted">
+                        <div className="mt-1.5 text-[14px] font-bold text-ink">
                           {order.tableName ? `${order.tableName} · ` : ''}
                           {order.channelLabel}
                           {order.customerName ? ` · ${order.customerName}` : ''}
                         </div>
                         {order.pendingItemSummary ? (
                           // Pesanan tambahan meja: dapur hanya membuat item baru; item lama sudah diantar.
-                          <div className="my-2 border-y border-[#f0f0ee] py-2 text-[10px]">
-                            <p className="font-bold text-ink">
+                          <div className="my-2.5 text-[12px]">
+                            <p className="font-semibold text-ink">
                               Tambahan: {order.pendingItemSummary}
                             </p>
                           </div>
                         ) : (
-                          <p className="my-2 border-y border-[#f0f0ee] py-2 text-[10px] text-ink">
+                          <p className="my-2.5 text-[12px] leading-relaxed text-muted">
                             {order.itemSummary}
                           </p>
                         )}
                         <Button
-                          variant="dark"
+                          variant={column.variant}
                           className="w-full"
                           disabled={advanceMutation.isPending}
                           onClick={() =>

@@ -219,7 +219,7 @@ export function OrderDetailModal({
               {order.items.map((item) => (
                 <div
                   key={item.id}
-                  className="flex items-start justify-between gap-3 border-b border-[#f0f0ee] py-2 text-[11px] last:border-0"
+                  className="flex items-start justify-between gap-3 border-b border-line py-2 text-[11px] last:border-0"
                 >
                   <div>
                     <div>
@@ -271,10 +271,10 @@ export function OrderDetailModal({
 
             <div>
               <h3 className="mb-1 text-[11px] font-bold">Riwayat</h3>
-              <div className="border-l-2 border-[#eee] pl-3">
+              <div className="border-l-2 border-line pl-3">
                 {order.statusHistory.map((history) => (
                   <div key={history.id} className="relative mb-2 text-[10px] text-muted">
-                    <span className="absolute -left-[17px] top-1 h-1.5 w-1.5 rounded-full bg-action" />
+                    <span className="absolute -left-[17px] top-1 h-1.5 w-1.5 rounded-full bg-gradient-to-b from-[#8b7ce8] to-action shadow-lift" />
                     <b className="text-ink">{history.toStatusLabel}</b> ·{' '}
                     {formatDateTime(history.createdAt)} · {history.actorName}
                     {history.note ? ` · ${history.note}` : ''}

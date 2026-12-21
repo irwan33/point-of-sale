@@ -170,14 +170,14 @@ export default function TablesPage() {
           <button
             type="button"
             onClick={() => setSheetOpen(true)}
-            className="flex items-center gap-2 rounded-full bg-surface px-4 py-2 text-[13px] font-semibold text-ink shadow-sm hover:bg-soft"
+            className="flex items-center gap-2 rounded-full border border-line bg-surface px-4 py-2 text-[13px] font-semibold text-[#4a3fa8] shadow-soft transition hover:border-[#cfc7f2]"
           >
             <Icon path="M7 8V3h10v5M6 17H4v-7h16v7h-2M7 14h10v7H7z" /> Cetak Semua QR
           </button>
           <button
             type="button"
             onClick={() => setAddOpen(true)}
-            className="flex items-center gap-2 rounded-full bg-action px-4 py-2 text-[13px] font-semibold text-white hover:bg-hover"
+            className="flex items-center gap-2 rounded-full bg-gradient-to-b from-[#8b7ce8] to-action shadow-lift px-4 py-2 text-[13px] font-semibold text-white hover:bg-hover"
           >
             <span aria-hidden="true">+</span> Tambah Meja
           </button>
@@ -292,11 +292,11 @@ export default function TablesPage() {
                   </div>
                 )}
 
-                <div className="mt-3 flex items-center gap-2 border-t border-[#ececea] pt-3">
+                <div className="mt-3 flex items-center gap-2 border-t border-line pt-3">
                   <button
                     type="button"
                     onClick={() => setQrTable(table)}
-                    className="flex flex-1 items-center justify-center gap-2 rounded-full bg-soft py-2.5 text-[14px] font-semibold text-ink hover:bg-[#ececea]"
+                    className="flex flex-1 items-center justify-center gap-2 rounded-full bg-soft py-2.5 text-[14px] font-semibold text-ink hover:bg-accent"
                   >
                     <Icon path="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM14 18h2M18 14h2" />
                     Kelola QR
@@ -305,7 +305,7 @@ export default function TablesPage() {
                     <button
                       type="button"
                       onClick={() => setOrdersTable(table)}
-                      className="rounded-full bg-action px-4 py-2.5 text-[14px] font-semibold text-white hover:bg-hover"
+                      className="rounded-full bg-gradient-to-b from-[#8b7ce8] to-action shadow-lift px-4 py-2.5 text-[14px] font-semibold text-white hover:bg-hover"
                     >
                       Pesanan
                     </button>
@@ -318,7 +318,7 @@ export default function TablesPage() {
                         table.isActive ? `Nonaktifkan ${table.name}` : `Aktifkan ${table.name}`
                       }
                       title={table.isActive ? 'Nonaktifkan meja' : 'Aktifkan meja'}
-                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-soft text-ink hover:bg-[#ececea] disabled:opacity-60"
+                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-soft text-ink hover:bg-accent disabled:opacity-60"
                     >
                       <Icon
                         path={
@@ -488,7 +488,7 @@ export default function TablesPage() {
         {tableOrdersQuery.data?.map((order) => (
           <div
             key={order.id}
-            className="flex items-center justify-between gap-3 border-b border-[#f0f0ee] py-2.5 last:border-0"
+            className="flex items-center justify-between gap-3 border-b border-line py-2.5 last:border-0"
           >
             <div>
               <b className="text-[11px]">{order.orderNo}</b>

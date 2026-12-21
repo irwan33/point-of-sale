@@ -1027,3 +1027,25 @@ Menjawab K1-K7 (catatan 07b423c); keputusan lengkap dan daftar endpoint terbatas
 - Setelah restart: /, /masuk, /daftar, /admin/login, kopisore /login, /app/pos, /app/orders, /app/kds, /api/v1/public/store semua 200. `PATCH /api/v1/admin/tenants/:id/features` tanpa body -> 400 VALIDATION_ERROR, sama dengan route `/status` yang lama; path yang tidak ada -> 404 (route terpasang).
 - Belum dicek: alur yang butuh login (batal + refund, toggle admin, tambah pesanan meja) belum dicoba manual di produksi.
 - Menunggu pemilik: merge `feat/cancel-refund-qr-addon` ke main bila disetujui.
+
+## 2026-12-21 — Tampilan mengikuti Design System v2.0 (lavender/ungu)
+
+- Permintaan pemilik: ubah tampilan memakai gambar design system tanpa mengubah alur atau fungsi. Hanya class/CSS yang berubah; tidak ada logika, teks, atau struktur komponen yang diubah.
+- Token (`apps/web` dan `apps/admin-web` `globals.css`): canvas `#f3f1fb` dengan gradasi lavender halus, soft `#f7f6fd`, line `#e8e4f4`, text `#24213a`, muted `#6c6884`, action ungu `#7464d8` (hover `#6352c8`), token baru `--accent` `#ece9fc`, out `#c2455a`, ok `#2c8a5e`. Tailwind: warna `accent`, bayangan `shadow-soft` dan `shadow-lift`.
+- `@pos/ui`: Button pill (primary gradasi ungu + bayangan, secondary putih berteks ungu, soft lavender, disabled lavender pucat), Input `rounded-xl` dengan fokus ring ungu, Card/Kpi `rounded-2xl` + bayangan halus, Badge pill pastel (ok hijau, low kuning, out merah muda, muted lavender), Tabs pill di wadah putih dengan tab aktif gradasi ungu, chips lavender, Modal `rounded-[24px]` dengan backdrop ungu tua blur, Toast pill, garis tabel dan empty state memakai token.
+- Abu-abu netral yang ditulis langsung di 20 file halaman (`#ececea`, `#f0f0ee`, `#e0e0dd`, `#e6e6e3`, `#c9c9c6`, `#eee`, `#d4d4d1`) dipetakan ke token lavender. Kartu `rounded-2xl bg-surface` tanpa bayangan diberi `shadow-soft` (pos, orders, auth). Warna semantik (merah/kuning/hijau status) dan struk cetak (hitam) tidak diubah. Landing page tidak diubah (punya brand sendiri).
+- Gerbang: lint dan typecheck 7/7, build root 6/6, api 382, web 179, shared 122, ui 5, admin-web 9 (tidak ada tes yang diubah).
+- Bukti visual: screenshot Chrome headless halaman login lokal (lavender, avatar ungu, kartu bulat). Halaman staf yang butuh login belum diperiksa visual.
+
+## 2026-12-21 — Tampilan disamakan dengan referensi UI (Lavender OS, tablet dan mobile)
+
+- Sumber: `SWIFTProject/UIreference/{tablet,Mobile}`, 10 PNG (Beranda, Kasir, Popup Pembayaran, Pesanan, Dapur). Syarat pemilik: alur dan fungsi tidak berubah. Hanya class/warna yang diubah; tidak ada teks, data, query, atau handler yang diubah.
+- Shell staf: avatar kotak bergradasi ungu, navigasi atas dalam wadah pill lavender dengan tab aktif bergradasi, tombol Ganti Usaha/Keluar pill bergaris lavender berteks ungu, badge paket lavender, latar lavender untuk semua halaman. Navigasi bawah kasir di ponsel: item aktif berupa blok ungu bergradasi.
+- Kasir: chip kategori aktif bergradasi, harga ungu mono, tombol + lavender berikon ungu, kartu produk bergaris tipis, baris keranjang dan keadaan kosong lavender, metode bayar terpilih bergradasi.
+- Pesanan: nomor pesanan aktif ungu, kartu bergaris dan berbayang, pil Open Order peach, baris item dan kotak total lavender dengan total ungu 24px, tombol sekunder putih bergaris berteks ungu, pencarian dan filter berbentuk pill.
+- Dapur: kolom berupa wadah lavender bersudut 24px dengan judul 16px dan chip jumlah berwarna (Baru peach, Diproses lavender, Siap mint), nomor pesanan ungu mono. Tombol per kolom: gradasi ungu, lavender, dan hijau (varian Button baru `success` di `@pos/ui`).
+- Beranda: kartu omzet bergradasi ungu, kartu bergaris dan berbayang, ikon lavender, batang grafik lavender dengan batang terakhir bergradasi, garis grafik bulanan ungu dengan isian lavender, pil aksi lavender.
+- `PageHeader` (`@pos/ui`): judul 26px dan deskripsi 13px, sama dengan referensi.
+- Bukti: screenshot Playwright lokal (tablet 1280x1024, mobile 393x852) sebagai Pemilik dan Kasir memakai cookie sesi lokal bertanda tangan. Tiga percobaan PIN otomatis sebelumnya gagal (PIN `.env` tidak sama dengan PIN lokal); `failedPinAttempts` Pemilik lokal dikembalikan ke 0.
+- Tidak diikuti dari referensi karena mengubah fungsi atau butuh data baru: font geometris (tetap Inter), target harian dan "+12% kemarin", omzet per cabang, tab Semua/Open Order/Selesai di Pesanan (filter dropdown tetap), stepper jumlah di daftar produk ponsel, navigasi bawah untuk peran selain Kasir.
+- Gerbang: lint dan typecheck 7/7, build root 6/6, api 382, web 179, shared 122, ui 5, admin-web 9 (tidak ada tes yang diubah).

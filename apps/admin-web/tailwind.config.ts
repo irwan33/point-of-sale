@@ -21,9 +21,14 @@ const config: Config = {
         line: 'var(--line)',
         action: 'var(--action)',
         hover: 'var(--hover)',
+        accent: 'var(--accent)',
         low: 'var(--low)',
         out: 'var(--out)',
         ok: 'var(--ok)',
+      },
+      boxShadow: {
+        soft: '0 10px 30px -14px rgba(76, 62, 160, 0.22)',
+        lift: '0 8px 18px -8px rgba(116, 100, 216, 0.55)',
       },
       fontFamily: {
         sans: ['Inter', 'Arial', 'system-ui', 'sans-serif'],

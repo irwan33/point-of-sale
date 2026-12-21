@@ -43,7 +43,7 @@ export function Td({
   return (
     <td
       className={cn(
-        'border-b border-[#f0f0ee] px-2 py-2 align-middle',
+        'border-b border-line px-2 py-2 align-middle',
         align === 'right' ? 'text-right' : 'text-left',
         className,
       )}

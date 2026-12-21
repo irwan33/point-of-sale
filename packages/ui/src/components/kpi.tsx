@@ -14,7 +14,7 @@ export function KpiCard({
   className?: string;
 }) {
   return (
-    <div className={cn('rounded-xl border border-line bg-surface px-3.5 py-3', className)}>
+    <div className={cn('rounded-2xl border border-line bg-surface px-3.5 py-3 shadow-soft', className)}>
       <small className="block text-[10px] text-muted">{label}</small>
       <b className="mt-1 block text-[20px] font-bold leading-tight text-ink">{value}</b>
       {hint && <span className="mt-1 block text-[10px] text-faint">{hint}</span>}

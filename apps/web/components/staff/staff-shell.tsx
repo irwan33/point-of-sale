@@ -126,9 +126,9 @@ export function StaffShell({ children }: { children: ReactNode }) {
     <div className="flex h-[100dvh] w-full flex-col overflow-hidden bg-surface">
       <div className="flex min-h-0 w-full flex-1 flex-col overflow-hidden bg-surface">
         {cashier ? (
-          <header className="flex items-center justify-between gap-3 bg-canvas px-4 pb-2 pt-4">
+          <header className="flex items-center justify-between gap-3 border-b border-line bg-surface px-4 pb-3 pt-4">
             <div className="flex min-w-0 items-center gap-3">
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-action text-[13px] font-bold text-white">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br from-[#8b7ce8] to-[#5a49c2] text-[13px] font-bold text-white shadow-lift">
                 {store?.logoUrl ? (
                   <img src={store.logoUrl} alt="" className="h-full w-full object-cover" />
                 ) : (
@@ -146,7 +146,7 @@ export function StaffShell({ children }: { children: ReactNode }) {
             </div>
             <div className="flex shrink-0 items-center gap-1.5">
               {entitlements && (
-                <span className="rounded-full bg-action px-3 py-1 text-[11px] font-bold text-white">
+                <span className="rounded-full bg-[#ddd7fb] px-3 py-1 text-[11px] font-bold text-[#4a3fa8]">
                   {entitlements.plan.name}
                 </span>
               )}
@@ -163,7 +163,7 @@ export function StaffShell({ children }: { children: ReactNode }) {
                 type="button"
                 onClick={handleLogout}
                 aria-label="Keluar"
-                className="flex h-9 w-9 items-center justify-center rounded-full bg-surface text-ink shadow-sm transition hover:bg-soft"
+                className="flex h-9 w-9 items-center justify-center rounded-full border border-line bg-surface text-[#4a3fa8] shadow-soft transition hover:border-[#cfc7f2]"
               >
                 <LogoutIcon className="h-[18px] w-[18px]" />
               </button>
@@ -173,7 +173,7 @@ export function StaffShell({ children }: { children: ReactNode }) {
           <>
             <header className="flex items-center justify-between gap-3 px-4 pb-2 pt-4 sm:px-6">
               <Link href="/app/home" className="flex min-w-0 items-center gap-3">
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-action text-[14px] font-bold text-white">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br from-[#8b7ce8] to-[#5a49c2] text-[14px] font-bold text-white shadow-lift">
                   {store?.logoUrl ? (
                     <img src={store.logoUrl} alt="" className="h-full w-full object-cover" />
                   ) : (
@@ -187,7 +187,7 @@ export function StaffShell({ children }: { children: ReactNode }) {
                     </span>
                     <span
                       className={cn(
-                        'hidden shrink-0 rounded-md px-2 py-0.5 text-[11px] font-semibold sm:inline',
+                        'hidden shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold sm:inline',
                         store?.operatingStatus.isOpen
                           ? 'bg-[#e3f3ea] text-ok'
                           : 'bg-[#fbe4e4] text-out',
@@ -214,7 +214,7 @@ export function StaffShell({ children }: { children: ReactNode }) {
               <div className="flex shrink-0 items-center gap-2">
                 {entitlements && (
                   <span
-                    className="hidden rounded-full bg-soft px-3 py-1 text-[11px] font-semibold text-ink sm:inline"
+                    className="hidden rounded-full bg-[#ddd7fb] px-3 py-1 text-[11px] font-semibold text-[#4a3fa8] sm:inline"
                     data-testid="plan-badge"
                     title={
                       entitlements.status === 'TRIAL' && entitlements.endsAt
@@ -234,7 +234,7 @@ export function StaffShell({ children }: { children: ReactNode }) {
                   type="button"
                   onClick={handleLogout}
                   aria-label="Keluar"
-                  className="flex items-center gap-1.5 rounded-full bg-soft px-3.5 py-2 text-[13px] font-semibold text-ink transition hover:bg-[#ececea]"
+                  className="flex items-center gap-1.5 rounded-full border border-line bg-surface px-3.5 py-2 text-[13px] font-semibold text-[#4a3fa8] shadow-soft transition hover:border-[#cfc7f2]"
                 >
                   <LogoutIcon className="h-4 w-4" />
                   <span className="hidden sm:inline">Keluar</span>
@@ -242,9 +242,10 @@ export function StaffShell({ children }: { children: ReactNode }) {
               </div>
             </header>
 
+            <div className="border-b border-line px-3 pb-3 sm:px-5">
             <nav
               aria-label="Navigasi utama"
-              className="no-scrollbar flex gap-1 overflow-x-auto border-b border-[#f0f0ee] px-3 pb-3 sm:px-5"
+              className="no-scrollbar flex w-fit max-w-full gap-1 overflow-x-auto rounded-full bg-[#f1eefb] p-1"
             >
               {visibleTabs.map((tab) => {
                 const href = TAB_PATHS[tab];
@@ -257,7 +258,9 @@ export function StaffShell({ children }: { children: ReactNode }) {
                     aria-current={active ? 'page' : undefined}
                     className={cn(
                       'whitespace-nowrap rounded-full px-3.5 py-1.5 text-[14px] transition',
-                      active ? 'bg-action font-semibold text-white' : 'text-ink hover:bg-soft',
+                      active
+                        ? 'bg-gradient-to-b from-[#8b7ce8] to-action font-semibold text-white shadow-lift'
+                        : 'text-ink hover:bg-surface',
                     )}
                   >
                     {STAFF_TAB_LABELS[tab]}
@@ -265,6 +268,7 @@ export function StaffShell({ children }: { children: ReactNode }) {
                 );
               })}
             </nav>
+            </div>
           </>
         )}
 
@@ -306,7 +310,7 @@ export function StaffShell({ children }: { children: ReactNode }) {
         <main
           className={cn(
             'flex min-h-0 flex-1 flex-col',
-            cashier ? 'bg-canvas px-4 pb-3 pt-2' : cn('p-3 sm:p-5 lg:p-6', (isPos || ['/app/home', '/app/orders', '/app/tables', '/app/reports'].includes(pathname)) && 'bg-canvas'),
+            cashier ? 'bg-canvas px-4 pb-3 pt-2' : 'bg-canvas p-3 sm:p-5 lg:p-6',
             isPos ? 'overflow-hidden' : 'overflow-y-auto',
           )}
         >
@@ -349,7 +353,9 @@ export function StaffShell({ children }: { children: ReactNode }) {
                   aria-current={active ? 'page' : undefined}
                   className={cn(
                     'flex flex-col items-center gap-1 py-2.5 text-[11px] transition',
-                    active ? 'font-bold text-ink' : 'text-muted hover:text-ink',
+                    active
+                      ? 'bg-gradient-to-b from-[#8b7ce8] to-action font-bold text-white'
+                      : 'text-ink hover:text-action',
                   )}
                 >
                   <TabIcon tab={tab} className="h-6 w-6" />

@@ -29,7 +29,7 @@ export function SwitchTenantButton() {
         disabled={switchTenant.isPending}
         data-testid="switch-tenant"
         aria-label="Ganti Usaha"
-        className="flex items-center gap-1.5 whitespace-nowrap rounded-full bg-soft px-3.5 py-2 text-[13px] font-semibold text-ink transition hover:bg-[#ececea] disabled:opacity-60"
+        className="flex items-center gap-1.5 whitespace-nowrap rounded-full border border-line bg-surface px-3.5 py-2 text-[13px] font-semibold text-[#4a3fa8] shadow-soft transition hover:border-[#cfc7f2] disabled:opacity-60"
       >
         <svg
           viewBox="0 0 24 24"

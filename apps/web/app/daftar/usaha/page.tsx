@@ -14,7 +14,7 @@ export default async function DaftarUsahaPage() {
   const draft = await centralApi<{ email: string }>('/public/register/draft');
   return (
     <main className="flex min-h-screen items-center justify-center bg-canvas p-4 sm:p-8">
-      <div className="w-full max-w-md rounded-[22px] border border-[#ececea] bg-surface p-6 shadow-sm sm:p-8">
+      <div className="w-full max-w-md rounded-[22px] border border-line bg-surface p-6 shadow-sm sm:p-8">
       <div className="mb-5 text-center">
         <h1 className="text-[21px] font-bold tracking-tight text-ink">Buat usaha</h1>
         <p className="mt-1 text-[12px] text-muted">Pilih paket, lalu data usaha dan PIN pemilik.</p>
