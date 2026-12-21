@@ -973,3 +973,10 @@ Menjawab K1-K7 (catatan 07b423c); keputusan lengkap dan daftar endpoint terbatas
 - Insiden (sekitar 19.40–19.46 WIB, ±6 menit): urutan deploy mengekstrak paket dan me-restart aplikasi sebelum migrasi berhasil. `prisma generate` lalu `migrate deploy` gagal (panik thread, kemudian `spawn EAGAIN`: kuota proses akun habis selama aplikasi jalan). Kode baru jalan di skema lama: /masuk 502, /api/v1/public/store 500. Generate diulang dengan batas thread dan berhasil. Schema engine tetap EAGAIN, jadi 4 migrasi (`online_food_orders`, `compliment_payment`, `outlet_closed`, `product_stock_qty`) dijalankan lewat klien mysql dan dicatat di `_prisma_migrations` dengan checksum sha256 file. Kolom `products.stock_qty`, `store_settings.outlet_closed`, dan `orders.online_platform` terverifikasi ada. Panduan `docs/deploy-cpanel.md` ditambah catatan urutan dan cara ini.
 - Produksi setelah restart: /, /masuk, /daftar, /admin/login, kopisore /login, /api/v1/public/store, /app/reports, /app/products semua 200. PATCH /api/v1/store/outlet tanpa body -> 400 (rute terpasang).
 - Menunggu pemilik: produk tenant Basic yang sudah ada kini Habis sampai QTY diisi lewat Edit. Komplimen perlu dinyalakan per toko. Merge `feat/closing-komplimen-qty` ke main bila disetujui.
+
+## 2026-12-21 — Kasir: seluruh card produk bisa di-tap
+
+- Perubahan: `apps/web/app/app/pos/page.tsx`, kedua tata letak (list mobile dan grid desktop). Card diberi `relative`, dan tombol `+` diberi `after:absolute after:inset-0` sehingga area tap tombol menutupi seluruh card.
+- Keputusan desain: pola stretched link. Tetap satu tombol dengan aria-label `Tambah {nama}` (tidak ada tombol bersarang atau handler ganda). Produk Habis tetap tidak bisa di-tap karena tombolnya disabled.
+- Gerbang: lint dan typecheck lulus, build root 6/6, web 175, api 374, shared 118, ui 5, admin-web 7.
+- Belum dicek: perilaku di perangkat sentuh sungguhan (hanya diverifikasi lewat build dan tes).

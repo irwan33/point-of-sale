@@ -506,7 +506,7 @@ export default function PosPage() {
                       <li
                         key={product.id}
                         className={cn(
-                          'flex items-center gap-2.5 rounded-2xl bg-surface p-3',
+                          'relative flex items-center gap-2.5 rounded-2xl bg-surface p-3',
                           out && 'opacity-60',
                         )}
                       >
@@ -547,7 +547,7 @@ export default function PosPage() {
                           onClick={() => openProduct(product)}
                           disabled={out}
                           aria-label={`Tambah ${product.name}`}
-                          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#ececea] text-[22px] leading-none text-ink transition hover:bg-[#e0e0dd] disabled:cursor-not-allowed disabled:text-faint"
+                          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#ececea] after:absolute after:inset-0 after:rounded-2xl text-[22px] leading-none text-ink transition hover:bg-[#e0e0dd] disabled:cursor-not-allowed disabled:text-faint"
                         >
                           +
                         </button>
@@ -854,7 +854,7 @@ export default function PosPage() {
                         <article
                           key={product.id}
                           className={cn(
-                            'flex flex-col rounded-2xl bg-surface p-3',
+                            'relative flex flex-col rounded-2xl bg-surface p-3',
                             out && 'opacity-60',
                           )}
                         >
@@ -886,7 +886,7 @@ export default function PosPage() {
                               onClick={() => openProduct(product)}
                               disabled={out}
                               aria-label={`Tambah ${product.name}`}
-                              className="flex h-10 w-10 items-center justify-center rounded-full bg-[#ececea] text-[22px] leading-none text-ink transition hover:bg-[#e0e0dd] disabled:cursor-not-allowed disabled:text-faint"
+                              className="flex h-10 w-10 items-center justify-center rounded-full bg-[#ececea] after:absolute after:inset-0 after:rounded-2xl text-[22px] leading-none text-ink transition hover:bg-[#e0e0dd] disabled:cursor-not-allowed disabled:text-faint"
                             >
                               +
                             </button>
