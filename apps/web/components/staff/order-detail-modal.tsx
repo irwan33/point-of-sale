@@ -125,6 +125,7 @@ export function OrderDetailModal({
   });
 
   const order = orderQuery.data;
+  const refundOnCancel = order?.paymentStatus === 'PAID' && order.total > 0;
 
   function closeAll() {
     setMode(null);
@@ -302,6 +303,11 @@ export function OrderDetailModal({
                     label="Bahan belum terpakai, kembalikan stok"
                   />
                 </div>
+                {refundOnCancel && (
+                  <p className="mt-2 text-[11px] text-out">
+                    Pesanan sudah lunas. Membatalkan akan mencatat refund {formatIDR(order.total)}; kembalikan uang ke pelanggan.
+                  </p>
+                )}
                 <div className="mt-3 flex gap-2">
                   <Button variant="ghost" onClick={() => setMode(null)} className="flex-1">
                     Batal
@@ -312,7 +318,7 @@ export function OrderDetailModal({
                     disabled={!reason || actionMutation.isPending}
                     onClick={() => actionMutation.mutate({ kind: 'cancel', reason, returnStock })}
                   >
-                    Batalkan pesanan
+                    {refundOnCancel ? `Batalkan & refund ${formatIDR(order.total)}` : 'Batalkan pesanan'}
                   </Button>
                 </div>
               </div>

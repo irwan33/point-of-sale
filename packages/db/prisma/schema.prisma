@@ -824,6 +824,8 @@ model Tenant {
   terminatedAt       DateTime?    @map("terminated_at") @db.DateTime(3)
   deleteAfter        DateTime?    @map("delete_after") @db.DateTime(3)
   notes              String       @default("") @db.VarChar(2000)
+  /// Add-on Meja & QR per tenant (diaktifkan admin), berlaku walau paketnya tanpa fitur qr.
+  qrAddon            Boolean      @default(false) @map("qr_addon")
   createdAt          DateTime     @default(now()) @map("created_at") @db.DateTime(3)
   updatedAt          DateTime     @updatedAt @map("updated_at") @db.DateTime(3)
 

@@ -220,6 +220,15 @@ describe.runIf(dbAvailable)('ubah dan hapus item pesanan', () => {
     items: Array<{ id: string; quantity: number; note: string; lineTotal: number }>;
   };
 
+  // Satu open order per meja: tiap pesanan dine-in tes memakai meja sendiri.
+  async function newTable() {
+    const base = await prismaAdmin.table.findUniqueOrThrow({ where: { id: tableId } });
+    const table = await prismaAdmin.table.create({
+      data: { tenantId: base.tenantId, storeId: base.storeId, name: `Meja ${randomUUID().slice(0, 4)}`, area: 'INDOOR' },
+    });
+    return table.id;
+  }
+
   async function createOrder(paymentMethod: 'UNPAID' | 'CASH', quantities: number[]) {
     const response = await request({
       method: 'POST',
@@ -228,7 +237,7 @@ describe.runIf(dbAvailable)('ubah dan hapus item pesanan', () => {
         idempotencyKey: `IDEM-${randomUUID()}`,
         channel: 'POS',
         type: 'DINE_IN',
-        tableId,
+        tableId: await newTable(),
         paymentMethod,
         lines: quantities.map((quantity, index) => ({ productId, quantity, note: `baris ${index}` })),
       },

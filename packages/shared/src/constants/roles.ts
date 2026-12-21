@@ -119,6 +119,7 @@ export const STAFF_PERMISSIONS = {
     'advance_order',
     'view_daily_closing',
     'toggle_outlet',
+    'cancel_order',
     'refund_order',
   ],
   KITCHEN: ['advance_order'],

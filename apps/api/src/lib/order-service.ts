@@ -4,6 +4,7 @@ import {
   canTransitionOrderStatus,
   computeIngredientNeeds,
   computeOrderTotals,
+  formatIDR,
   formatOrderNumber,
   mergeNeeds,
   multiplyNeeds,
@@ -473,6 +474,25 @@ export async function createOrder(params: CreateOrderParams): Promise<CreateOrde
 
     await assertTable(tx, params.store, params.tableId, params.tableSessionId);
 
+    // Satu open order per meja dari kasir: item baru harus masuk ke pesanan yang sama, bukan nomor baru.
+    if (params.channel === 'POS' && params.type === 'DINE_IN' && params.tableId) {
+      const open = await tx.order.findFirst({
+        where: {
+          storeId: params.store.id,
+          tableId: params.tableId,
+          type: 'DINE_IN',
+          paymentStatus: 'UNPAID',
+          status: { not: 'CANCELLED' },
+        },
+        select: { orderNo: true },
+      });
+      if (open) {
+        throw conflict(`Meja ini masih punya open order #${open.orderNo}; tambahkan item ke pesanan itu.`, {
+          orderNo: open.orderNo,
+        });
+      }
+    }
+
     const prepared = await prepareLines(tx, params.store, params.channel, params.lines, stockTracking);
     if (!stockTracking) {
       await takeProductQty(tx, prepared);
@@ -709,6 +729,28 @@ export async function updateOrderStatus(
   });
 }
 
+/** Refund penuh sebesar total pesanan (total sudah dikurangi refund sebagian dari ubah item). */
+async function recordFullRefund(
+  tx: Prisma.TransactionClient,
+  order: { id: string; tenantId: string; orderNo: string; total: Prisma.Decimal; paymentMethod: PaymentMethod | null },
+  reason: string,
+): Promise<number> {
+  const amount = numberValue(order.total);
+  await tx.payment.create({
+    data: {
+      tenantId: order.tenantId,
+      orderId: order.id,
+      method: order.paymentMethod ?? 'CASH',
+      amount,
+      status: 'REFUNDED',
+      reference: `Refund ${order.orderNo}: ${reason}`,
+      paidAt: new Date(),
+    },
+  });
+  await tx.order.update({ where: { id: order.id }, data: { paymentStatus: 'REFUNDED' } });
+  return amount;
+}
+
 export async function cancelOrder(
   orderId: string,
   input: { reason: string; returnStock: boolean },
@@ -818,6 +860,12 @@ export async function cancelOrder(
       }
     }
 
+    // Pesanan lunas yang dibatalkan otomatis direfund penuh agar kas dan penjualan tetap cocok; komplimen (Rp0) dilewati.
+    const refunded =
+      order.paymentStatus === 'PAID' && numberValue(order.total) > 0
+        ? await recordFullRefund(tx, order, `Batal: ${input.reason}`)
+        : 0;
+
     const now = new Date();
 
     await tx.order.update({
@@ -826,7 +874,7 @@ export async function cancelOrder(
         status: 'CANCELLED',
         cancelledAt: now,
         cancelReason: input.reason,
-        paymentStatus: order.paymentStatus === 'PENDING' ? 'FAILED' : order.paymentStatus,
+        ...(refunded ? {} : { paymentStatus: order.paymentStatus === 'PENDING' ? 'FAILED' : order.paymentStatus }),
       },
     });
 
@@ -838,7 +886,7 @@ export async function cancelOrder(
         toStatus: 'CANCELLED',
         actorStaffId: actor.id ?? null,
         actorName: actor.name,
-        note: input.reason,
+        note: refunded ? `${input.reason} · refund ${formatIDR(refunded)}` : input.reason,
       },
     });
 
@@ -930,26 +978,7 @@ export async function refundOrder(
       throw invalidOrderState('Hanya pesanan yang sudah lunas yang dapat direfund.');
     }
 
-    const method = order.paymentMethod ?? 'CASH';
-
-    await tx.payment.create({
-      data: {
-        tenantId: order.tenantId,
-        orderId: order.id,
-        method,
-        amount: numberValue(order.total),
-        status: 'REFUNDED',
-        reference: `Refund ${order.orderNo}: ${reason}`,
-        paidAt: new Date(),
-      },
-    });
-
-    await tx.order.update({
-      where: { id: order.id },
-      data: {
-        paymentStatus: 'REFUNDED',
-      },
-    });
+    await recordFullRefund(tx, order, reason);
 
     await tx.orderStatusHistory.create({
       data: {

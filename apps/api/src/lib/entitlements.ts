@@ -127,6 +127,7 @@ export async function getEntitlements(tenantId: string): Promise<Entitlements> {
   const plan = tenant.subscription.plan;
   const limitPlan = limitPlanFor(tenant, tenant.subscription);
   const enabledFeatures = new Set(planFeatures(plan));
+  if (tenant.qrAddon) enabledFeatures.add('qr');
   const features = Object.fromEntries(
     FEATURE_CODES.map((code) => [code, enabledFeatures.has(code)]),
   ) as Record<FeatureCode, boolean>;

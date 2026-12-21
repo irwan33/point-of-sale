@@ -118,7 +118,6 @@ export default function KdsPage() {
                             <p className="font-bold text-ink">
                               Tambahan: {order.pendingItemSummary}
                             </p>
-                            <p className="mt-0.5 text-faint">Semua item meja: {order.itemSummary}</p>
                           </div>
                         ) : (
                           <p className="my-2 border-y border-[#f0f0ee] py-2 text-[10px] text-ink">

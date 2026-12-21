@@ -800,7 +800,7 @@ Menjawab K1-K7 (catatan 07b423c); keputusan lengkap dan daftar endpoint terbatas
 - Bayar & Tutup: pilih Tunai/QRIS/Kartu -> `/payments`; bila status READY langsung COMPLETED, selain itu tetap di alur dapur (transisi status tidak dilonggarkan).
 - Penyimpangan/shortcut: tambah item tanpa kunci idempoten (tombol dikunci saat proses); "N menu" = jumlah baris item.
 - Tes: api order-add-items 2 (stok -20 g, HPP +20.000, subtotal 150.000, consumed 30; tolak takeaway dan lunas 409); web orders-page 2; mock useRouter di pos-entitlements dan basic-plan-ui. Gerbang: turbo lint+typecheck 14/14, web 160, api 356/356 (57 file, MariaDB lokal pos_test). Playwright lokal: POS-1026 (Meja 01, 2x Mocha, bayar nanti) -> Tambah Pesanan -> Americano -> kembali, total Rp60.000 -> Rp82.000, item "Tambahan · 13:43".
-- Revisi kasus pemilik ("meja 3 pesan Cappuccino, sudah diantar, lalu pesan lagi Orange Espresso Tonic"): pesanan dine-in yang sudah Selesai (diantar) tetapi belum dibayar tetap open order dan bisa ditambah. Tambahan ke pesanan Siap/Selesai membuka lagi status ke Dikonfirmasi ("Baru" di Dapur); `pendingItemSummary` (item dibuat setelah riwayat Siap/Selesai terakhir) ditampilkan di Dapur sebagai "Tambahan: ..." agar item lama tidak dibuat ulang. Pil status "Diantar" untuk open order yang Selesai. Bayar & Tutup pada pesanan Selesai cukup mencatat pembayaran.
+- Revisi kasus pemilik ("meja 3 pesan Cappuccino, sudah diantar, lalu pesan lagi Orange Espresso Tonic"): pesanan dine-in yang sudah Selesai (diantar) tetapi belum dibayar tetap open order dan bisa ditambah. Tambahan ke pesanan Siap/Selesai membuka lagi status ke Dikonfirmasi ("Baru" di Dapur); `pendingItemSummary` (item dibuat setelah riwayat Siap/Selesai terakhir) ditampilkan di Dapur sebagai "Tambahan: ..." agar item lama tidak dibuat ulang (2026-12-21: baris "Semua item meja" dihapus atas permintaan pemilik; kartu Dapur hanya menampilkan item tambahan). Pil status "Diantar" untuk open order yang Selesai. Bayar & Tutup pada pesanan Selesai cukup mencatat pembayaran.
 - Tes: api order-add-items +1 (PREPARING -> READY -> COMPLETED -> tambah -> CONFIRMED, total 100.000, pendingItemSummary hanya item baru); web orders-page +1 (pesanan Selesai belum bayar tetap bisa ditambah). Gerbang: lint+typecheck 14/14, web 161, api 357/357. Playwright: POS-1026 Selesai -> tambah Café Latte -> Dapur kolom Baru "Tambahan: 1× Café Latte".
 
 ## Meja & QR mengikuti referensi pemilik (2026-12-13, belum di-commit)
@@ -980,3 +980,41 @@ Menjawab K1-K7 (catatan 07b423c); keputusan lengkap dan daftar endpoint terbatas
 - Keputusan desain: pola stretched link. Tetap satu tombol dengan aria-label `Tambah {nama}` (tidak ada tombol bersarang atau handler ganda). Produk Habis tetap tidak bisa di-tap karena tombolnya disabled.
 - Gerbang: lint dan typecheck lulus, build root 6/6, web 175, api 374, shared 118, ui 5, admin-web 7.
 - Belum dicek: perilaku di perangkat sentuh sungguhan (hanya diverifikasi lewat build dan tes).
+
+## 2026-12-21 — Batal pesanan lunas: refund otomatis
+
+- Temuan (uji di pos_test): pesanan lunas yang dibatalkan tetap berstatus bayar Lunas dengan pembayaran PAID. Laporan penjualan mengabaikan pesanan batal, sementara kas sistem tetap menghitung uangnya, sehingga kas dan penjualan tidak cocok. Refund harus diingat sebagai langkah kedua.
+- Keputusan pemilik: batal + refund otomatis.
+- Perubahan: `recordFullRefund` di `apps/api/src/lib/order-service.ts` dipakai oleh `refundOrder` dan `cancelOrder`. Pesanan PAID dengan total > 0 yang dibatalkan mencatat Payment REFUNDED sebesar total (total sudah dikurangi refund sebagian dari ubah item), paymentStatus REFUNDED, riwayat "alasan · refund Rp X", dan audit "(refund otomatis)". Komplimen (Rp0) dilewati. Batal ulang tidak membuat refund ganda.
+- UI `order-detail-modal.tsx`: untuk pesanan lunas, tombol menjadi "Batalkan & refund Rp X" disertai peringatan untuk mengembalikan uang ke pelanggan.
+- Izin (keputusan pemilik): `cancel_order` kini untuk Pemilik, Manajer, dan Kasir (sebelumnya hanya Pemilik dan Manajer; tombol Batalkan sudah tampil untuk kasir tapi API menolak 403). Dapur tetap ditolak. Ketiga peran juga punya `refund_order`.
+- Tes baru: `apps/api/test/cancel-paid-order.test.ts` (5: kasir boleh batal dan dapur 403, refund penuh dan tanpa refund ganda, sisa bayar setelah refund sebagian = 0, belum bayar tanpa refund, komplimen tanpa baris refund); `apps/web/components/staff/order-detail-cancel.test.tsx` (2); `roles.test.ts` +4 kasus cancel_order.
+- Gerbang: lint dan typecheck 7/7, build root 6/6, api 379, web 177, shared 122, ui 5, admin-web 7.
+- Tidak diubah: QTY Basic atau stok bahan tetap hanya kembali bila "Bahan belum terpakai, kembalikan stok" dinyalakan (default mati). Pesanan yang sudah batal tapi masih Lunas sebelum perubahan ini tidak diperbaiki otomatis; bisa direfund manual dari detail pesanan.
+
+## 2026-12-21 — Pesanan: badge Dibatalkan lebih jelas
+
+- Keputusan pemilik: badge Dibatalkan dibuat lebih jelas (bukan tombol batal langsung atau tab filter).
+- Perubahan `apps/web/app/app/orders/page.tsx`: badge Dibatalkan merah pekat (`bg-out text-white`), dibedakan dari Menunggu yang merah muda. Di daftar, judul dan total pesanan batal dicoret dan diabukan. Panel detail memakai badge yang sama. Modal detail sudah merah (`orderStatusTone` = out).
+- Tanpa tes baru (hanya kelas tampilan). Gerbang: lint dan typecheck 7/7, build root 6/6, api 379, web 177, shared 122, ui 5, admin-web 7.
+
+## 2026-12-21 — Add-on Meja & QR untuk tenant (toggle admin)
+
+- Keputusan pemilik: Meja & QR bisa dipakai paket Basic lewat toggle di Dashboard Tenant (admin-web), per tenant.
+- Migrasi baru `20261221100000_tenant_qr_addon`: kolom `tenants.qr_addon BOOLEAN NOT NULL DEFAULT false`.
+- `getEntitlements`: fitur `qr` aktif bila paket berisi `qr` atau `tenant.qrAddon`. Semua gerbang yang ada mengikuti otomatis: `/tables` (API), Dine-in dan meja di Kasir, QR meja publik, dan menu Meja & QR.
+- API `PATCH /admin/tenants/:id/features` `{ qr: boolean }`, hanya admin peran ADMIN. Mencatat audit admin sebelum/sesudah dan membersihkan cache entitlements. `GET /admin/tenants/:id` menambah `addons: { qr }`.
+- Admin-web detail tenant: kartu "Meja & QR" dengan switch di bawah Fitur aktif. Untuk paket yang sudah berisi `qr` (Expert), switch menyala, terkunci, dan berlabel "Sudah termasuk paket ini."
+- Tes: `apps/api/test/tenant-qr-addon.test.ts` (2: Basic 402 di /tables, aktifkan lalu entitlements qr true dan buat meja 200, matikan lalu 402 lagi; body tanpa qr 400); `tenants-page.test.tsx` +2 (PATCH dikirim; terkunci untuk paket berisi qr). Perbaikan 1/2: ekspektasi tes saya 403, padahal gerbang fitur API memang 402.
+- Gerbang: lint dan typecheck 7/7, build root 6/6, api 381, web 177, shared 122, ui 5, admin-web 9.
+- Catatan: tidak ada tagihan tambahan untuk add-on (tidak diminta). Mematikan add-on tidak menghapus meja yang sudah dibuat; meja hanya tersembunyi sampai diaktifkan lagi. Perlu migrasi di produksi saat deploy (migrasi dulu, baru restart).
+
+## 2026-12-21 — Satu open order per meja dari kasir
+
+- Laporan pemilik: Meja 01 sudah punya open order, lalu kasir memilih Dine-in Meja 01 lagi dan terbentuk pesanan kedua dengan nomor berbeda. Penyebab: Kasir selalu memanggil `POST /orders`, dan `createOrder` tidak memeriksa open order meja.
+- API `createOrder`: untuk kanal POS + DINE_IN + tableId, bila meja punya pesanan DINE_IN UNPAID yang tidak dibatalkan, ditolak 409 "Meja ini masih punya open order #X; tambahkan item ke pesanan itu." dengan details `{ orderNo }`. Ini juga mencegah duplikat dari tampilan basi atau dua kasir bersamaan. QR dan web tidak diubah.
+- Kasir (`pos/page.tsx`): saat Dine-in + meja dipilih, open order meja dicari (`/orders?tableId=…&paymentStatus=UNPAID`). Bila ada, muncul pemberitahuan "Meja ini masih open order #X", tombol menjadi "Tambah Pesanan" (revisi pemilik, tanpa nomor), dan item dikirim ke `POST /orders/X/items` (alur tambah pesanan yang sudah ada). Bila server menolak 409, data dimuat ulang dan dialog bayar ditutup agar tombol beralih.
+- Tes: `table-single-open-order.test.ts` (1: pesanan kedua UNPAID dan CASH ditolak 409 dengan orderNo, takeaway tetap boleh, tambah item tetap di nomor yang sama, setelah lunas meja boleh pesanan baru; memakai Basic + add-on QR); `pos-entitlements.test.tsx` +2.
+- Penyesuaian fixture (perbaikan 1/2, karena spesifikasi berubah, bukan pelonggaran): `order-add-items` dan `order-item-edit` membuat meja baru untuk tiap pesanan dine-in. Tes kartu meja kini menyusun skenarionya sendiri (1 lunas + 1 open order ditambah item -> orderCount 2, currentOrderCount 1). Stok awal fixture `order-add-items` dinaikkan 100 -> 1000 g karena tes itu kini membuat pesanan sendiri; asersi stok memakai selisih.
+- Gerbang: lint dan typecheck 7/7, build root 6/6, api 382, web 179, shared 122, ui 5, admin-web 9.
+- Catatan: pesanan ganda yang sudah terbentuk sebelum perbaikan tidak digabung otomatis; batalkan salah satunya. Diskon dan catatan pesanan di panel kasir tidak ikut terkirim saat menambah ke open order (perilaku alur tambah pesanan yang sudah ada).

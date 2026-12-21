@@ -35,7 +35,7 @@ const STATUS_SHORT: Record<OrderStatus, { label: string; className: string }> = 
   PREPARING: { label: 'Diproses', className: 'bg-[#fdf1cf] text-[#8a5a00]' },
   READY: { label: 'Siap', className: 'bg-[#e3f3ea] text-ok' },
   COMPLETED: { label: 'Selesai', className: 'bg-[#e3f3ea] text-ok' },
-  CANCELLED: { label: 'Dibatalkan', className: 'bg-soft text-muted' },
+  CANCELLED: { label: 'Dibatalkan', className: 'bg-out text-white' },
 };
 
 const PAY_METHODS: Array<{ value: PayMethod; label: string }> = [
@@ -241,6 +241,7 @@ export default function OrdersPage() {
             {orders.map((order) => {
               const short = statusPill(order);
               const active = order.orderNo === activeNo;
+              const cancelled = order.status === 'CANCELLED';
               return (
                 <li key={order.id}>
                   <button
@@ -263,7 +264,12 @@ export default function OrdersPage() {
                         )}
                         <Pill className={short.className}>{short.label}</Pill>
                       </div>
-                      <p className="mt-1 truncate text-[17px] font-semibold text-ink">
+                      <p
+                        className={cn(
+                          'mt-1 truncate text-[17px] font-semibold',
+                          cancelled ? 'text-muted line-through' : 'text-ink',
+                        )}
+                      >
                         {orderTitle(order)}
                       </p>
                       <p className="mt-0.5 truncate text-[12px] text-muted">
@@ -272,7 +278,12 @@ export default function OrdersPage() {
                       </p>
                     </div>
                     <div className="flex shrink-0 flex-col items-end gap-2">
-                      <span className="font-mono text-[14px] font-semibold text-ink">
+                      <span
+                        className={cn(
+                          'font-mono text-[14px] font-semibold',
+                          cancelled ? 'text-muted line-through' : 'text-ink',
+                        )}
+                      >
                         {formatIDR(order.total)}
                       </span>
                       <span aria-hidden="true" className="text-[18px] leading-none text-muted">
