@@ -33,10 +33,10 @@ import { useRouter } from 'next/navigation';
 import { FeatureNotice } from '@/components/staff/feature-notice';
 import { useEffect, useMemo, useState } from 'react';
 
-import { apiFetch, getApiErrorMessage } from '@/lib/api';
+import { ApiError, apiFetch, getApiErrorMessage } from '@/lib/api';
 import { useIsPhone } from '@/lib/use-phone';
 import { hasFeature, isFeatureNotInPlanError, useEntitlements } from '@/lib/entitlements';
-import type { OrderDto, ProductDto, StoreDto, TableDto } from '@/lib/types';
+import type { OrderDto, OrderSummaryDto, ProductDto, StoreDto, TableDto } from '@/lib/types';
 
 interface CartLine {
   key: string;
@@ -115,6 +115,18 @@ export default function PosPage() {
     queryFn: () => apiFetch<TableDto[]>('/tables?limit=100&active=true'),
     enabled: qrEnabled,
   });
+
+  // Meja yang masih punya open order: item baru masuk ke pesanan itu, bukan nomor baru.
+  const tableOpenOrderQuery = useQuery({
+    queryKey: ['orders', 'table-open', tableId],
+    queryFn: () => apiFetch<OrderSummaryDto[]>(`/orders?tableId=${tableId}&paymentStatus=UNPAID&limit=10`),
+    enabled: Boolean(!addTo && orderType === 'DINE_IN' && tableId),
+  });
+  const tableOpenOrder =
+    !addTo && orderType === 'DINE_IN' && tableId
+      ? tableOpenOrderQuery.data?.find((order) => order.type === 'DINE_IN' && order.status !== 'CANCELLED')
+      : undefined;
+  const mergeTarget = addTo ?? tableOpenOrder?.orderNo ?? null;
 
   const store = storeQuery.data;
   const products = useMemo(() => productsQuery.data ?? [], [productsQuery.data]);
@@ -226,12 +238,18 @@ export default function PosPage() {
     onError: (error) => {
       toast(getApiErrorMessage(error), 'error');
       void queryClient.invalidateQueries({ queryKey: ['products'] });
+      // Ditolak karena meja sudah punya open order: muat ulang agar tombol beralih ke "Tambah Pesanan".
+      if (error instanceof ApiError && (error.details as { orderNo?: string } | undefined)?.orderNo) {
+        void queryClient.invalidateQueries({ queryKey: ['orders', 'table-open'] });
+        setPaymentOpen(false);
+        setOrderOpen(isPhone);
+      }
     },
   });
 
   const addItemsMutation = useMutation({
-    mutationFn: async () =>
-      apiFetch<OrderDto>(`/orders/${addTo}/items`, {
+    mutationFn: async (target: string) =>
+      apiFetch<OrderDto>(`/orders/${target}/items`, {
         method: 'POST',
         body: {
           lines: cart.map((line) => ({
@@ -339,8 +357,8 @@ export default function PosPage() {
       return;
     }
 
-    if (addTo) {
-      if (!addItemsMutation.isPending) addItemsMutation.mutate();
+    if (mergeTarget) {
+      if (!addItemsMutation.isPending) addItemsMutation.mutate(mergeTarget);
       return;
     }
 
@@ -655,6 +673,11 @@ export default function PosPage() {
                     </div>
                   )}
                 </div>
+                {tableOpenOrder && (
+                  <p className="mb-3 rounded-lg bg-soft px-3 py-2 text-[12px] text-ink">
+                    Meja ini masih open order <b>#{tableOpenOrder.orderNo}</b>. Item akan ditambahkan ke pesanan itu.
+                  </p>
+                )}
 
                 {!qrEnabled && entitlementsQuery.isSuccess && (
                   <FeatureNotice feature="qr" className="mb-3" />
@@ -732,7 +755,7 @@ export default function PosPage() {
               className="mt-4 flex w-full items-center justify-between rounded-full bg-action px-6 py-4 text-white transition hover:bg-hover disabled:cursor-not-allowed disabled:opacity-50"
             >
               <span className="text-[16px] font-semibold">
-                {addTo ? 'Tambah ke pesanan' : 'Lanjut Pembayaran'}
+                {mergeTarget ? 'Tambah Pesanan' : 'Lanjut Pembayaran'}
               </span>
               <span className="font-mono text-[16px] font-semibold">{formatIDR(totals.total)}</span>
             </button>
@@ -972,6 +995,11 @@ export default function PosPage() {
                       </div>
                     )}
                   </div>
+                  {tableOpenOrder && (
+                    <p className="mb-3 rounded-lg bg-soft px-3 py-2 text-[12px] text-ink">
+                      Meja ini masih open order <b>#{tableOpenOrder.orderNo}</b>. Item akan ditambahkan ke pesanan itu.
+                    </p>
+                  )}
 
                   {!qrEnabled && entitlementsQuery.isSuccess && (
                     <FeatureNotice feature="qr" compact className="mb-2" />
@@ -1076,7 +1104,7 @@ export default function PosPage() {
                 className="mt-3 flex w-full shrink-0 items-center justify-between rounded-full bg-action px-5 py-3.5 text-white transition hover:bg-hover disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <span className="text-[15px] font-semibold">
-                  {addTo ? 'Tambah ke pesanan' : 'Lanjut ke pembayaran'}
+                  {mergeTarget ? 'Tambah Pesanan' : 'Lanjut ke pembayaran'}
                 </span>
                 <span className="font-mono text-[15px] font-semibold">
                   {formatIDR(totals.total)}

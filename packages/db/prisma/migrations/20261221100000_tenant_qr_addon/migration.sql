@@ -1,0 +1,1 @@
+ALTER TABLE `tenants` ADD COLUMN `qr_addon` BOOLEAN NOT NULL DEFAULT false;

@@ -67,6 +67,10 @@ export const updateTenantStatusSchema = z.object({
   reason: z.string().trim().max(500).default(''),
 });
 
+export const updateTenantFeaturesSchema = z.object({
+  qr: z.boolean(),
+});
+
 export const changeTenantPlanSchema = z.object({
   planId: uuidSchema,
 });
@@ -127,6 +131,7 @@ export type StaffRefreshInput = z.infer<typeof staffRefreshSchema>;
 export type CreateTenantInput = z.infer<typeof createTenantSchema>;
 export type UpdateTenantInput = z.infer<typeof updateTenantSchema>;
 export type UpdateTenantStatusInput = z.infer<typeof updateTenantStatusSchema>;
+export type UpdateTenantFeaturesInput = z.infer<typeof updateTenantFeaturesSchema>;
 export type ChangeTenantPlanInput = z.infer<typeof changeTenantPlanSchema>;
 export type ExtendTenantInput = z.infer<typeof extendTenantSchema>;
 export type TenantListQueryInput = z.infer<typeof tenantListQuerySchema>;

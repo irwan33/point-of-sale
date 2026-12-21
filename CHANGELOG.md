@@ -2,6 +2,25 @@
 
 Perubahan yang terlihat oleh pengguna. Detail teknis, bukti tes, dan keputusan desain ada di `docs/progress.md`.
 
+## 2026-12-21
+
+Migrasi database baru (jalankan sebelum aplikasi baru jalan): `20261221100000_tenant_qr_addon`.
+
+### Kasir
+- Seluruh kartu produk bisa diketuk untuk menambah item, bukan hanya tombol +.
+- Memilih meja Dine-in yang masih punya open order kini menambahkan item ke pesanan itu (tombol **Tambah Pesanan**), bukan membuat nomor pesanan baru. Server menolak pesanan dine-in kedua untuk meja yang sama.
+
+### Pesanan
+- Membatalkan pesanan lunas otomatis mencatat **refund penuh** dalam langkah yang sama. Tombolnya "Batalkan & refund Rp X". Komplimen (Rp0) tidak dibuatkan refund.
+- Kasir kini boleh membatalkan pesanan.
+- Badge **Dibatalkan** merah pekat; judul dan total pesanan batal dicoret di daftar.
+
+### Dapur
+- Kartu pesanan tambahan hanya menampilkan item tambahan (baris "Semua item meja" dihapus).
+
+### Admin
+- Toggle **Meja & QR** per tenant di detail tenant. Bisa dinyalakan untuk paket Basic; paket yang sudah berisi QR menampilkannya menyala dan terkunci.
+
 ## 2026-12-20
 
 Migrasi database baru (jalankan `prisma migrate deploy` sebelum aplikasi baru jalan):

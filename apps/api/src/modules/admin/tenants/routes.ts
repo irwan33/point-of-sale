@@ -13,6 +13,7 @@ import {
   tenantIdParamSchema,
   tenantListQuerySchema,
   updateTenantSchema,
+  updateTenantFeaturesSchema,
   updateTenantStatusSchema,
   type TenantStatus,
   type TenantSummary,
@@ -207,6 +208,7 @@ export async function adminTenantRoutes(app: AppInstance): Promise<void> {
       return success({
         tenant: await toTenantSummary(tenant, usage),
         entitlements,
+        addons: { qr: tenant.qrAddon },
         contact: {
           email:
             identity?.email ?? owner?.email ?? own(store?.email, DEFAULT_STORE_PROFILE.email),
@@ -419,6 +421,41 @@ export async function adminTenantRoutes(app: AppInstance): Promise<void> {
         },
       });
 
+      return success(await toTenantSummary(tenant, await getTenantUsage(tenant.id)));
+    },
+  );
+
+  app.patch(
+    '/admin/tenants/:id/features',
+    {
+      preHandler: [app.requireAdminRole(['ADMIN'])],
+      schema: {
+        tags: ['Admin'],
+        summary: 'Aktifkan atau matikan add-on Meja & QR tenant',
+        security: [{ bearerAuth: [] }],
+        params: tenantIdParamSchema,
+        body: updateTenantFeaturesSchema,
+      },
+    },
+    async (request) => {
+      const before = await loadTenant(request.params.id);
+      const tenant = await prisma.tenant.update({
+        where: { id: before.id },
+        data: { qrAddon: request.body.qr },
+        include: tenantInclude,
+      });
+
+      await writeAdminAudit({
+        actor: request.admin,
+        action: `${request.body.qr ? 'Mengaktifkan' : 'Mematikan'} add-on Meja & QR ${tenant.name}`,
+        entityType: 'tenant',
+        entityId: tenant.id,
+        tenantId: tenant.id,
+        before: { qrAddon: before.qrAddon },
+        after: { qrAddon: tenant.qrAddon },
+      });
+
+      clearEntitlementsCache(tenant.id);
       return success(await toTenantSummary(tenant, await getTenantUsage(tenant.id)));
     },
   );

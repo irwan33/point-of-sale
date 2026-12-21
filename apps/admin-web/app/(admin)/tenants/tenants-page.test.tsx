@@ -78,3 +78,50 @@ describe('admin tenants: info dan hapus', () => {
     );
   });
 });
+
+describe('admin tenants: add-on Meja & QR', () => {
+  const entitlements = (planFeatures: string[]) => ({
+    plan: { features: planFeatures },
+    features: { hpp: false, qr: planFeatures.includes('qr'), kds: true, web: false, crm: false, exp: false },
+    limits: { outlets: 1, staff: null, products: null },
+  });
+
+  function renderDetail(planFeatures: string[], qrAddon: boolean) {
+    adminFetch.mockImplementation((path: string, init?: { method?: string }) => {
+      if (path === '/admin/plans') return Promise.resolve([]);
+      if (path.startsWith('/admin/tenants?')) return Promise.resolve([tenant]);
+      if (path === '/admin/tenants/t1' && !init) {
+        return Promise.resolve({ tenant, entitlements: entitlements(planFeatures), addons: { qr: qrAddon }, contact: { email: null, address: null } });
+      }
+      return Promise.resolve({ id: 't1' });
+    });
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <ToastProvider>
+          <AdminTenantsPage />
+        </ToastProvider>
+      </QueryClientProvider>,
+    );
+  }
+
+  it('paket tanpa qr: toggle mengirim PATCH features', async () => {
+    renderDetail(['kds'], false);
+    fireEvent.click(await screen.findByRole('button', { name: 'Buka' }));
+    const toggle = (await screen.findByRole('switch', { name: 'Aktifkan Meja & QR' })) as HTMLInputElement;
+    expect(toggle.checked).toBe(false);
+    expect(toggle.disabled).toBe(false);
+    fireEvent.click(toggle);
+    await vi.waitFor(() =>
+      expect(adminFetch).toHaveBeenCalledWith('/admin/tenants/t1/features', { method: 'PATCH', body: { qr: true } }),
+    );
+  });
+
+  it('paket yang sudah berisi qr: toggle menyala dan terkunci', async () => {
+    renderDetail(['qr', 'kds'], false);
+    fireEvent.click(await screen.findByRole('button', { name: 'Buka' }));
+    const toggle = (await screen.findByRole('switch', { name: 'Aktifkan Meja & QR' })) as HTMLInputElement;
+    expect(toggle.checked).toBe(true);
+    expect(toggle.disabled).toBe(true);
+    expect(screen.getByText('Sudah termasuk paket ini.')).toBeTruthy();
+  });
+});

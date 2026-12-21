@@ -312,7 +312,9 @@ export async function orderRoutes(app: AppInstance): Promise<void> {
 
       await writeAudit(
         actor,
-        `Pesanan ${order.orderNo} dibatalkan: ${request.body.reason}`,
+        `Pesanan ${order.orderNo} dibatalkan: ${request.body.reason}${
+          order.paymentStatus === 'PAID' && updated.paymentStatus === 'REFUNDED' ? ' (refund otomatis)' : ''
+        }`,
         'order',
         order.id,
       );

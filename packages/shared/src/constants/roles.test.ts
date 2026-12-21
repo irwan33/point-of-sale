@@ -54,6 +54,10 @@ describe('financial report permissions', () => {
     expect(roleCan(role, 'refund_order')).toBe(role !== 'KITCHEN');
   });
 
+  it.each(STAFF_ROLES)('cancel_order untuk OWNER, MANAGER, CASHIER (%s)', (role) => {
+    expect(roleCan(role, 'cancel_order')).toBe(role !== 'KITCHEN');
+  });
+
   it.each(STAFF_ROLES)('toggle_outlet untuk OWNER, MANAGER, CASHIER (%s)', (role) => {
     expect(roleCan(role, 'toggle_outlet')).toBe(role !== 'KITCHEN');
   });

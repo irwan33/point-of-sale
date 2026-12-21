@@ -23,6 +23,7 @@ import {
   Modal,
   PageHeader,
   Select,
+  Switch,
   Table,
   Td,
   Th,
@@ -170,6 +171,16 @@ export default function AdminTenantsPage() {
       setCreateOpen(false);
       setCreateForm(emptyCreate);
       invalidate(tenant.id);
+    },
+    onError: (error) => toast(getAdminErrorMessage(error), 'error'),
+  });
+
+  const qrAddonMutation = useMutation({
+    mutationFn: (qr: boolean) =>
+      adminFetch<TenantSummary>(`/admin/tenants/${detailId}/features`, { method: 'PATCH', body: { qr } }),
+    onSuccess: (_data, qr) => {
+      toast(qr ? 'Meja & QR diaktifkan.' : 'Meja & QR dimatikan.', 'success');
+      invalidate(detailId ?? undefined);
     },
     onError: (error) => toast(getAdminErrorMessage(error), 'error'),
   });
@@ -620,6 +631,27 @@ export default function AdminTenantsPage() {
                   </Badge>
                 ))}
               </div>
+              {(() => {
+                const inPlan = entitlements.plan.features.includes('qr');
+                return (
+                  <div className="mt-2 flex items-center justify-between gap-3 rounded-lg border border-line p-3">
+                    <div>
+                      <b className="block text-[11px]">Meja &amp; QR</b>
+                      <span className="text-[10px] text-muted">
+                        {inPlan
+                          ? 'Sudah termasuk paket ini.'
+                          : 'Add-on untuk tenant ini: kelola meja, Dine-in di kasir, dan pesan lewat QR meja.'}
+                      </span>
+                    </div>
+                    <Switch
+                      label="Aktifkan Meja & QR"
+                      checked={inPlan || Boolean(detail?.addons.qr)}
+                      disabled={inPlan || qrAddonMutation.isPending}
+                      onChange={(event) => qrAddonMutation.mutate(event.target.checked)}
+                    />
+                  </div>
+                );
+              })()}
             </div>
 
             <div className="grid gap-2 sm:grid-cols-2">

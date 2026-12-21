@@ -104,7 +104,7 @@ describe.runIf(dbAvailable)('tambah item ke pesanan dine-in (open order)', () =>
         storeId,
         name: 'Biji E2E',
         baseUnit: 'g',
-        currentStock: 100,
+        currentStock: 1000,
       },
       costPerBaseUnit: 1_000,
       source: 'TEST_FIXTURE',
@@ -150,7 +150,7 @@ describe.runIf(dbAvailable)('tambah item ke pesanan dine-in (open order)', () =>
         storeId,
         ingredientId,
         type: 'OPENING_BALANCE',
-        quantity: 100,
+        quantity: 1000,
         unitCost: 1_000,
         isPhysical: true,
         reference: '-',
@@ -196,7 +196,21 @@ describe.runIf(dbAvailable)('tambah item ke pesanan dine-in (open order)', () =>
     });
   }
 
-  async function createOrder(type: 'DINE_IN' | 'TAKEAWAY', paymentMethod: 'UNPAID' | 'CASH') {
+  // Satu open order per meja: tiap pesanan dine-in tes memakai meja sendiri.
+  async function newTable() {
+    const base = await prismaAdmin.table.findUniqueOrThrow({ where: { id: tableId } });
+    const table = await prismaAdmin.table.create({
+      data: { tenantId: base.tenantId, storeId: base.storeId, name: `Meja ${randomUUID().slice(0, 4)}`, area: 'INDOOR' },
+    });
+    return table.id;
+  }
+
+  async function createOrder(
+    type: 'DINE_IN' | 'TAKEAWAY',
+    paymentMethod: 'UNPAID' | 'CASH',
+    table?: string,
+  ) {
+    const dineInTable = type === 'DINE_IN' ? (table ?? (await newTable())) : undefined;
     const response = await request({
       method: 'POST',
       url: '/api/v1/orders',
@@ -204,7 +218,7 @@ describe.runIf(dbAvailable)('tambah item ke pesanan dine-in (open order)', () =>
         idempotencyKey: `IDEM-${randomUUID()}`,
         channel: 'POS',
         type,
-        ...(type === 'DINE_IN' ? { tableId } : {}),
+        ...(dineInTable ? { tableId: dineInTable } : {}),
         paymentMethod,
         lines: [{ productId, quantity: 1 }],
       },
@@ -289,6 +303,15 @@ describe.runIf(dbAvailable)('tambah item ke pesanan dine-in (open order)', () =>
   });
 
   it('kartu meja menghitung pesanan yang sedang berjalan: belum dibayar saja (tanpa sesi), bukan riwayat lunas', async () => {
+    // Meja dengan 1 pesanan lunas lalu 1 open order (ditambah item): hanya open order yang berjalan.
+    const paid = await createOrder('DINE_IN', 'CASH', tableId);
+    const open = await createOrder('DINE_IN', 'UNPAID', tableId);
+    const added = await request({
+      method: 'POST',
+      url: `/api/v1/orders/${open.orderNo}/items`,
+      payload: { lines: [{ productId, quantity: 1 }] },
+    });
+    expect(added.statusCode, added.body).toBe(200);
     const tables = (await request({ url: '/api/v1/tables?limit=100' })).json().data as Array<{
       id: string;
       orderCount: number;
@@ -296,10 +319,10 @@ describe.runIf(dbAvailable)('tambah item ke pesanan dine-in (open order)', () =>
       currentTotal: number;
     }>;
     const table = tables.find((item) => item.id === tableId)!;
-    // Tes sebelumnya: 2 pesanan dine-in belum dibayar (150.000 + 100.000) dan 1 lunas.
-    expect(table.orderCount).toBe(3);
-    expect(table.currentOrderCount).toBe(2);
-    expect(table.currentTotal).toBe(250_000);
+    expect(table.orderCount).toBe(2);
+    expect(table.currentOrderCount).toBe(1);
+    expect(table.currentTotal).toBe(added.json().data.total);
+    expect(table.currentTotal).toBeGreaterThan(paid.total);
   });
 
   it('pesanan online food dari kasir menyimpan platform; tanpa platform ditolak', async () => {

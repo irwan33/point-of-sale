@@ -364,3 +364,40 @@ describe('POS dan entitlement', () => {
     );
   });
 });
+
+describe('POS: meja yang masih open order', () => {
+  it('memilih meja dengan open order menampilkan nomornya dan tombol menambah ke pesanan itu', async () => {
+    apiFetch.mockImplementation((path: string) => {
+      if (path === '/store') return Promise.resolve(store);
+      if (path.startsWith('/products')) return Promise.resolve([]);
+      if (path === '/entitlements') return Promise.resolve(entitlements(true));
+      if (path.startsWith('/tables')) return Promise.resolve([{ id: 't1', name: 'Meja 01', isActive: true }]);
+      if (path.startsWith('/orders?tableId=t1')) {
+        return Promise.resolve([{ orderNo: 'POS-5', type: 'DINE_IN', status: 'CONFIRMED', paymentStatus: 'UNPAID' }]);
+      }
+      return Promise.resolve([]);
+    });
+
+    renderPos();
+    fireEvent.change(await screen.findByLabelText('Meja'), { target: { value: 't1' } });
+    expect(await screen.findByText(/Meja ini masih open order/)).toHaveTextContent('#POS-5');
+    expect(screen.getByRole('button', { name: /^Tambah Pesanan/ })).toBeInTheDocument();
+    expect(apiFetch).toHaveBeenCalledWith('/orders?tableId=t1&paymentStatus=UNPAID&limit=10');
+  });
+
+  it('meja tanpa open order tetap membuat pesanan baru', async () => {
+    apiFetch.mockImplementation((path: string) => {
+      if (path === '/store') return Promise.resolve(store);
+      if (path.startsWith('/products')) return Promise.resolve([]);
+      if (path === '/entitlements') return Promise.resolve(entitlements(true));
+      if (path.startsWith('/tables')) return Promise.resolve([{ id: 't1', name: 'Meja 01', isActive: true }]);
+      return Promise.resolve([]);
+    });
+
+    renderPos();
+    fireEvent.change(await screen.findByLabelText('Meja'), { target: { value: 't1' } });
+    await waitFor(() => expect(apiFetch).toHaveBeenCalledWith('/orders?tableId=t1&paymentStatus=UNPAID&limit=10'));
+    expect(screen.queryByText(/Meja ini masih open order/)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Lanjut ke pembayaran/ })).toBeInTheDocument();
+  });
+});
