@@ -301,4 +301,34 @@ describe.runIf(dbAvailable)('tambah item ke pesanan dine-in (open order)', () =>
     expect(table.currentOrderCount).toBe(2);
     expect(table.currentTotal).toBe(250_000);
   });
+
+  it('pesanan online food dari kasir menyimpan platform; tanpa platform ditolak', async () => {
+    const base = {
+      channel: 'POS',
+      type: 'ONLINE',
+      paymentMethod: 'CASH',
+      lines: [{ productId, quantity: 1 }],
+    };
+    const created = await request({
+      method: 'POST',
+      url: '/api/v1/orders',
+      payload: { ...base, idempotencyKey: `IDEM-${randomUUID()}`, onlinePlatform: 'GRABFOOD' },
+    });
+    expect(created.statusCode, created.body).toBe(200);
+    const order = created.json().data.order;
+    expect(order).toMatchObject({ type: 'ONLINE', onlinePlatform: 'GRABFOOD', typeLabel: 'GrabFood', tableName: null });
+
+    const missing = await request({
+      method: 'POST',
+      url: '/api/v1/orders',
+      payload: { ...base, idempotencyKey: `IDEM-${randomUUID()}` },
+    });
+    expect(missing.statusCode).toBe(400);
+    const wrongType = await request({
+      method: 'POST',
+      url: '/api/v1/orders',
+      payload: { ...base, type: 'TAKEAWAY', idempotencyKey: `IDEM-${randomUUID()}`, onlinePlatform: 'GOFOOD' },
+    });
+    expect(wrongType.statusCode).toBe(400);
+  });
 });

@@ -1,11 +1,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ToastProvider } from '@pos/ui';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const apiFetch = vi.hoisted(() => vi.fn());
 const push = vi.hoisted(() => vi.fn());
+const auth = vi.hoisted(() => ({ permissions: ['manage_orders', 'refund_order'] as string[] }));
 
 vi.mock('@/lib/api', async () => {
   const original = (await vi.importActual('@/lib/api')) as Record<string, unknown>;
@@ -14,6 +15,10 @@ vi.mock('@/lib/api', async () => {
 vi.mock('next/navigation', async () => ({
   ...((await vi.importActual('next/navigation')) as Record<string, unknown>),
   useRouter: () => ({ push, replace: vi.fn() }),
+}));
+
+vi.mock('@/components/providers/auth-provider', () => ({
+  useAuth: () => ({ staff: { id: 's1', name: 'Staf', role: 'OWNER', permissions: auth.permissions } }),
 }));
 
 import OrdersPage from './page';
@@ -58,7 +63,8 @@ function detail(summary: typeof base & { id: string; orderNo: string }) {
 }
 
 function renderPage(orders: Array<typeof base & { id: string; orderNo: string }>) {
-  apiFetch.mockImplementation((path: string) => {
+  apiFetch.mockImplementation((path: string, init?: { method?: string }) => {
+    if (init?.method === 'PATCH') return Promise.resolve({ ...detail(orders[0]!), total: 20_000 });
     if (path.startsWith('/orders?')) return Promise.resolve(orders);
     const found = orders.find((order) => path === `/orders/${order.orderNo}`);
     return found ? Promise.resolve(detail(found)) : Promise.reject(new Error(path));
@@ -74,6 +80,7 @@ function renderPage(orders: Array<typeof base & { id: string; orderNo: string }>
 }
 
 afterEach(() => {
+  auth.permissions = ['manage_orders', 'refund_order'];
   cleanup();
   apiFetch.mockReset();
   push.mockReset();
@@ -106,5 +113,58 @@ describe('Pesanan: open order dine-in', () => {
     renderPage([{ ...base, id: 'o3', orderNo: 'UJO-039', paymentStatus: 'PAID', paymentStatusLabel: 'Lunas' }]);
     expect(await screen.findByText('Meja 03 · Raka', { selector: 'h2' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Tambah Pesanan/ })).not.toBeInTheDocument();
+  });
+});
+
+describe('Pesanan: ubah dan hapus item lewat popup', () => {
+  it('tap item membuka popup; Simpan mengirim jumlah, catatan, dan alasan', async () => {
+    renderPage([{ ...base, id: 'o1', orderNo: 'UJO-042' }]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Ubah item Kopi Susu' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Kopi Susu' });
+    expect(dialog).toHaveTextContent('Stok bahan dari item yang dikurangi atau dihapus dikembalikan.');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Kurangi jumlah Kopi Susu' }));
+    expect(screen.getByRole('button', { name: 'Simpan' })).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('Catatan item'), { target: { value: 'less ice' } });
+    fireEvent.change(screen.getByLabelText('Alasan perubahan item'), { target: { value: 'Salah input' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan' }));
+
+    await waitFor(() =>
+      expect(apiFetch).toHaveBeenCalledWith('/orders/UJO-042/items/i1', {
+        method: 'PATCH',
+        body: { quantity: 1, note: 'less ice', reason: 'Salah input' },
+      }),
+    );
+  });
+
+  it('Hapus item mengirim quantity 0; item terakhir tidak bisa dihapus', async () => {
+    renderPage([{ ...base, id: 'o1', orderNo: 'UJO-042' }]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Ubah item Kopi Susu' }));
+    fireEvent.change(await screen.findByLabelText('Alasan perubahan item'), { target: { value: 'Batal' } });
+    // Fixture hanya punya satu item.
+    expect(screen.getByRole('button', { name: 'Hapus item' })).toBeDisabled();
+  });
+
+  it('lunas: tambah jumlah terkunci, info refund tampil, staf tanpa izin refund tidak bisa mengurangi', async () => {
+    auth.permissions = ['manage_orders'];
+    renderPage([
+      {
+        ...base,
+        id: 'o3',
+        orderNo: 'UJO-039',
+        paymentStatus: 'PAID',
+        paymentStatusLabel: 'Lunas',
+        paymentMethod: 'QRIS' as never,
+        paymentMethodLabel: 'QRIS' as never,
+      },
+    ]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Ubah item Kopi Susu' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Kopi Susu' });
+    expect(screen.getByRole('button', { name: 'Tambah jumlah Kopi Susu' })).toBeDisabled();
+    expect(dialog).toHaveTextContent('selisih total direfund ke QRIS');
+    expect(dialog).toHaveTextContent('butuh izin refund');
+    fireEvent.click(screen.getByRole('button', { name: 'Kurangi jumlah Kopi Susu' }));
+    fireEvent.change(screen.getByLabelText('Alasan perubahan item'), { target: { value: 'Salah input' } });
+    expect(screen.getByRole('button', { name: 'Simpan' })).toBeDisabled();
   });
 });

@@ -90,6 +90,10 @@ export const tenantIdParamSchema = z.object({
   id: uuidSchema,
 });
 
+export const deleteTenantSchema = z.object({
+  confirmSlug: z.string().trim().min(1, 'Ketik slug tenant untuk konfirmasi').max(80),
+});
+
 export const planIdParamSchema = z.object({
   id: uuidSchema,
 });

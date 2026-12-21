@@ -1,5 +1,7 @@
 import {
   ORDER_CHANNEL_LABELS,
+  PAYMENT_METHOD_LABELS,
+  dailyClosingQuerySchema,
   STOCK_MOVEMENT_TYPE_LABELS,
   dateRangeQuerySchema,
   topProductsQuerySchema,
@@ -10,7 +12,7 @@ import { success } from '../../lib/http';
 import { prisma } from '../../lib/prisma';
 import { numberValue } from '../../lib/serialization';
 import { getStoreContext, getStoreTimezone } from '../../lib/store';
-import { localDateRange } from '../../lib/time';
+import { localDateRange, localDateString } from '../../lib/time';
 import type { AppInstance } from '../../types';
 
 function dateRangeFilter(
@@ -119,6 +121,113 @@ export async function reportRoutes(app: AppInstance): Promise<void> {
           };
         }),
       );
+    },
+  );
+
+  app.get(
+    '/reports/daily-closing',
+    {
+      preHandler: [app.requirePermission('view_daily_closing')],
+      schema: {
+        tags: ['Reports'],
+        summary: 'Closing harian: penjualan per item per metode bayar',
+        security: [{ bearerAuth: [] }],
+        querystring: dailyClosingQuerySchema,
+      },
+    },
+    async (request) => {
+      const store = await getStoreContext();
+      const timezone = getStoreTimezone(store);
+      const date = request.query.date ?? localDateString(new Date(), timezone);
+      // Sama dengan omzet Beranda: pesanan lunas yang dibuat pada tanggal itu.
+      const orders = await prisma.order.findMany({
+        where: {
+          storeId: store.id,
+          paymentStatus: 'PAID',
+          status: { not: 'CANCELLED' },
+          ...dateRangeFilter(date, date, timezone),
+        },
+        select: {
+          total: true,
+          paymentMethod: true,
+          items: {
+            select: {
+              nameSnapshot: true,
+              unitPrice: true,
+              quantity: true,
+              lineTotal: true,
+              product: { select: { imageUrl: true, category: { select: { name: true } } } },
+            },
+          },
+        },
+      });
+
+      const dayOrders = { storeId: store.id, status: { not: 'CANCELLED' as const }, ...dateRangeFilter(date, date, timezone) };
+      const [unpaidCount, firstOrder] = await Promise.all([
+        prisma.order.count({ where: { ...dayOrders, paymentStatus: 'UNPAID' } }),
+        prisma.order.findFirst({ where: dayOrders, orderBy: { createdAt: 'asc' }, select: { createdAt: true } }),
+      ]);
+
+      const methodKeys = ['QRIS', 'CASH', 'CARD', 'COMPLIMENT'] as const;
+      type MethodKey = (typeof methodKeys)[number];
+      const emptyCells = () =>
+        Object.fromEntries(methodKeys.map((key) => [key, { amount: 0, quantity: 0 }])) as Record<
+          MethodKey,
+          { amount: number; quantity: number }
+        >;
+      const methods = Object.fromEntries(
+        methodKeys.map((key) => [key, { amount: 0, items: 0, transactions: 0 }]),
+      ) as Record<MethodKey, { amount: number; items: number; transactions: number }>;
+      const items = new Map<
+        string,
+        { name: string; category: string; unitPrice: number; imageUrl: string; cells: ReturnType<typeof emptyCells> }
+      >();
+
+      for (const order of orders) {
+        // Pesanan lunas tanpa metode tercatat dihitung tunai, karena kasir menerimanya di laci.
+        const method: MethodKey =
+          order.paymentMethod && order.paymentMethod !== 'UNPAID' ? order.paymentMethod : 'CASH';
+        methods[method].amount += numberValue(order.total);
+        methods[method].transactions += 1;
+        for (const item of order.items) {
+          const row = items.get(item.nameSnapshot) ?? {
+            name: item.nameSnapshot,
+            unitPrice: numberValue(item.unitPrice),
+            category: item.product?.category.name ?? 'Lainnya',
+            imageUrl: item.product?.imageUrl ?? '',
+            cells: emptyCells(),
+          };
+          row.cells[method].amount += numberValue(item.lineTotal);
+          row.cells[method].quantity += item.quantity;
+          methods[method].items += item.quantity;
+          items.set(item.nameSnapshot, row);
+        }
+      }
+
+      const rows = [...items.values()]
+        .map((row) => {
+          const cells = Object.values(row.cells);
+          return {
+            ...row,
+            quantity: cells.reduce((sum, cell) => sum + cell.quantity, 0),
+            subtotal: cells.reduce((sum, cell) => sum + cell.amount, 0),
+          };
+        })
+        .sort((a, b) => b.subtotal - a.subtotal);
+      const totalAmount = methodKeys.reduce((sum, key) => sum + methods[key].amount, 0);
+
+      return success({
+        date,
+        totalAmount,
+        transactions: orders.length,
+        unpaidCount,
+        firstOrderAt: firstOrder?.createdAt.toISOString() ?? null,
+        items: rows.reduce((sum, row) => sum + row.quantity, 0),
+        // Selisih total pesanan dan jumlah baris item: diskon pesanan.
+        adjustment: totalAmount - rows.reduce((sum, row) => sum + row.subtotal, 0),
+        methods: methodKeys.map((key) => ({ method: key, label: PAYMENT_METHOD_LABELS[key], ...methods[key] })),
+        rows,
+      });
     },
   );
 

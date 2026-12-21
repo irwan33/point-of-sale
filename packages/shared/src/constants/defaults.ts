@@ -42,11 +42,13 @@ export const DEFAULT_STORE_SETTINGS: StoreSettingsValue = {
   webEnabled: true,
   qrEnabled: true,
   hoursEnabled: false,
+  outletClosed: false,
   paymentMethods: {
     CASH: true,
     QRIS: true,
     CARD: true,
     UNPAID: true,
+    COMPLIMENT: false,
   },
 };
 

@@ -79,9 +79,14 @@ export default function AdminTenantsPage() {
   const [detailId, setDetailId] = useState<string | null>(null);
   const [selectedPlanId, setSelectedPlanId] = useState('');
   const [detailError, setDetailError] = useState('');
-  const [createdTenant, setCreatedTenant] = useState<(TenantSummary & { ownerSetupUrl?: string }) | null>(null);
+  const [createdTenant, setCreatedTenant] = useState<
+    (TenantSummary & { ownerSetupUrl?: string }) | null
+  >(null);
   const [slugTouched, setSlugTouched] = useState(false);
   const [ownerSetupLink, setOwnerSetupLink] = useState('');
+  const [infoId, setInfoId] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<TenantSummary | null>(null);
+  const [confirmSlug, setConfirmSlug] = useState('');
 
   const plansQuery = useQuery({
     queryKey: ['admin', 'plans'],
@@ -103,6 +108,27 @@ export default function AdminTenantsPage() {
     queryKey: ['admin', 'tenant', detailId],
     queryFn: () => adminFetch<TenantDetailResponse>(`/admin/tenants/${detailId}`),
     enabled: Boolean(detailId),
+  });
+
+  const infoQuery = useQuery({
+    queryKey: ['admin', 'tenant', infoId],
+    queryFn: () => adminFetch<TenantDetailResponse>(`/admin/tenants/${infoId}`),
+    enabled: Boolean(infoId),
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (tenant: TenantSummary) =>
+      adminFetch<{ id: string }>(`/admin/tenants/${tenant.id}`, {
+        method: 'DELETE',
+        body: { confirmSlug: confirmSlug.trim() },
+      }),
+    onSuccess: (_result, tenant) => {
+      toast(`Tenant ${tenant.name} dihapus.`, 'success');
+      setDeleteTarget(null);
+      queryClient.removeQueries({ queryKey: ['admin', 'tenant', tenant.id] });
+      invalidate();
+    },
+    onError: (error) => toast(getAdminErrorMessage(error), 'error'),
   });
 
   const plans = plansQuery.data ?? [];
@@ -380,16 +406,31 @@ export default function AdminTenantsPage() {
                   {tenant.usage.products} produk
                 </Td>
                 <Td align="right">
-                  <Button
-                    size="sm"
-                    onClick={() => {
-                      setDetailError('');
-                      setOwnerSetupLink('');
-                      setDetailId(tenant.id);
-                    }}
-                  >
-                    Buka
-                  </Button>
+                  <div className="flex justify-end gap-1.5">
+                    <Button size="sm" variant="ghost" onClick={() => setInfoId(tenant.id)}>
+                      Info
+                    </Button>
+                    <Button
+                      size="sm"
+                      onClick={() => {
+                        setDetailError('');
+                        setOwnerSetupLink('');
+                        setDetailId(tenant.id);
+                      }}
+                    >
+                      Buka
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="danger"
+                      onClick={() => {
+                        setConfirmSlug('');
+                        setDeleteTarget(tenant);
+                      }}
+                    >
+                      Hapus
+                    </Button>
+                  </div>
                 </Td>
               </Tr>
             ))}
@@ -412,11 +453,7 @@ export default function AdminTenantsPage() {
               variant="dark"
               className="flex-1"
               onClick={() => createMutation.mutate()}
-              disabled={
-                createMutation.isPending ||
-                !createForm.name ||
-                !createForm.planId
-              }
+              disabled={createMutation.isPending || !createForm.name || !createForm.planId}
             >
               Buat tenant
             </Button>
@@ -458,12 +495,17 @@ export default function AdminTenantsPage() {
               }
             />
           </Field>
-          <Field label="Email pemilik (opsional)" hint="Untuk login email; pemilik mengatur password lewat kode di halaman Lupa password.">
+          <Field
+            label="Email pemilik (opsional)"
+            hint="Untuk login email; pemilik mengatur password lewat kode di halaman Lupa password."
+          >
             <Input
               type="email"
               name="ownerEmail"
               value={createForm.ownerEmail}
-              onChange={(event) => setCreateForm((current) => ({ ...current, ownerEmail: event.target.value }))}
+              onChange={(event) =>
+                setCreateForm((current) => ({ ...current, ownerEmail: event.target.value }))
+              }
             />
           </Field>
           <Field label="Paket">
@@ -663,6 +705,72 @@ export default function AdminTenantsPage() {
               </p>
             )}
           </div>
+        )}
+      </Modal>
+      <Modal
+        open={Boolean(infoId)}
+        onClose={() => setInfoId(null)}
+        title="Info tenant"
+        footer={
+          <Button variant="ghost" onClick={() => setInfoId(null)} className="flex-1">
+            Tutup
+          </Button>
+        }
+      >
+        {infoQuery.isLoading && <LoadingState label="Memuat info..." />}
+        {infoQuery.isError && <ErrorState description={getAdminErrorMessage(infoQuery.error)} />}
+        {infoQuery.data && (
+          <dl className="space-y-3 text-[13px]">
+            {(
+              [
+                ['Nama', infoQuery.data.tenant.name],
+                ['Email', infoQuery.data.contact.email],
+                ['Alamat', infoQuery.data.contact.address],
+              ] as const
+            ).map(([label, value]) => (
+              <div key={label}>
+                <dt className="text-[11px] text-muted">{label}</dt>
+                <dd className="break-words font-semibold text-ink">{value || '-'}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
+      </Modal>
+
+      <Modal
+        open={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        title={deleteTarget ? `Hapus ${deleteTarget.name}?` : 'Hapus tenant'}
+        description="Semua data tenant (outlet, staf, produk, pesanan, keuangan, langganan) dihapus permanen dan tidak bisa dikembalikan."
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setDeleteTarget(null)} className="flex-1">
+              Batal
+            </Button>
+            <Button
+              variant="danger"
+              className="flex-1"
+              disabled={
+                !deleteTarget ||
+                confirmSlug.trim() !== deleteTarget.slug ||
+                deleteMutation.isPending
+              }
+              onClick={() => deleteTarget && deleteMutation.mutate(deleteTarget)}
+            >
+              {deleteMutation.isPending ? 'Menghapus...' : 'Hapus permanen'}
+            </Button>
+          </>
+        }
+      >
+        {deleteTarget && (
+          <Field label={`Ketik slug "${deleteTarget.slug}" untuk konfirmasi`}>
+            <Input
+              value={confirmSlug}
+              onChange={(event) => setConfirmSlug(event.target.value)}
+              autoComplete="off"
+              placeholder={deleteTarget.slug}
+            />
+          </Field>
         )}
       </Modal>
     </div>

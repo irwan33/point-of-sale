@@ -2,6 +2,7 @@ import {
   holidaySchema,
   idParamSchema,
   logoUploadSchema,
+  outletStatusSchema,
   storeHoursSchema,
   updateReceiptSettingsSchema,
   updateStoreSchema,
@@ -194,6 +195,35 @@ export async function storeRoutes(app: AppInstance): Promise<void> {
       );
 
       return success({ id: holiday.id });
+    },
+  );
+
+  app.patch(
+    '/store/outlet',
+    {
+      preHandler: [app.requirePermission('toggle_outlet')],
+      schema: {
+        tags: ['Store'],
+        summary: 'Buka atau tutup outlet secara manual (menghentikan semua pemesanan)',
+        security: [{ bearerAuth: [] }],
+        body: outletStatusSchema,
+      },
+    },
+    async (request) => {
+      const store = await getStoreContext();
+      const settings = await prisma.storeSetting.update({
+        where: { storeId: store.id },
+        data: { outletClosed: !request.body.open },
+      });
+
+      await writeAudit(
+        actorFromUser(request.user),
+        request.body.open ? 'Outlet dibuka' : 'Outlet ditutup',
+        'store_settings',
+        settings.id,
+      );
+
+      return success(serializeStore(await getStoreContext()));
     },
   );
 

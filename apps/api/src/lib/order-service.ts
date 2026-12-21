@@ -10,6 +10,7 @@ import {
   unique,
   type IngredientNeeds,
   type ModifierEffectValue,
+  type OnlinePlatform,
   type OrderChannel,
   type OrderType,
   type PaymentMethod,
@@ -18,7 +19,9 @@ import {
 import type { Prisma } from '@pos/db';
 
 import {
+  badRequest,
   conflict,
+  forbidden,
   insufficientStock,
   internalError,
   invalidOrderState,
@@ -28,7 +31,7 @@ import {
 import { assertFeature, getEntitlements } from './entitlements';
 import { prisma } from './prisma';
 import { numberValue } from './serialization';
-import { getStoreContext } from './store';
+import { assertOutletOpen, getStoreContext } from './store';
 import { lockIngredients, withSerializableRetry } from './transaction';
 import {
   orderInclude,
@@ -56,10 +59,12 @@ export interface CreateOrderParams {
   type: OrderType;
   tableId: string | null;
   tableSessionId: string | null;
+  onlinePlatform?: OnlinePlatform | null;
   customer: { name: string; phone: string } | null;
   note: string;
   discountPercent: number;
   paymentMethod: PaymentMethod;
+  complimentReason?: string;
   paymentStatus?: PaymentStatus;
   idempotencyKey: string;
   lines: CreateOrderLine[];
@@ -211,6 +216,41 @@ async function prepareLines(
   }
 
   return prepared;
+}
+
+/** Paket tanpa Inventori: potong QTY jual produk; ditolak bila QTY kosong atau kurang. */
+async function takeProductQty(
+  tx: Prisma.TransactionClient,
+  lines: Array<{ productId: string; productName: string; quantity: number }>,
+): Promise<void> {
+  const totals = new Map<string, { name: string; quantity: number }>();
+  for (const line of lines) {
+    const current = totals.get(line.productId);
+    totals.set(line.productId, { name: line.productName, quantity: (current?.quantity ?? 0) + line.quantity });
+  }
+  for (const [productId, { name, quantity }] of totals) {
+    const taken = await tx.product.updateMany({
+      where: { id: productId, stockQty: { gte: quantity } },
+      data: { stockQty: { decrement: quantity } },
+    });
+    if (taken.count === 0) {
+      throw conflict(`Stok ${name} tidak mencukupi.`);
+    }
+  }
+}
+
+/** Kembalikan QTY jual produk; produk tanpa QTY (null) diisi dengan jumlah yang dikembalikan. */
+async function returnProductQty(
+  tx: Prisma.TransactionClient,
+  productId: string,
+  quantity: number,
+): Promise<void> {
+  const product = await tx.product.findUnique({ where: { id: productId }, select: { stockQty: true } });
+  if (!product || quantity <= 0) return;
+  await tx.product.update({
+    where: { id: productId },
+    data: { stockQty: (product.stockQty ?? 0) + quantity },
+  });
 }
 
 async function assertTable(
@@ -405,6 +445,16 @@ export async function confirmOrderTx(
 
 export async function createOrder(params: CreateOrderParams): Promise<CreateOrderResult> {
   const settings = assertSettings(params.store);
+  assertOutletOpen(params.store);
+  const isCompliment = params.paymentMethod === 'COMPLIMENT';
+  if (isCompliment) {
+    const methods = settings.paymentMethods as Record<string, unknown> | null;
+    if (params.channel !== 'POS' || methods?.COMPLIMENT !== true) {
+      throw badRequest('Metode komplimen tidak aktif di toko ini.');
+    }
+  }
+  // Komplimen: omzet nol lewat diskon penuh; stok dan HPP tetap tercatat seperti penjualan biasa.
+  const discountPercent = isCompliment ? 100 : params.discountPercent;
   const entitlements = await getEntitlements(params.store.tenantId);
   const stockTracking = entitlements.features.inv;
   if (params.lines.some((line) => line.modifierIds.length > 0)) {
@@ -424,6 +474,9 @@ export async function createOrder(params: CreateOrderParams): Promise<CreateOrde
     await assertTable(tx, params.store, params.tableId, params.tableSessionId);
 
     const prepared = await prepareLines(tx, params.store, params.channel, params.lines, stockTracking);
+    if (!stockTracking) {
+      await takeProductQty(tx, prepared);
+    }
 
     let totalNeeds: IngredientNeeds = {};
     for (const line of prepared) {
@@ -454,7 +507,7 @@ export async function createOrder(params: CreateOrderParams): Promise<CreateOrde
     const subtotal = prepared.reduce((total, line) => total + line.lineTotal, 0);
     const totals = computeOrderTotals({
       subtotal,
-      discountPercent: params.discountPercent,
+      discountPercent,
       serviceRate: numberValue(settings.serviceRate),
       taxRate: numberValue(settings.taxRate),
       rounding: settings.rounding,
@@ -474,11 +527,12 @@ export async function createOrder(params: CreateOrderParams): Promise<CreateOrde
         type: params.type,
         tableId: params.tableId,
         tableSessionId: params.tableSessionId,
+        onlinePlatform: params.type === 'ONLINE' ? (params.onlinePlatform ?? null) : null,
         customerName: params.customer?.name ?? null,
         customerPhone: params.customer?.phone ?? null,
         note: params.note,
         subtotal: totals.subtotal,
-        discountPercent: params.discountPercent,
+        discountPercent,
         discountAmount: totals.discountAmount,
         serviceAmount: totals.serviceAmount,
         taxAmount: totals.taxAmount,
@@ -527,7 +581,7 @@ export async function createOrder(params: CreateOrderParams): Promise<CreateOrde
             toStatus: 'PENDING_CONFIRMATION',
             actorStaffId: params.actor.id ?? null,
             actorName: params.actor.name,
-            note: 'Pesanan dibuat',
+            note: isCompliment ? `Pesanan dibuat sebagai komplimen: ${params.complimentReason ?? ''}` : 'Pesanan dibuat',
           },
         },
         ...(paymentStatus === 'PAID' && paymentMethod
@@ -665,6 +719,7 @@ export async function cancelOrder(
       where: { id: orderId },
       include: {
         ingredientLines: true,
+        items: { select: { productId: true, quantity: true } },
       },
     });
 
@@ -678,6 +733,15 @@ export async function cancelOrder(
 
     if (order.status === 'COMPLETED') {
       throw invalidOrderState('Pesanan yang sudah selesai tidak dapat dibatalkan.');
+    }
+
+    // shortcut: paket dibaca saat batal, bukan saat pesanan dibuat; pesanan lintas ganti paket bisa salah kembali QTY.
+    if ((!order.confirmedAt || input.returnStock) && !(await getEntitlements(order.tenantId)).features.inv) {
+      for (const item of order.items) {
+        if (item.productId) {
+          await returnProductQty(tx, item.productId, item.quantity);
+        }
+      }
     }
 
     if (!order.confirmedAt) {
@@ -927,6 +991,71 @@ export async function getOrderById(orderId: string): Promise<OrderWithRelations>
  * Pesanan yang sudah dikonfirmasi langsung mengonsumsi stok dan menambah HPP; yang belum, mereservasi seperti pesanan baru.
  * Total dihitung ulang dari subtotal baru dengan diskon pesanan dan tarif toko saat ini.
  */
+type StockOrder = { id: string; tenantId: string; storeId: string; orderNo: string; confirmedAt: Date | null };
+
+// Pakai stok untuk item baru: pesanan terkonfirmasi langsung memotong stok, yang belum hanya mereservasi.
+// Mengembalikan HPP bahan yang terpakai (0 bila belum dikonfirmasi).
+async function takeOrderStock(
+  tx: Prisma.TransactionClient,
+  order: StockOrder,
+  needs: IngredientNeeds,
+  reason: string,
+  actor: { id?: string; name: string },
+): Promise<number> {
+  const confirmed = Boolean(order.confirmedAt);
+  let hpp = 0;
+
+  for (const [ingredientId, quantity] of Object.entries(needs)) {
+    if (quantity <= 0) {
+      continue;
+    }
+
+    const ingredient = await tx.ingredient.update({
+      where: { id: ingredientId },
+      data: confirmed
+        ? { currentStock: { decrement: quantity } }
+        : { reservedStock: { increment: quantity } },
+    });
+
+    await tx.stockMovement.create({
+      data: {
+        tenantId: order.tenantId,
+        storeId: order.storeId,
+        ingredientId,
+        orderId: order.id,
+        type: confirmed ? 'CONSUMPTION' : 'RESERVE',
+        quantity: confirmed ? -quantity : quantity,
+        isPhysical: confirmed,
+        reference: order.orderNo,
+        reason,
+        actorStaffId: actor.id ?? null,
+        actorName: actor.name,
+      },
+    });
+
+    await tx.orderIngredient.upsert({
+      where: { orderId_ingredientId: { orderId: order.id, ingredientId } },
+      update: confirmed
+        ? { consumedQuantity: { increment: quantity } }
+        : { reservedQuantity: { increment: quantity } },
+      create: {
+        tenantId: order.tenantId,
+        orderId: order.id,
+        ingredientId,
+        reservedQuantity: confirmed ? 0 : quantity,
+        consumedQuantity: confirmed ? quantity : 0,
+        status: confirmed ? 'CONSUMED' : 'RESERVED',
+      },
+    });
+
+    if (confirmed) {
+      hpp += quantity * numberValue(ingredient.costPerBaseUnit);
+    }
+  }
+
+  return hpp;
+}
+
 export async function addOrderItems(params: {
   store: StoreWithConfig;
   orderId: string;
@@ -934,6 +1063,7 @@ export async function addOrderItems(params: {
   actor: { id?: string; name: string };
 }): Promise<OrderWithRelations> {
   const settings = assertSettings(params.store);
+  assertOutletOpen(params.store);
   const entitlements = await getEntitlements(params.store.tenantId);
   const stockTracking = entitlements.features.inv;
   if (params.lines.some((line) => line.modifierIds.length > 0)) {
@@ -957,6 +1087,9 @@ export async function addOrderItems(params: {
 
     // Item tambahan dipesan lewat kasir, jadi publikasi produk dicek untuk kanal POS.
     const prepared = await prepareLines(tx, params.store, 'POS', params.lines, stockTracking);
+    if (!stockTracking) {
+      await takeProductQty(tx, prepared);
+    }
 
     let needs: IngredientNeeds = {};
     for (const line of prepared) {
@@ -965,55 +1098,7 @@ export async function addOrderItems(params: {
     await checkAndLockStock(tx, params.store, needs);
 
     const confirmed = Boolean(order.confirmedAt);
-    let addedHpp = 0;
-
-    for (const [ingredientId, quantity] of Object.entries(needs)) {
-      if (quantity <= 0) {
-        continue;
-      }
-
-      const ingredient = await tx.ingredient.update({
-        where: { id: ingredientId },
-        data: confirmed
-          ? { currentStock: { decrement: quantity } }
-          : { reservedStock: { increment: quantity } },
-      });
-
-      await tx.stockMovement.create({
-        data: {
-          tenantId: order.tenantId,
-          storeId: order.storeId,
-          ingredientId,
-          orderId: order.id,
-          type: confirmed ? 'CONSUMPTION' : 'RESERVE',
-          quantity: confirmed ? -quantity : quantity,
-          isPhysical: confirmed,
-          reference: order.orderNo,
-          reason: 'Tambahan pesanan',
-          actorStaffId: params.actor.id ?? null,
-          actorName: params.actor.name,
-        },
-      });
-
-      await tx.orderIngredient.upsert({
-        where: { orderId_ingredientId: { orderId: order.id, ingredientId } },
-        update: confirmed
-          ? { consumedQuantity: { increment: quantity } }
-          : { reservedQuantity: { increment: quantity } },
-        create: {
-          tenantId: order.tenantId,
-          orderId: order.id,
-          ingredientId,
-          reservedQuantity: confirmed ? 0 : quantity,
-          consumedQuantity: confirmed ? quantity : 0,
-          status: confirmed ? 'CONSUMED' : 'RESERVED',
-        },
-      });
-
-      if (confirmed) {
-        addedHpp += quantity * numberValue(ingredient.costPerBaseUnit);
-      }
-    }
+    let addedHpp = await takeOrderStock(tx, order, needs, 'Tambahan pesanan', params.actor);
 
     const productCosts = new Map(
       (
@@ -1097,5 +1182,251 @@ export async function addOrderItems(params: {
     });
 
     return loadOrderById(tx, order.id);
+  });
+}
+
+export interface UpdateOrderItemResult {
+  order: OrderWithRelations;
+  refundAmount: number;
+}
+
+// Ubah jumlah/catatan item, atau hapus item (quantity 0). Stok item yang dikurangi selalu dikembalikan.
+// Pesanan lunas hanya boleh dikurangi; selisih total dicatat sebagai refund sebagian ke metode bayar asal.
+export async function updateOrderItem(params: {
+  store: StoreWithConfig;
+  orderId: string;
+  itemId: string;
+  quantity: number;
+  note: string;
+  reason: string;
+  canRefund: boolean;
+  actor: { id?: string; name: string };
+}): Promise<UpdateOrderItemResult> {
+  const settings = assertSettings(params.store);
+  const entitlements = await getEntitlements(params.store.tenantId);
+  const stockTracking = entitlements.features.inv;
+
+  return withSerializableRetry(async (tx) => {
+    const order = await tx.order.findUnique({
+      where: { id: params.orderId },
+      include: { items: { include: { modifiers: true } }, ingredientLines: true },
+    });
+    if (!order) {
+      throw notFound('Pesanan tidak ditemukan.');
+    }
+    if (order.status === 'CANCELLED') {
+      throw invalidOrderState('Pesanan sudah dibatalkan.');
+    }
+    if (order.paymentStatus !== 'UNPAID' && order.paymentStatus !== 'PAID') {
+      throw invalidOrderState('Item pesanan ini tidak dapat diubah.');
+    }
+    const paid = order.paymentStatus === 'PAID';
+
+    const item = order.items.find((candidate) => candidate.id === params.itemId);
+    if (!item) {
+      throw notFound('Item pesanan tidak ditemukan.');
+    }
+    if (params.quantity === 0 && order.items.length === 1) {
+      throw invalidOrderState(
+        paid
+          ? 'Item terakhir tidak dapat dihapus. Gunakan refund pesanan.'
+          : 'Item terakhir tidak dapat dihapus. Batalkan pesanan.',
+      );
+    }
+
+    const delta = params.quantity - item.quantity;
+    if (paid && delta > 0) {
+      throw invalidOrderState('Pesanan yang sudah dibayar hanya dapat dikurangi.');
+    }
+    if (delta === 0 && params.note === item.note) {
+      throw badRequest('Tidak ada perubahan.');
+    }
+
+    const confirmed = Boolean(order.confirmedAt);
+    const modifierIds = item.modifiers.flatMap((modifier) => (modifier.modifierId ? [modifier.modifierId] : []));
+    let hppChange = 0;
+
+    if (delta > 0) {
+      assertOutletOpen(params.store);
+      if (!item.productId) {
+        throw conflict('Produk item ini sudah dihapus, jumlahnya tidak dapat ditambah.');
+      }
+      const [line] = await prepareLines(
+        tx,
+        params.store,
+        'POS',
+        [{ productId: item.productId, quantity: delta, modifierIds, note: item.note }],
+        stockTracking,
+      );
+      if (!line) {
+        throw notFound('Produk tidak ditemukan.');
+      }
+      if (!stockTracking) {
+        await takeProductQty(tx, [line]);
+      }
+      const needs = multiplyNeeds(line.needs, delta);
+      await checkAndLockStock(tx, params.store, needs);
+      hppChange += await takeOrderStock(tx, order, needs, `Ubah item: ${params.reason}`, params.actor);
+      const product = await tx.product.findUnique({
+        where: { id: item.productId },
+        select: { isTracked: true, costPrice: true },
+      });
+      if (confirmed && product && !(Object.keys(line.needs).length > 0 && product.isTracked)) {
+        hppChange += delta * (product.costPrice ?? 0);
+      }
+    }
+
+    if (delta < 0) {
+      const returned = -delta;
+      if (!stockTracking && item.productId) {
+        await returnProductQty(tx, item.productId, returned);
+      }
+      const product = item.productId
+        ? await tx.product.findUnique({ where: { id: item.productId }, include: productInclude })
+        : null;
+      let unitNeeds: IngredientNeeds = {};
+      if (product && stockTracking && product.isTracked) {
+        const effects = product.productModifiers
+          .filter(({ modifier }) => modifierIds.includes(modifier.id))
+          .flatMap(({ modifier }) =>
+            modifier.effects.map((effect) => ({
+              mode: effect.mode,
+              ingredientId: effect.ingredientId,
+              quantity: numberValue(effect.quantity),
+              ...(effect.replacesIngredientId ? { replacesIngredientId: effect.replacesIngredientId } : {}),
+            })),
+          );
+        unitNeeds = computeIngredientNeeds(
+          product.recipeItems.map((recipe) => ({
+            ingredientId: recipe.ingredientId,
+            quantity: numberValue(recipe.quantity),
+          })),
+          effects,
+        );
+      }
+
+      // shortcut: memakai resep produk saat ini, dibatasi jumlah yang benar-benar dicatat di pesanan.
+      for (const [ingredientId, perUnit] of Object.entries(multiplyNeeds(unitNeeds, returned))) {
+        const line = order.ingredientLines.find((candidate) => candidate.ingredientId === ingredientId);
+        if (!line) {
+          continue;
+        }
+        const held = numberValue(confirmed ? line.consumedQuantity : line.reservedQuantity);
+        const quantity = Math.min(perUnit, held);
+        if (quantity <= 0) {
+          continue;
+        }
+
+        const ingredient = await tx.ingredient.update({
+          where: { id: ingredientId },
+          data: confirmed
+            ? { currentStock: { increment: quantity } }
+            : { reservedStock: { decrement: quantity } },
+        });
+        await tx.stockMovement.create({
+          data: {
+            tenantId: order.tenantId,
+            storeId: order.storeId,
+            ingredientId,
+            orderId: order.id,
+            type: confirmed ? 'REVERSAL' : 'RELEASE',
+            quantity,
+            isPhysical: confirmed,
+            reference: order.orderNo,
+            reason: `${params.quantity === 0 ? 'Hapus' : 'Kurangi'} item: ${params.reason}`.slice(0, 200),
+            actorStaffId: params.actor.id ?? null,
+            actorName: params.actor.name,
+          },
+        });
+        await tx.orderIngredient.update({
+          where: { id: line.id },
+          data: confirmed
+            ? { consumedQuantity: { decrement: quantity } }
+            : { reservedQuantity: { decrement: quantity } },
+        });
+        if (confirmed) {
+          hppChange -= quantity * numberValue(ingredient.costPerBaseUnit);
+        }
+      }
+
+      const recipeUsed = Object.keys(unitNeeds).length > 0;
+      if (confirmed && product && !(recipeUsed && product.isTracked)) {
+        hppChange -= returned * (product.costPrice ?? 0);
+      }
+    }
+
+    const unitPrice = numberValue(item.unitPrice);
+    if (params.quantity === 0) {
+      await tx.orderItem.delete({ where: { id: item.id } });
+    } else {
+      await tx.orderItem.update({
+        where: { id: item.id },
+        data: { quantity: params.quantity, note: params.note, lineTotal: unitPrice * params.quantity },
+      });
+    }
+
+    const totals = computeOrderTotals({
+      subtotal: numberValue(order.subtotal) + delta * unitPrice,
+      discountPercent: numberValue(order.discountPercent),
+      serviceRate: numberValue(settings.serviceRate),
+      taxRate: numberValue(settings.taxRate),
+      rounding: settings.rounding,
+    });
+    const refundAmount = paid ? Math.max(0, numberValue(order.total) - totals.total) : 0;
+    if (refundAmount > 0 && !params.canRefund) {
+      throw forbidden('Mengurangi item pesanan lunas butuh izin refund.');
+    }
+
+    // Sama dengan tambah pesanan: item yang bertambah dibuka lagi di dapur.
+    const nextStatus =
+      delta > 0 && (order.status === 'READY' || order.status === 'COMPLETED') ? 'CONFIRMED' : order.status;
+
+    await tx.order.update({
+      where: { id: order.id },
+      data: {
+        subtotal: totals.subtotal,
+        discountAmount: totals.discountAmount,
+        serviceAmount: totals.serviceAmount,
+        taxAmount: totals.taxAmount,
+        roundingAmount: totals.roundingAmount,
+        total: totals.total,
+        status: nextStatus,
+        hppAmount: Math.max(0, numberValue(order.hppAmount) + hppChange),
+      },
+    });
+
+    if (refundAmount > 0) {
+      await tx.payment.create({
+        data: {
+          tenantId: order.tenantId,
+          orderId: order.id,
+          method: order.paymentMethod ?? 'CASH',
+          amount: refundAmount,
+          status: 'REFUNDED',
+          reference: `Refund sebagian ${order.orderNo}: ${params.reason}`.slice(0, 120),
+          paidAt: new Date(),
+        },
+      });
+    }
+
+    const change =
+      params.quantity === 0
+        ? `Hapus item ${item.quantity}× ${item.nameSnapshot}`
+        : delta === 0
+          ? `Ubah catatan ${item.nameSnapshot}`
+          : `Ubah item ${item.nameSnapshot} ${item.quantity}× → ${params.quantity}×`;
+    await tx.orderStatusHistory.create({
+      data: {
+        tenantId: order.tenantId,
+        orderId: order.id,
+        fromStatus: order.status,
+        toStatus: nextStatus,
+        actorStaffId: params.actor.id ?? null,
+        actorName: params.actor.name,
+        note: `${change}: ${params.reason}`.slice(0, 200),
+      },
+    });
+
+    return { order: await loadOrderById(tx, order.id), refundAmount };
   });
 }

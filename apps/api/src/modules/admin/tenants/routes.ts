@@ -6,7 +6,9 @@ import { getEnv } from '../../../env';
 import { createTenant, normalizeTenantSlug, assertTenantSlug } from '../../../lib/tenant-provisioning';
 import {
   changeTenantPlanSchema,
+  DEFAULT_STORE_PROFILE,
   createTenantSchema,
+  deleteTenantSchema,
   extendTenantSchema,
   tenantIdParamSchema,
   tenantListQuerySchema,
@@ -17,6 +19,7 @@ import {
 } from '@pos/shared';
 
 import { writeAdminAudit } from '../../../lib/admin-audit';
+import { deleteTenants } from '../../../lib/delete-tenant';
 import {
   assertPlanDowngradeAllowed,
   clearEntitlementsCache,
@@ -179,10 +182,69 @@ export async function adminTenantRoutes(app: AppInstance): Promise<void> {
         getEntitlements(tenant.id),
       ]);
 
+      const [owner, store] = await Promise.all([
+        prisma.staff.findFirst({
+          where: { tenantId: tenant.id, role: 'OWNER' },
+          orderBy: { createdAt: 'asc' },
+          select: { id: true, email: true },
+        }),
+        prisma.store.findFirst({
+          where: { tenantId: tenant.id },
+          orderBy: { createdAt: 'asc' },
+          select: { email: true, address: true },
+        }),
+      ]);
+      const link = owner
+        ? await prisma.staffIdentity.findUnique({ where: { staffId: owner.id }, select: { identityId: true } })
+        : null;
+      const identity = link
+        ? await prisma.accountIdentity.findUnique({ where: { id: link.identityId }, select: { email: true } })
+        : null;
+      // Profil toko baru berisi contoh bawaan; itu bukan kontak tenant.
+      const own = (value: string | null | undefined, fallback: string) =>
+        value && value !== fallback ? value : null;
+
       return success({
         tenant: await toTenantSummary(tenant, usage),
         entitlements,
+        contact: {
+          email:
+            identity?.email ?? owner?.email ?? own(store?.email, DEFAULT_STORE_PROFILE.email),
+          address: own(store?.address, DEFAULT_STORE_PROFILE.address),
+        },
       });
+    },
+  );
+
+  app.delete(
+    '/admin/tenants/:id',
+    {
+      preHandler: [app.requireAdminRole(['ADMIN'])],
+      schema: {
+        tags: ['Admin'],
+        summary: 'Hapus tenant beserta seluruh datanya (permanen)',
+        security: [{ bearerAuth: [] }],
+        params: tenantIdParamSchema,
+        body: deleteTenantSchema,
+      },
+    },
+    async (request) => {
+      const tenant = await loadTenant(request.params.id);
+      if (request.body.confirmSlug !== tenant.slug) {
+        throw badRequest('Slug konfirmasi tidak cocok.');
+      }
+
+      await deleteTenants({ id: tenant.id });
+      // Log tetap ada setelah tenant terhapus (relasi audit SetNull), jadi ditulis tanpa tenantId.
+      await writeAdminAudit({
+        actor: request.admin,
+        action: `Menghapus tenant ${tenant.name} (${tenant.slug})`,
+        entityType: 'tenant',
+        entityId: tenant.id,
+        before: { name: tenant.name, slug: tenant.slug, status: tenant.status },
+      });
+      clearEntitlementsCache(tenant.id);
+      return success({ id: tenant.id });
     },
   );
 

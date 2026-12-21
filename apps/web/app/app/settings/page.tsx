@@ -130,6 +130,7 @@ const emptySettings: SettingsDraft = {
     QRIS: true,
     CARD: true,
     UNPAID: true,
+    COMPLIMENT: false,
   },
 };
 
@@ -427,6 +428,9 @@ export default function SettingsPage() {
           ...(payload.webEnabled !== undefined ? { webEnabled: payload.webEnabled } : {}),
           ...(payload.qrEnabled !== undefined ? { qrEnabled: payload.qrEnabled } : {}),
           ...(payload.hoursEnabled !== undefined ? { hoursEnabled: payload.hoursEnabled } : {}),
+          ...(payload.paymentMethods !== undefined
+            ? { paymentMethods: payload.paymentMethods }
+            : {}),
         },
       }),
     onSuccess: () => {

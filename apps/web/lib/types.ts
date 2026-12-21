@@ -55,6 +55,7 @@ export interface StoreSettings {
   webEnabled: boolean;
   qrEnabled: boolean;
   hoursEnabled: boolean;
+  outletClosed: boolean;
   paymentMethods: Record<PaymentMethod, boolean>;
 }
 
@@ -239,6 +240,7 @@ export interface ProductDto {
   isActive: boolean;
   /** HPP manual (Rupiah bulat), null = belum diisi. */
   costPrice: number | null;
+  stockQty: number | null;
   publishedChannels: Record<ProductChannel, boolean>;
   recipe: ProductRecipeLine[];
   modifiers: ModifierDto[];
@@ -1016,6 +1018,26 @@ export interface SalesByChannelRow {
 export interface TopProductRow {
   name: string;
   quantity: number;
+}
+
+export interface DailyClosing {
+  date: string;
+  totalAmount: number;
+  transactions: number;
+  unpaidCount: number;
+  firstOrderAt: string | null;
+  items: number;
+  adjustment: number;
+  methods: Array<{ method: 'QRIS' | 'CASH' | 'CARD' | 'COMPLIMENT'; label: string; amount: number; items: number; transactions: number }>;
+  rows: Array<{
+    name: string;
+    category: string;
+    unitPrice: number;
+    imageUrl: string;
+    quantity: number;
+    subtotal: number;
+    cells: Record<'QRIS' | 'CASH' | 'CARD' | 'COMPLIMENT', { amount: number; quantity: number }>;
+  }>;
 }
 
 export interface WasteRow {

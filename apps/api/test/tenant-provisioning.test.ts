@@ -350,4 +350,33 @@ describe.runIf(dbAvailable)('provisioning tenant baru', () => {
     expect(await prismaAdmin.tenant.findUnique({ where: { slug } })).toBeNull();
     expect(await prismaAdmin.store.count({ where: { slug } })).toBe(0);
   });
+  it('detail tenant membawa email + alamat; hapus tenant butuh slug yang cocok lalu menghapus semua datanya', async () => {
+    const email = `admin-owner-hapus-${Date.now()}@example.com`;
+    const headers = { host: 'admin.localhost', authorization: `Bearer ${adminToken}` };
+    const created = await app.inject({
+      method: 'POST',
+      url: '/api/v1/admin/tenants',
+      headers,
+      payload: { name: `Hapus Saya ${Date.now()}`, ownerName: 'Pemilik Hapus', ownerEmail: email, planId, trialDays: 14 },
+    });
+    const { id, slug } = created.json().data as { id: string; slug: string };
+    createdTenantIds.push(id);
+    await prismaAdmin.store.updateMany({ where: { tenantId: id }, data: { address: 'Jl. Uji No. 1' } });
+
+    const detail = await app.inject({ method: 'GET', url: `/api/v1/admin/tenants/${id}`, headers });
+    expect(detail.json().data.contact).toEqual({ email, address: 'Jl. Uji No. 1' });
+
+    const wrong = await app.inject({ method: 'DELETE', url: `/api/v1/admin/tenants/${id}`, headers, payload: { confirmSlug: 'bukan-slug' } });
+    expect(wrong.statusCode).toBe(400);
+    expect(await prismaAdmin.tenant.count({ where: { id } })).toBe(1);
+
+    const removed = await app.inject({ method: 'DELETE', url: `/api/v1/admin/tenants/${id}`, headers, payload: { confirmSlug: slug } });
+    expect(removed.statusCode).toBe(200);
+    expect(await prismaAdmin.tenant.count({ where: { id } })).toBe(0);
+    expect(await prismaAdmin.store.count({ where: { tenantId: id } })).toBe(0);
+    expect(await prismaAdmin.staff.count({ where: { tenantId: id } })).toBe(0);
+    expect(await prismaAdmin.adminAuditLog.count({ where: { entityId: id, action: { startsWith: 'Menghapus tenant' } } })).toBe(1);
+    const again = await app.inject({ method: 'DELETE', url: `/api/v1/admin/tenants/${id}`, headers, payload: { confirmSlug: slug } });
+    expect(again.statusCode).toBe(404);
+  });
 });

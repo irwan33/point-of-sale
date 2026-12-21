@@ -306,7 +306,7 @@ export function StaffShell({ children }: { children: ReactNode }) {
         <main
           className={cn(
             'flex min-h-0 flex-1 flex-col',
-            cashier ? 'bg-canvas px-4 pb-3 pt-2' : cn('p-3 sm:p-5 lg:p-6', (isPos || ['/app/home', '/app/orders', '/app/tables'].includes(pathname)) && 'bg-canvas'),
+            cashier ? 'bg-canvas px-4 pb-3 pt-2' : cn('p-3 sm:p-5 lg:p-6', (isPos || ['/app/home', '/app/orders', '/app/tables', '/app/reports'].includes(pathname)) && 'bg-canvas'),
             isPos ? 'overflow-hidden' : 'overflow-y-auto',
           )}
         >

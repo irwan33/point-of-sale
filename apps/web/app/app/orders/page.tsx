@@ -17,10 +17,11 @@ import { Button, EmptyState, ErrorState, LoadingState, Modal, cn, useToast } fro
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
+import { useAuth } from '@/components/providers/auth-provider';
 import { OrderDetailModal } from '@/components/staff/order-detail-modal';
 import { ReceiptView } from '@/components/staff/receipt-view';
 import { apiFetch, buildQuery, getApiErrorMessage } from '@/lib/api';
-import type { OrderDto, OrderSummaryDto, ReceiptResponse } from '@/lib/types';
+import type { OrderDto, OrderItemDto, OrderSummaryDto, ReceiptResponse } from '@/lib/types';
 import { useIsPhone } from '@/lib/use-phone';
 
 type ChannelFilter = '' | OrderChannel;
@@ -316,6 +317,7 @@ function OrderPanel({ orderNo, onChanged }: { orderNo: string; onChanged: () => 
   const [choosingMethod, setChoosingMethod] = useState(false);
   const [showReceipt, setShowReceipt] = useState(false);
   const [showMore, setShowMore] = useState(false);
+  const [editingItem, setEditingItem] = useState<OrderItemDto | null>(null);
 
   const orderQuery = useQuery({
     queryKey: ['order', orderNo],
@@ -386,6 +388,8 @@ function OrderPanel({ orderNo, onChanged }: { orderNo: string; onChanged: () => 
   const short = statusPill(order);
   const unpaid = order.paymentStatus !== 'PAID' && order.status !== 'CANCELLED';
   const firstTime = order.items[0]?.createdAt;
+  const itemsEditable =
+    order.status !== 'CANCELLED' && (order.paymentStatus === 'UNPAID' || order.paymentStatus === 'PAID');
 
   return (
     <div>
@@ -411,8 +415,8 @@ function OrderPanel({ orderNo, onChanged }: { orderNo: string; onChanged: () => 
           if (item.note) extra.push(item.note);
           // Item yang dibuat sama dengan item pertama dianggap pesanan awal; sisanya tambahan.
           const round = item.createdAt === firstTime ? 'Pesanan Awal' : 'Tambahan';
-          return (
-            <li key={item.id} className="flex items-center gap-3 rounded-lg bg-soft px-3 py-2.5">
+          const content = (
+            <>
               <span className="w-7 shrink-0 font-mono text-[13px] text-ink">{item.quantity}x</span>
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[14px] text-ink">{item.name}</p>
@@ -423,6 +427,22 @@ function OrderPanel({ orderNo, onChanged }: { orderNo: string; onChanged: () => 
               <span className="shrink-0 font-mono text-[12px] font-semibold text-ink">
                 {formatIDR(item.lineTotal)}
               </span>
+            </>
+          );
+          return (
+            <li key={item.id}>
+              {itemsEditable ? (
+                <button
+                  type="button"
+                  onClick={() => setEditingItem(item)}
+                  aria-label={`Ubah item ${item.name}`}
+                  className="flex w-full items-center gap-3 rounded-lg bg-soft px-3 py-2.5 text-left transition hover:bg-[#ececea]"
+                >
+                  {content}
+                </button>
+              ) : (
+                <div className="flex items-center gap-3 rounded-lg bg-soft px-3 py-2.5">{content}</div>
+              )}
             </li>
           );
         })}
@@ -540,6 +560,16 @@ function OrderPanel({ orderNo, onChanged }: { orderNo: string; onChanged: () => 
         Aksi lain (batal, refund, riwayat)
       </button>
 
+      <ItemEditModal
+        order={order}
+        item={editingItem}
+        onClose={() => setEditingItem(null)}
+        onSaved={() => {
+          setEditingItem(null);
+          refresh();
+        }}
+      />
+
       <OrderDetailModal
         orderNo={showMore ? orderNo : null}
         open={showMore}
@@ -570,5 +600,145 @@ function OrderPanel({ orderNo, onChanged }: { orderNo: string; onChanged: () => 
         {receiptQuery.data && <ReceiptView data={receiptQuery.data} />}
       </Modal>
     </div>
+  );
+}
+
+/** Popup saat item di Rincian Item ditekan: ubah jumlah/catatan atau hapus, dengan alasan wajib. */
+function ItemEditModal({
+  order,
+  item,
+  onClose,
+  onSaved,
+}: {
+  order: OrderDto;
+  item: OrderItemDto | null;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const { toast } = useToast();
+  const { staff } = useAuth();
+  const [quantity, setQuantity] = useState(1);
+  const [note, setNote] = useState('');
+  const [reason, setReason] = useState('');
+
+  useEffect(() => {
+    if (item) {
+      setQuantity(item.quantity);
+      setNote(item.note);
+      setReason('');
+    }
+  }, [item]);
+
+  const paid = order.paymentStatus === 'PAID';
+  const canRefund = Boolean(staff?.permissions.includes('refund_order'));
+  const methodLabel = order.paymentMethodLabel ?? 'Tunai';
+
+  const mutation = useMutation({
+    mutationFn: (nextQuantity: number) =>
+      apiFetch<OrderDto>(`/orders/${order.orderNo}/items/${item?.id ?? ''}`, {
+        method: 'PATCH',
+        body: { quantity: nextQuantity, note: note.trim(), reason: reason.trim() },
+      }),
+    onSuccess: (updated, nextQuantity) => {
+      const refund = paid ? order.total - updated.total : 0;
+      toast(
+        refund > 0
+          ? `Item diperbarui. Refund ${formatIDR(refund)} (${methodLabel}).`
+          : nextQuantity === 0
+            ? 'Item dihapus.'
+            : 'Item diperbarui.',
+        'success',
+      );
+      onSaved();
+    },
+    onError: (error) => toast(getApiErrorMessage(error), 'error'),
+  });
+
+  if (!item) return null;
+
+  const onlyItem = order.items.length === 1;
+  const changed = quantity !== item.quantity || note.trim() !== item.note;
+  const ready = reason.trim().length > 0 && !mutation.isPending;
+  const needsRefundRight = paid && !canRefund;
+
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      size="sm"
+      title={item.name}
+      description={`${formatIDR(item.unitPrice)} / item`}
+      footer={
+        <>
+          <Button
+            variant="ghost"
+            className="flex-1 text-out"
+            disabled={!ready || onlyItem || needsRefundRight}
+            onClick={() => mutation.mutate(0)}
+          >
+            Hapus item
+          </Button>
+          <Button
+            variant="dark"
+            className="flex-1"
+            disabled={!ready || !changed || quantity < 1 || (needsRefundRight && quantity < item.quantity)}
+            onClick={() => mutation.mutate(quantity)}
+          >
+            Simpan
+          </Button>
+        </>
+      }
+    >
+      <div className="flex items-center justify-between rounded-lg bg-soft px-3 py-2.5">
+        <span className="text-[13px] text-muted">Jumlah</span>
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => setQuantity((value) => Math.max(1, value - 1))}
+            disabled={quantity <= 1}
+            aria-label={`Kurangi jumlah ${item.name}`}
+            className="flex h-9 w-9 items-center justify-center rounded-full bg-surface text-[18px] text-ink shadow-sm disabled:opacity-40"
+          >
+            −
+          </button>
+          <span className="w-6 text-center text-[15px] font-semibold" aria-label={`Jumlah ${item.name}`}>
+            {quantity}
+          </span>
+          <button
+            type="button"
+            onClick={() => setQuantity((value) => Math.min(999, value + 1))}
+            disabled={paid && quantity >= item.quantity}
+            aria-label={`Tambah jumlah ${item.name}`}
+            className="flex h-9 w-9 items-center justify-center rounded-full bg-[#e6e6e3] text-[18px] text-ink disabled:opacity-40"
+          >
+            +
+          </button>
+        </div>
+      </div>
+      <input
+        value={note}
+        onChange={(event) => setNote(event.target.value)}
+        maxLength={120}
+        placeholder="Catatan item (opsional)"
+        aria-label="Catatan item"
+        className="mt-2 h-10 w-full rounded-lg bg-soft px-3 text-[14px] text-ink outline-none placeholder:text-muted"
+      />
+      <input
+        value={reason}
+        onChange={(event) => setReason(event.target.value)}
+        maxLength={160}
+        placeholder="Alasan perubahan (wajib)"
+        aria-label="Alasan perubahan item"
+        className="mt-2 h-10 w-full rounded-lg bg-soft px-3 text-[14px] text-ink outline-none placeholder:text-muted"
+      />
+      <p className="mt-2 text-[11px] text-muted">
+        Stok bahan dari item yang dikurangi atau dihapus dikembalikan.
+        {paid && ` Pesanan sudah lunas: jumlah hanya bisa dikurangi dan selisih total direfund ke ${methodLabel}.`}
+        {onlyItem && ' Item terakhir tidak bisa dihapus; gunakan batal atau refund pesanan.'}
+      </p>
+      {needsRefundRight && (
+        <p className="mt-1 text-[11px] text-out">Mengurangi item pesanan lunas butuh izin refund.</p>
+      )}
+    </Modal>
   );
 }

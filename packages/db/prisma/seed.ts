@@ -933,7 +933,10 @@ async function main(): Promise<void> {
         await tx.ownerEquityEntry.create({
           data: {
             tenantId,
-            date: new Date(),
+            // Kolom DATE: pakai tanggal lokal toko (WIB), bukan tanggal UTC, agar searah dengan mutasi OPENING_BALANCE.
+            date: new Date(
+              `${new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date())}T00:00:00.000Z`,
+            ),
             type: 'SETORAN_PERSEDIAAN_AWAL',
             amount: openingInventoryValue,
             paymentMethod: 'LAINNYA',

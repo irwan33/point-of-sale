@@ -31,7 +31,7 @@ describe('BASIC: HPP manual, BELANJA_BAHAN, Laba Rugi dan Arus Kas', () => {
 
   it('hppAmount = qty x cost_price saat konfirmasi dan tidak berubah saat HPP produk diubah', async () => {
     const shop = await basicShop();
-    const product = await shop.call('POST', '/products', { categoryId: shop.categoryId, name: 'Kopi susu', price: 18_000, costPrice: 6_000 });
+    const product = await shop.call('POST', '/products', { categoryId: shop.categoryId, name: 'Kopi susu', price: 18_000, costPrice: 6_000, stockQty: 100 });
     expect(product.status).toBe(200);
     expect(product.data.costPrice).toBe(6_000);
     const order = await shop.sell(product.data.id, 2);
@@ -46,7 +46,7 @@ describe('BASIC: HPP manual, BELANJA_BAHAN, Laba Rugi dan Arus Kas', () => {
 
   it('produk tanpa HPP: hppAmount 0 dan Laba Rugi memberi peringatan pesanan tanpa HPP', async () => {
     const shop = await basicShop();
-    const product = await shop.call('POST', '/products', { categoryId: shop.categoryId, name: 'Roti', price: 10_000 });
+    const product = await shop.call('POST', '/products', { categoryId: shop.categoryId, name: 'Roti', price: 10_000, stockQty: 100 });
     expect(product.data.costPrice).toBeNull();
     expect(Number((await shop.sell(product.data.id, 1)).hppAmount)).toBe(0);
     const report = await shop.call('GET', '/reports/financial');
@@ -55,7 +55,7 @@ describe('BASIC: HPP manual, BELANJA_BAHAN, Laba Rugi dan Arus Kas', () => {
 
   it('BELANJA_BAHAN masuk Arus Kas, tidak masuk Laba Rugi; tanpa Neraca dan tanpa saldo kas awal/akhir', async () => {
     const shop = await basicShop();
-    const product = await shop.call('POST', '/products', { categoryId: shop.categoryId, name: 'Teh', price: 20_000, costPrice: 5_000 });
+    const product = await shop.call('POST', '/products', { categoryId: shop.categoryId, name: 'Teh', price: 20_000, costPrice: 5_000, stockQty: 100 });
     await shop.sell(product.data.id, 10);
     const today = (await shop.call('GET', '/reports/financial')).data.meta.to as string;
     expect((await shop.call('POST', '/expenses', { date: today, category: 'BELANJA_BAHAN', amount: 40_000, paymentMethod: 'CASH' })).status).toBe(200);

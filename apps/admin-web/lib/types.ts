@@ -51,4 +51,5 @@ export interface AdminDashboard {
 export interface TenantDetailResponse {
   tenant: TenantSummary;
   entitlements: Entitlements;
+  contact: { email: string | null; address: string | null };
 }

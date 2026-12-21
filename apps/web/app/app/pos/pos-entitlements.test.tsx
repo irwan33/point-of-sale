@@ -236,6 +236,131 @@ describe('POS dan entitlement', () => {
     expect(screen.getByLabelText('Jumlah Cafe Latte')).toHaveTextContent('2');
     fireEvent.click(screen.getByRole('button', { name: 'Kurangi jumlah Cafe Latte' }));
     expect(screen.getByLabelText('Jumlah Cafe Latte')).toHaveTextContent('1');
-    expect(dialog).toHaveTextContent(/Total pembayaran\s*Rp\s?28\.000/);
+    // Ringkasan total, diskon, dan catatan ada di popup pembayaran, bukan di lembar order.
+    expect(dialog).not.toHaveTextContent('Total pembayaran');
+    fireEvent.change(screen.getByLabelText('Tipe pesanan'), { target: { value: 'TAKEAWAY' } });
+    fireEvent.click(screen.getByRole('button', { name: /Lanjut (ke p|P)embayaran/ }));
+    const payment = await screen.findByRole('dialog', { name: 'Lanjut ke pembayaran' });
+    expect(payment).toHaveTextContent(/Total pembayaran\s*Rp\s?28\.000/);
+    expect(screen.getByLabelText('Diskon persen')).toBeInTheDocument();
+    expect(screen.getByLabelText('Catatan pesanan')).toBeInTheDocument();
+  });
+
+  it('online food: pilih platform ShopeeFood dan platform ikut terkirim saat konfirmasi order', async () => {
+    const product = {
+      id: 'p1',
+      name: 'Cafe Latte',
+      description: '',
+      imageUrl: '',
+      price: 28000,
+      isActive: true,
+      publishedChannels: { POS: true },
+      stockStatus: 'OK',
+      capacity: 34,
+      category: { name: 'Coffee' },
+      modifiers: [],
+    };
+    asPhone();
+    apiFetch.mockImplementation((path: string, init?: { method?: string }) => {
+      if (path === '/orders' && init?.method === 'POST') {
+        return Promise.resolve({ order: { orderNo: 'POS-1', total: 28000 }, duplicate: false });
+      }
+      if (path === '/store') return Promise.resolve(store);
+      if (path.startsWith('/products')) return Promise.resolve([product]);
+      if (path === '/entitlements') return Promise.resolve(entitlements(true));
+      return Promise.resolve([]);
+    });
+
+    renderPos();
+    fireEvent.click(await screen.findByRole('button', { name: 'Tambah Cafe Latte' }));
+    await openOrder();
+    expect(screen.queryByLabelText('Platform online')).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Tipe pesanan'), { target: { value: 'ONLINE' } });
+    fireEvent.change(screen.getByLabelText('Platform online'), { target: { value: 'SHOPEEFOOD' } });
+    expect(screen.getByRole('dialog', { name: 'Order detail' })).toHaveTextContent(
+      'Online Food · ShopeeFood',
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Lanjut (ke p|P)embayaran/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Konfirmasi order' }));
+
+    await waitFor(() =>
+      expect(apiFetch).toHaveBeenCalledWith(
+        '/orders',
+        expect.objectContaining({
+          method: 'POST',
+          body: expect.objectContaining({
+            type: 'ONLINE',
+            onlinePlatform: 'SHOPEEFOOD',
+            tableId: undefined,
+          }),
+        }),
+      ),
+    );
+  });
+
+  it('komplimen: hanya tampil bila aktif, total Rp0, alasan wajib dan ikut terkirim', async () => {
+    const product = {
+      id: 'p1',
+      name: 'Cafe Latte',
+      description: '',
+      imageUrl: '',
+      price: 28000,
+      isActive: true,
+      publishedChannels: { POS: true },
+      stockStatus: 'OK',
+      capacity: 34,
+      category: { name: 'Coffee' },
+      modifiers: [],
+    };
+    let currentStore: typeof store = store;
+    asPhone();
+    apiFetch.mockImplementation((path: string, init?: { method?: string }) => {
+      if (path === '/orders' && init?.method === 'POST') {
+        return Promise.resolve({ order: { orderNo: 'POS-2', total: 0 }, duplicate: false });
+      }
+      if (path === '/store') return Promise.resolve(currentStore);
+      if (path.startsWith('/products')) return Promise.resolve([product]);
+      if (path === '/entitlements') return Promise.resolve(entitlements(true));
+      return Promise.resolve([]);
+    });
+
+    const first = renderPos();
+    fireEvent.click(await screen.findByRole('button', { name: 'Tambah Cafe Latte' }));
+    await openOrder();
+    fireEvent.change(screen.getByLabelText('Tipe pesanan'), { target: { value: 'TAKEAWAY' } });
+    fireEvent.click(screen.getByRole('button', { name: /Lanjut (ke p|P)embayaran/ }));
+    await screen.findByRole('dialog', { name: 'Lanjut ke pembayaran' });
+    expect(screen.queryByRole('button', { name: 'Komplimen' })).not.toBeInTheDocument();
+    first.unmount();
+
+    currentStore = {
+      ...store,
+      settings: { paymentMethods: { ...store.settings.paymentMethods, COMPLIMENT: true } },
+    } as typeof store;
+    renderPos();
+    fireEvent.click(await screen.findByRole('button', { name: 'Tambah Cafe Latte' }));
+    await openOrder();
+    fireEvent.change(screen.getByLabelText('Tipe pesanan'), { target: { value: 'TAKEAWAY' } });
+    fireEvent.click(screen.getByRole('button', { name: /Lanjut (ke p|P)embayaran/ }));
+    const payment = await screen.findByRole('dialog', { name: 'Lanjut ke pembayaran' });
+    fireEvent.click(screen.getByRole('button', { name: 'Komplimen' }));
+    expect(payment).toHaveTextContent('Komplimen (100%)');
+    expect(payment).toHaveTextContent(/Total pembayaran\s*Rp0/);
+    expect(screen.getByRole('button', { name: 'Konfirmasi order' })).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('Alasan komplimen'), { target: { value: 'Tamu pemilik' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Konfirmasi order' }));
+
+    await waitFor(() =>
+      expect(apiFetch).toHaveBeenCalledWith(
+        '/orders',
+        expect.objectContaining({
+          method: 'POST',
+          body: expect.objectContaining({
+            paymentMethod: 'COMPLIMENT',
+            complimentReason: 'Tamu pemilik',
+          }),
+        }),
+      ),
+    );
   });
 });

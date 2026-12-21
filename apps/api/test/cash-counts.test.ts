@@ -189,6 +189,50 @@ describe.runIf(dbAvailable)('cash counts', () => {
     expect(restored).toBeCloseTo(system, 2);
   });
 
+  it('kas sistem memotong pembayaran di akhir hari WIB, bukan tengah malam UTC', async () => {
+    const store = await prismaAdmin.store.findFirstOrThrow({ where: { tenantId: KOPISORE } });
+    const key = `E2E-CASH-TZ-${Date.now()}`;
+    // 2025-06-15T18:00Z = 16 Juni 01:00 WIB: milik hari berikutnya, padahal tanggal UTC-nya masih 15 Juni.
+    const order = await prismaAdmin.order.create({
+      data: {
+        tenantId: KOPISORE,
+        storeId: store.id,
+        orderNo: key.slice(-32),
+        idempotencyKey: key,
+        channel: 'POS',
+        type: 'TAKEAWAY',
+        subtotal: 12_345,
+        total: 12_345,
+        payments: {
+          create: {
+            tenantId: KOPISORE,
+            method: 'CASH',
+            amount: 12_345,
+            status: 'PAID',
+            createdAt: new Date('2025-06-15T18:00:00.000Z'),
+          },
+        },
+      },
+    });
+    try {
+      const system = await cashNow();
+      const created = await request('OWNER', {
+        method: 'POST',
+        url: '/api/v1/cash-counts',
+        payload: {
+          date: dateString(new Date()),
+          source: 'LACI_KASIR',
+          countedAmount: system,
+          note: 'E2E-CASH-TZ',
+        },
+      });
+      expect(created.statusCode, created.body).toBe(200);
+      expect(created.json().data.difference).toBeCloseTo(0, 2);
+    } finally {
+      await prismaAdmin.order.delete({ where: { id: order.id } });
+    }
+  });
+
   it('selisih lebih membuat OtherIncome dan void mengembalikan kas', async () => {
     const system = await cashNow();
     const counted = system + 50_000;

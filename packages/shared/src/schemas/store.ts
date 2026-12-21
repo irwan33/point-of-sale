@@ -110,8 +110,11 @@ export const storeSettingsSchema = z.object({
     QRIS: z.boolean(),
     CARD: z.boolean(),
     UNPAID: z.boolean(),
+    COMPLIMENT: z.boolean().default(false),
   }),
 });
+
+export const outletStatusSchema = z.object({ open: z.boolean() });
 
 export const updateStoreSettingsSchema = storeSettingsSchema
   .partial()
