@@ -1060,10 +1060,19 @@ Menjawab K1-K7 (catatan 07b423c); keputusan lengkap dan daftar endpoint terbatas
 
 ## 2026-12-22 — QR meja membuka menu tanpa subdomain tenant (commit 8061fdb)
 
-- Branch `fix/qr-tenant-url` dari main 13497b5; belum di-push, belum di-deploy.
+- Branch `fix/qr-tenant-url` dari main 13497b5; di-push dan di-deploy 2026-12-22 (lihat entri deploy di bawah).
 - Masalah: QR meja berisi `PUBLIC_APP_URL/m/<token>` (produksi `https://ubykasir.com/m/<token>`). Di domain utama API tidak tahu tenantnya: `curl https://ubykasir.com/api/v1/public/menu?token=…` -> `{"success":false,"error":{"code":"NOT_FOUND","message":"Toko untuk tenant ini belum tersedia."}}`, sedangkan `https://kopisore.ubykasir.com/api/v1/public/menu?token=…` -> `success:true` dengan menu Kopi Sore.
 - Perbaikan: `buildTableUrl` memakai subdomain tenant dari konteks permintaan bila host `PUBLIC_APP_URL` sama dengan `BASE_DOMAIN` (port dan protokol tetap). Tanpa konteks tenant hasilnya tetap seperti dulu.
 - Tes baru `apps/api/test/table-url.test.ts` (2 tes; gagal lebih dulu, lalu lulus).
 - Gerbang: lint dan typecheck lulus, build root 6/6, api 384, web 179, shared 122, ui 5, admin-web 9.
 - Catatan: QR yang sudah dicetak dengan alamat lama tetap gagal sampai dicetak ulang dari Meja & QR (token sama, hanya alamatnya). Alternatif tanpa cetak ulang: domain utama mencari tenant dari token di `/m/<token>`; belum dibuat karena perlu keputusan pemilik.
-- Menunggu pemilik: izin push, merge, dan deploy produksi.
+- Menunggu pemilik: merge `fix/qr-tenant-url` ke main.
+
+## 2026-12-22 — Deploy produksi perbaikan URL QR meja (commit 8061fdb)
+
+- Atas izin pemilik: branch `fix/qr-tenant-url` di-push, lalu di-deploy. Belum di-merge ke main.
+- Tanpa migrasi dan tanpa perubahan lockfile. Paket `scripts/build-deploy.sh .env.production`: 35 MB, 0 file .env; `apps/api/dist/app-PDIGQN5I.js` berisi `buildTableUrl` baru dan dirujuk `server.js` di server. Langsung diekstrak lalu restart.
+- Setelah restart: /, /admin/login, kopisore /login, /app/pos, /m/<token>, /api/v1/public/store, /api/v1/public/menu?token=… semua 200. /masuk sempat 502 sesaat (aplikasi web masih menyala), lalu 200 pada percobaan berikutnya.
+- Bukti: Kelola QR di aplikasi (HP, akun Pemilik Kopi Sore) sekarang menampilkan `https://kopisore.ubykasir.com/m/fec5ebd2b2b11799d44eef0eb6e658a8` (sebelumnya `https://ubykasir.com/m/…`).
+- Belum dicek: pindai QR dengan kamera ponsel sungguhan.
+- Menunggu pemilik: QR yang sudah tercetak dengan alamat lama harus dicetak ulang dari Meja & QR (Cetak Semua QR); merge ke main.
