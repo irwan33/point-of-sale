@@ -55,6 +55,8 @@ export const createOrderSchema = z
     discountPercent: z.number().finite().min(0).max(MAX_DISCOUNT_PERCENT).default(0),
     paymentMethod: paymentMethodSchema.default('CASH'),
     complimentReason: z.string().trim().max(160).optional(),
+    // Jam penjualan di perangkat untuk pesanan kasir dari antrean offline (aplikasi mobile).
+    offlineAt: z.string().datetime({ offset: true }).optional(),
     lines: z.array(orderLineSchema).min(1, 'Keranjang tidak boleh kosong').max(100),
   })
   .superRefine((value, context) => {

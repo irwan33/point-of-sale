@@ -67,6 +67,8 @@ export interface CreateOrderParams {
   paymentMethod: PaymentMethod;
   complimentReason?: string;
   paymentStatus?: PaymentStatus;
+  /** Pesanan kasir dari antrean offline: tetap diterima (stok boleh minus, outlet tutup, meja berisi); `at` = jam penjualan. */
+  offline?: { at: Date | null };
   idempotencyKey: string;
   lines: CreateOrderLine[];
   actor: { id?: string; name: string };
@@ -223,6 +225,7 @@ async function prepareLines(
 async function takeProductQty(
   tx: Prisma.TransactionClient,
   lines: Array<{ productId: string; productName: string; quantity: number }>,
+  allowNegative = false,
 ): Promise<void> {
   const totals = new Map<string, { name: string; quantity: number }>();
   for (const line of lines) {
@@ -230,6 +233,12 @@ async function takeProductQty(
     totals.set(line.productId, { name: line.productName, quantity: (current?.quantity ?? 0) + line.quantity });
   }
   for (const [productId, { name, quantity }] of totals) {
+    if (allowNegative) {
+      // QTY kosong (null) berarti 0, jadi hasilnya minus sebanyak yang terjual.
+      const product = await tx.product.findUnique({ where: { id: productId }, select: { stockQty: true } });
+      await tx.product.update({ where: { id: productId }, data: { stockQty: (product?.stockQty ?? 0) - quantity } });
+      continue;
+    }
     const taken = await tx.product.updateMany({
       where: { id: productId, stockQty: { gte: quantity } },
       data: { stockQty: { decrement: quantity } },
@@ -295,6 +304,7 @@ async function checkAndLockStock(
   tx: Prisma.TransactionClient,
   store: StoreWithConfig,
   needs: IngredientNeeds,
+  allowShortage = false,
 ): Promise<void> {
   const ingredientIds = Object.keys(needs).sort();
   if (ingredientIds.length === 0) {
@@ -326,7 +336,7 @@ async function checkAndLockStock(
     }
   }
 
-  if (shortages.length > 0) {
+  if (shortages.length > 0 && !allowShortage) {
     throw insufficientStock(shortages, { shortages });
   }
 }
@@ -335,6 +345,7 @@ export async function confirmOrderTx(
   tx: Prisma.TransactionClient,
   orderId: string,
   actor: { id?: string; name: string },
+  at: Date = new Date(),
 ): Promise<void> {
   const order = await tx.order.findUnique({
     where: { id: orderId },
@@ -420,13 +431,11 @@ export async function confirmOrderTx(
     }
   }
 
-  const now = new Date();
-
   await tx.order.update({
     where: { id: order.id },
     data: {
       status: 'CONFIRMED',
-      confirmedAt: now,
+      confirmedAt: at,
       hppAmount,
     },
   });
@@ -446,7 +455,9 @@ export async function confirmOrderTx(
 
 export async function createOrder(params: CreateOrderParams): Promise<CreateOrderResult> {
   const settings = assertSettings(params.store);
-  assertOutletOpen(params.store);
+  const offline = params.channel === 'POS' ? params.offline : undefined;
+  const at = offline?.at ?? new Date();
+  if (!offline) assertOutletOpen(params.store);
   const isCompliment = params.paymentMethod === 'COMPLIMENT';
   if (isCompliment) {
     const methods = settings.paymentMethods as Record<string, unknown> | null;
@@ -475,7 +486,7 @@ export async function createOrder(params: CreateOrderParams): Promise<CreateOrde
     await assertTable(tx, params.store, params.tableId, params.tableSessionId);
 
     // Satu open order per meja dari kasir: item baru harus masuk ke pesanan yang sama, bukan nomor baru.
-    if (params.channel === 'POS' && params.type === 'DINE_IN' && params.tableId) {
+    if (params.channel === 'POS' && params.type === 'DINE_IN' && params.tableId && !offline) {
       const open = await tx.order.findFirst({
         where: {
           storeId: params.store.id,
@@ -495,7 +506,7 @@ export async function createOrder(params: CreateOrderParams): Promise<CreateOrde
 
     const prepared = await prepareLines(tx, params.store, params.channel, params.lines, stockTracking);
     if (!stockTracking) {
-      await takeProductQty(tx, prepared);
+      await takeProductQty(tx, prepared, Boolean(offline));
     }
 
     let totalNeeds: IngredientNeeds = {};
@@ -503,7 +514,7 @@ export async function createOrder(params: CreateOrderParams): Promise<CreateOrde
       totalNeeds = mergeNeeds(totalNeeds, multiplyNeeds(line.needs, line.quantity));
     }
 
-    await checkAndLockStock(tx, params.store, totalNeeds);
+    await checkAndLockStock(tx, params.store, totalNeeds, Boolean(offline));
 
     const sequence = await tx.orderSequence.upsert({
       where: {
@@ -543,6 +554,7 @@ export async function createOrder(params: CreateOrderParams): Promise<CreateOrde
         storeId: params.store.id,
         orderNo,
         idempotencyKey: params.idempotencyKey,
+        createdAt: at,
         channel: params.channel,
         type: params.type,
         tableId: params.tableId,
@@ -612,7 +624,7 @@ export async function createOrder(params: CreateOrderParams): Promise<CreateOrde
                   method: paymentMethod,
                   amount: totals.total,
                   status: 'PAID' as const,
-                  paidAt: new Date(),
+                  paidAt: at,
                 },
               },
             }
@@ -654,7 +666,7 @@ export async function createOrder(params: CreateOrderParams): Promise<CreateOrde
       params.channel === 'POS' || (settings.autoConfirmQr && paymentStatus !== 'PENDING');
 
     if (shouldAutoConfirm) {
-      await confirmOrderTx(tx, order.id, params.actor);
+      await confirmOrderTx(tx, order.id, params.actor, at);
     }
 
     const finalOrder = await loadOrderById(tx, order.id);
