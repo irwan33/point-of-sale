@@ -1120,3 +1120,13 @@ Menjawab K1-K7 (catatan 07b423c); keputusan lengkap dan daftar endpoint terbatas
 - Gerbang: lint dan typecheck lulus, build root 6/6, api 389, web 179, shared 122, ui 5, admin-web 9.
 - Belum diuji: komponen upload web di browser (tidak ada tes jsdom karena createImageBitmap/canvas).
 - Menunggu pemilik: izin deploy; pastikan `STORAGE_DIR` produksi di luar folder yang dihapus saat deploy (gambar harus bertahan antar deploy).
+
+## 2026-12-23 — Pesanan kasir dari antrean offline (commit ac32076)
+
+- Branch `feat/offline-orders` dari `feat/product-image-upload`. Permintaan pemilik: aplikasi mobile/tablet tetap jalan saat internet lemah atau putus dan sinkron saat online. Keputusan pemilik: cakupan Kasir saja; pesanan offline yang bentrok stok tetap diterima server (stok boleh minus); struk dicetak dengan nomor sementara.
+- `createOrderSchema` menambah `offlineAt` (ISO datetime, opsional; hanya berlaku untuk channel POS). Untuk pesanan itu `createOrder`: tidak memeriksa outlet tutup, aturan satu open order per meja, kecukupan stok bahan (`checkAndLockStock`) maupun QTY produk paket BASIC (QTY kosong dihitung 0, hasil boleh minus). `createdAt`, `payments.paidAt`, dan `confirmedAt` memakai `offlineAt`; diganti jam server bila lebih dari 5 menit di depan atau bulannya (zona toko) sudah tutup buku.
+- `GET /orders?q=` juga mencocokkan `idempotencyKey`; aplikasi membuat kunci `OFF-XXXX-<uuid>`, sehingga nomor sementara di struk bisa dicari setelah sinkron. Tanpa migrasi.
+- Tes baru `apps/api/test/order-offline.test.ts` (4 tes): online 409 vs offline 200 dengan stok bahan -50 dan jam pesanan/bayar/konfirmasi = offlineAt, kirim ulang = duplicate, pencarian nomor sementara; outlet tutup dan meja berisi hanya dilewati untuk offline; jam masa depan dan bulan tutup buku memakai jam server; BASIC QTY 1 jual 3 -> -2.
+- Gerbang: lint dan typecheck lulus, build root 6/6, api 393, web 179, shared 122, ui 5, admin-web 9.
+- Catatan: `offlineAt` dikirim klien yang sudah login sebagai staf dengan izin `manage_orders`; staf itu bisa saja melewati cek stok dengan mengirim field ini. Risiko diterima sesuai keputusan pemilik (stok boleh minus) dan terlihat di Inventory.
+- Menunggu pemilik: izin deploy (bersama upload gambar produk).
