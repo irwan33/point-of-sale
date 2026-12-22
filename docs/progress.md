@@ -1139,3 +1139,11 @@ Menjawab K1-K7 (catatan 07b423c); keputusan lengkap dan daftar endpoint terbatas
 - Setelah restart: /, /masuk, /admin/login, kopisore /login, /app/pos, /app/products, /api/v1/public/store semua 200. `POST /api/v1/products/images` tanpa login -> 401; `GET /api/v1/media/products/<uuid>/<uuid>.jpg` -> 404 "Gambar tidak ditemukan."; path dengan `..%2F` -> 403 dari server web.
 - Belum dicek: unggah gambar dan sinkron pesanan offline sungguhan (keduanya menulis data produksi).
 - Menunggu pemilik: uji upload gambar dari Produk & HPP dan satu pesanan offline saat toko buka; merge `feat/offline-orders` ke main dan `feat/offline-kasir` ke main repo aplikasi.
+
+## 2026-12-23 — Menu pelanggan tidak lagi membuka login staf (commit 5a46e55)
+
+- Laporan pemilik: di halaman menu hasil scan QR di HP, navigasi kembali membuka halaman login staf. Penyebab: tautan "Tutup" (header) dan "Keluar" (bilah Menu/Pesanan saya) di `customer-app.tsx` mengarah ke `/`, dan middleware mengalihkan `/` di subdomain toko ke `/login`. Berlaku untuk mode QR dan pesan online (/order).
+- Keputusan pemilik: hapus kedua tautan (pelanggan cukup menutup tab).
+- Tes baru `components/customer/customer-app.test.tsx`: menu QR tidak punya tautan Keluar/Tutup atau tautan ke / dan /login (gagal sebelum perbaikan, lulus sesudahnya).
+- Gerbang (branch `fix/customer-menu-links` dari main): lint dan typecheck lulus, build root 6/6, shared 122, ui 5, admin-web 9, web 180, api 393.
+- Menunggu pemilik: izin deploy.
