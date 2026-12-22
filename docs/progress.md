@@ -1156,3 +1156,12 @@ Menjawab K1-K7 (catatan 07b423c); keputusan lengkap dan daftar endpoint terbatas
 - Tes baru `components/customer/customer-app.test.tsx`: menu QR tidak punya tautan Keluar/Tutup atau tautan ke / dan /login (gagal sebelum perbaikan, lulus sesudahnya).
 - Gerbang (branch `fix/customer-menu-links` dari main): lint dan typecheck lulus, build root 6/6, shared 122, ui 5, admin-web 9, web 180, api 393.
 - Menunggu pemilik: izin deploy.
+
+## 2026-12-23 — Deploy produksi service fee online food dan tautan menu pelanggan (main 9d7eb72)
+
+- Atas izin pemilik ("ya, deploy"). Paket 35 MB, 0 file .env, tanpa file kunci, memuat `20261223100000_order_service_fee/migration.sql`; `apps/api/dist/app-25ZVPQ4Y.js` berisi `serviceFeeType`.
+- Backup `~/backups-pos/pos-20261222T184425Z-pre-deploy.sql.gz` (68 CREATE TABLE). Migrasi lewat mysql client lalu dicatat di `_prisma_migrations` (checksum sha256 file); kolom `service_fee_type,service_fee_value` ada di `orders`. Migrasi dijalankan sebelum ekstrak; kolom NULL sehingga kode lama tetap jalan.
+- Penyimpangan: `prisma generate` gagal dua kali sebelum berhasil. Percobaan 1: proses checkpoint/telemetri Prisma gagal membuka proses anak (exit 1) karena `CHECKPOINT_DISABLE=1` tidak dipasang. Percobaan 2 dengan flag itu: exit 134 (batas thread). Percobaan 3 dengan perintah sama (34 thread aktif): sukses. Selama itu server tetap menjalankan kode lama (tanpa restart), semua halaman 200. `docs/deploy-cpanel.md` sudah menyebut `CHECKPOINT_DISABLE=1`; exit 134 tampaknya sementara, ulangi sekali.
+- Setelah restart (01:46 WIB): /, /masuk, /admin/login, kopisore /login, /app/pos, /app/products, /api/v1/public/store, anf /api/v1/public/menu, dan menu QR anf `/m/<token>` semua 200; client Prisma memuat `service_fee` (2 baris).
+- Belum dicek: pesanan online food dengan fee sungguhan (menulis transaksi produksi).
+- Menunggu pemilik: uji satu pesanan online food dengan fee; merge `feat/online-service-fee` di repo aplikasi.
