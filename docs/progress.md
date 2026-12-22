@@ -1165,3 +1165,9 @@ Menjawab K1-K7 (catatan 07b423c); keputusan lengkap dan daftar endpoint terbatas
 - Setelah restart (01:46 WIB): /, /masuk, /admin/login, kopisore /login, /app/pos, /app/products, /api/v1/public/store, anf /api/v1/public/menu, dan menu QR anf `/m/<token>` semua 200; client Prisma memuat `service_fee` (2 baris).
 - Belum dicek: pesanan online food dengan fee sungguhan (menulis transaksi produksi).
 - Menunggu pemilik: uji satu pesanan online food dengan fee; merge `feat/online-service-fee` di repo aplikasi.
+
+## 2026-12-23 — Hapus teks versi di Data dan sistem (commit 03c5809)
+
+- Permintaan pemilik: hapus "Versi MVP · PostgreSQL + Prisma + Fastify + Next.js" (database sebenarnya MariaDB). Baris dihapus seluruhnya; kalimat "Data transaksi tersimpan di database." tetap.
+- Gerbang: lint dan typecheck lulus, build root 6/6, shared 125, ui 5, admin-web 9, web 181, api 396.
+- Menunggu pemilik: izin deploy.
