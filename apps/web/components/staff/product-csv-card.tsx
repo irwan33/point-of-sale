@@ -23,20 +23,50 @@ const HEADERS = [
   'stock_status',
 ] as const;
 
-const TEMPLATE_ROW = [
-  'Contoh Produk',
-  'Deskripsi produk',
-  'Coffee',
-  '25000',
-  '',
-  'true',
-  'POS|QR|WEB',
-  'Biji kopi=18; Susu segar=150; Cup dan tutup=1',
-  '',
-  '',
-  '',
-  '',
-];
+function productRow(product: ProductDto): string[] {
+  return [
+    product.name,
+    product.description,
+    product.category.name,
+    String(product.price),
+    product.imageUrl,
+    String(product.isTracked),
+    PRODUCT_CHANNELS.filter((channel) => product.publishedChannels[channel]).join('|'),
+    product.recipe.map((item) => `${item.ingredientName}=${item.quantity}`).join('; '),
+    product.hpp === null ? '' : String(product.hpp),
+    product.marginPercent === null ? '' : String(product.marginPercent),
+    product.capacity === null ? '' : String(product.capacity),
+    product.stockStatus,
+  ];
+}
+
+/**
+ * Satu baris contoh dari data toko: produk aktif pertama yang punya resep (kolom hitungan dikosongkan
+ * karena diabaikan saat impor). Tanpa produk beresep: contoh memakai bahan pertama di Inventory;
+ * tanpa bahan: produk tanpa pelacakan stok agar tetap lolos impor.
+ */
+export function templateRow(products: ProductDto[], ingredients: IngredientDto[]): string[] {
+  const sample = products.find((product) => product.isActive && product.isTracked && product.recipe.length > 0);
+  if (sample) {
+    return [...productRow(sample).slice(0, 8), '', '', '', ''];
+  }
+
+  const ingredient = ingredients[0];
+  return [
+    'Contoh Produk',
+    'Deskripsi produk',
+    products[0]?.category.name ?? 'Menu',
+    '25000',
+    '',
+    ingredient ? 'true' : 'false',
+    'POS|QR|WEB',
+    ingredient ? `${ingredient.name}=1` : '',
+    '',
+    '',
+    '',
+    '',
+  ];
+}
 
 async function fetchAll<T>(path: string, extraQuery = ''): Promise<T[]> {
   const items: T[] = [];
@@ -246,23 +276,7 @@ export function ProductCsvCard() {
     try {
       const products = await fetchAll<ProductDto>('/products', '&includeInactive=true');
 
-      const rows: string[][] = [HEADERS.slice()];
-      for (const product of products) {
-        rows.push([
-          product.name,
-          product.description,
-          product.category.name,
-          String(product.price),
-          product.imageUrl,
-          String(product.isTracked),
-          PRODUCT_CHANNELS.filter((channel) => product.publishedChannels[channel]).join('|'),
-          product.recipe.map((item) => `${item.ingredientName}=${item.quantity}`).join('; '),
-          product.hpp === null ? '' : String(product.hpp),
-          product.marginPercent === null ? '' : String(product.marginPercent),
-          product.capacity === null ? '' : String(product.capacity),
-          product.stockStatus,
-        ]);
-      }
+      const rows: string[][] = [HEADERS.slice(), ...products.map(productRow)];
 
       downloadCsv(`produk-hpp-resep-${new Date().toISOString().slice(0, 10)}.csv`, buildCsv(rows));
       toast('CSV produk berhasil diekspor.', 'success');
@@ -275,12 +289,23 @@ export function ProductCsvCard() {
     }
   }
 
-  function downloadTemplate() {
+  async function downloadTemplate() {
     setBusy('template');
     setMessage('');
-    downloadCsv('template-produk-hpp-resep.csv', buildCsv([HEADERS.slice(), TEMPLATE_ROW]));
-    toast('Template CSV diunduh.', 'success');
-    setBusy(null);
+    try {
+      const [products, ingredients] = await Promise.all([
+        fetchAll<ProductDto>('/products'),
+        fetchAll<IngredientDto>('/ingredients'),
+      ]);
+      downloadCsv('template-produk-hpp-resep.csv', buildCsv([HEADERS.slice(), templateRow(products, ingredients)]));
+      toast('Template CSV diunduh.', 'success');
+    } catch (error) {
+      const nextMessage = getApiErrorMessage(error);
+      setMessage(nextMessage);
+      toast(nextMessage, 'error');
+    } finally {
+      setBusy(null);
+    }
   }
 
   async function importFile(file: File) {
@@ -454,7 +479,7 @@ export function ProductCsvCard() {
         >
           Export CSV
         </Button>
-        <Button size="sm" onClick={downloadTemplate} disabled={busy !== null}>
+        <Button size="sm" onClick={() => void downloadTemplate()} disabled={busy !== null}>
           Unduh template
         </Button>
         <Button size="sm" onClick={() => fileInputRef.current?.click()} disabled={busy !== null}>
