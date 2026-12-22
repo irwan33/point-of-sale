@@ -1186,3 +1186,9 @@ Menjawab K1-K7 (catatan 07b423c); keputusan lengkap dan daftar endpoint terbatas
 - Tes baru `components/staff/product-csv-card.test.tsx` (2 tes).
 - Gerbang: lint dan typecheck lulus, build root 6/6, shared 125, ui 5, admin-web 9, web 183, api 396.
 - Menunggu pemilik: izin merge dan deploy.
+
+## 2026-12-23 — Deploy produksi template CSV dari data toko (main d1b9b61)
+
+- Atas izin pemilik ("merge ke main lalu deploy"). Tanpa migrasi, lockfile, atau skema. Paket 35 MB, 0 file .env, tanpa file kunci; `apps/web/.next` tanpa contoh kopi lama ("Susu segar=150": 0 file).
+- Backup `~/backups-pos/pos-20261222T191651Z-pre-deploy.sql.gz` (68 CREATE TABLE), ekstrak, restart 02:16 WIB. Pemeriksaan pertama: /masuk dan /admin/login 502 sesaat (aplikasi masih menyala); pemeriksaan ulang semua 200: /, /masuk, /admin/login, kopisore /login, /app/pos, /app/settings, /api/v1/public/store, menu QR anf.
+- Belum dicek: unduh template sungguhan dari akun toko.
