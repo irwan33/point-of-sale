@@ -56,6 +56,8 @@ export const envSchema = z.object({
   BILLING_JOB_INTERVAL_MINUTES: z.coerce.number().int().min(1).max(1440).default(60),
   INVOICE_DUE_DAYS: z.coerce.number().int().min(1).max(60).default(7),
   INVOICE_PERIOD_DAYS: z.coerce.number().int().min(1).max(365).default(30),
+  // Path file JSON service account Firebase (di luar repo). Kosong: push mati di produksi, palsu di dev/tes.
+  FCM_SERVICE_ACCOUNT_PATH: z.string().trim().default(''),
   ENABLE_DEV_ROUTES: z
     .enum(['true', 'false'])
     .default('true')

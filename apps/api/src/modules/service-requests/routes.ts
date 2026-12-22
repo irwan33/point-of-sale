@@ -5,7 +5,7 @@ import { actorFromUser } from '../../lib/actor';
 import { writeAudit } from '../../lib/audit';
 import { notFound } from '../../lib/errors';
 import { success } from '../../lib/http';
-import { prisma } from '../../lib/prisma';
+import { prisma, prismaAdmin } from '../../lib/prisma';
 import { getStoreContext } from '../../lib/store';
 import type { AppInstance } from '../../types';
 
@@ -36,7 +36,38 @@ function serializeServiceRequest(request: {
   };
 }
 
+const pushTokenSchema = z.object({ token: z.string().trim().min(1).max(512), platform: z.enum(['ANDROID', 'IOS']) });
+
 export async function serviceRequestRoutes(app: AppInstance): Promise<void> {
+  // Token push perangkat: satu token milik staf yang terakhir login di perangkat itu.
+  app.post(
+    '/devices/push-token',
+    {
+      preHandler: [app.authenticate],
+      schema: { tags: ['Tables'], summary: 'Daftarkan token push perangkat', security: [{ bearerAuth: [] }], body: pushTokenSchema },
+    },
+    async (request) => {
+      const { token, platform } = request.body;
+      const owner = { tenantId: request.user.tenantId, staffId: request.user.sub, platform };
+      // Token bisa milik tenant lain (perangkat ganti usaha): hapus lewat admin, klien tenant tidak melihatnya.
+      await prismaAdmin.deviceToken.deleteMany({ where: { token, NOT: { tenantId: owner.tenantId } } });
+      await prisma.deviceToken.upsert({ where: { token }, create: { token, ...owner }, update: owner });
+      return success({ registered: true });
+    },
+  );
+
+  app.post(
+    '/devices/push-token/remove',
+    {
+      preHandler: [app.authenticate],
+      schema: { tags: ['Tables'], summary: 'Hapus token push perangkat', security: [{ bearerAuth: [] }], body: pushTokenSchema.pick({ token: true }) },
+    },
+    async (request) => {
+      await prisma.deviceToken.deleteMany({ where: { token: request.body.token } });
+      return success({ removed: true });
+    },
+  );
+
   app.get(
     '/service-requests',
     {
