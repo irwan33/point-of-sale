@@ -1177,3 +1177,12 @@ Menjawab K1-K7 (catatan 07b423c); keputusan lengkap dan daftar endpoint terbatas
 - Atas izin pemilik ("merge ke main lalu deploy lalu run di tablet"). Tanpa migrasi, lockfile, atau skema (tanpa prisma generate). Paket 35 MB, 0 file .env, tanpa file kunci; `apps/web/.next` tanpa "Versi MVP" (0 file), "Data transaksi tersimpan" ada (2 file).
 - Backup `~/backups-pos/pos-20261222T185940Z-pre-deploy.sql.gz` (68 CREATE TABLE), ekstrak, restart 01:59 WIB. /, /masuk, /admin/login, kopisore /login, /app/pos, /app/settings, /api/v1/public/store, menu QR anf semua 200.
 - Aplikasi: APK dari main 6a68f93 dipasang dan dijalankan di emulator tablet (kopisore, Pemilik); Pengaturan > Data dan sistem hanya menampilkan "Data transaksi tersimpan di database." tanpa teks versi.
+
+## 2026-12-23 — Template CSV produk dari data toko (commit 9cf4ea4)
+
+- Permintaan pemilik: template yang diunduh (Pengaturan > Data dan sistem > Unduh template) sesuai dengan Inventory dan Produk & HPP terbaru, cukup 1 contoh menu. Keputusan pemilik: contoh diambil dari produk nyata toko.
+- `templateRow(products, ingredients)`: produk aktif pertama yang dilacak dan punya resep (nama, deskripsi, kategori, harga, gambar, channel, resep; hpp/margin/kapasitas/status kosong karena diabaikan saat impor). Tanpa produk beresep: "Contoh Produk" dengan bahan pertama di Inventory (takaran 1). Tanpa bahan: is_tracked=false dan resep kosong agar tetap lolos impor. Baris ekspor dan template memakai `productRow` yang sama.
+- Contoh data Kopi Sore saat ini (dibaca langsung dari produksi, tidak diubah): produk beresep pertama dalam urutan API akan menjadi contoh.
+- Tes baru `components/staff/product-csv-card.test.tsx` (2 tes).
+- Gerbang: lint dan typecheck lulus, build root 6/6, shared 125, ui 5, admin-web 9, web 183, api 396.
+- Menunggu pemilik: izin merge dan deploy.
