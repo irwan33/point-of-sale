@@ -63,7 +63,8 @@ export async function serviceRequestRoutes(app: AppInstance): Promise<void> {
       schema: { tags: ['Tables'], summary: 'Hapus token push perangkat', security: [{ bearerAuth: [] }], body: pushTokenSchema.pick({ token: true }) },
     },
     async (request) => {
-      await prisma.deviceToken.deleteMany({ where: { token: request.body.token } });
+      // Lintas tenant: perangkat yang pindah usaha melepas token yang masih tercatat di usaha lama.
+      await prismaAdmin.deviceToken.deleteMany({ where: { token: request.body.token } });
       return success({ removed: true });
     },
   );
