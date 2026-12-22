@@ -1105,3 +1105,8 @@ Menjawab K1-K7 (catatan 07b423c); keputusan lengkap dan daftar endpoint terbatas
 - Bukti ujung ke ujung: aplikasi di emulator HP (Pemilik kopisore) mendaftarkan token ke produksi (`device_tokens`: ANDROID, OWNER, kopisore). Aplikasi dikirim ke latar belakang, lalu satu push uji dikirim dengan `FcmPushSender` ke token itu saja: notifikasi "Meja Uji · Panggil pelayan" / "Kopi Sore (uji push, abaikan)" tampil di channel `service_calls` importance 4 dan berbunyi. Tidak ada panggilan pelanggan atau data transaksi yang dibuat.
 - Belum dicek: panggilan dari QR asli (toko sedang Tutup); ikon kecil notifikasi masih ikon bawaan (lingkaran), belum ikon UbyKasir monokrom.
 - Menunggu pemilik: uji dengan QR asli saat toko buka; merge `fix/qr-tenant-url` dan `feat/push-service-calls` ke main; hapus salinan kunci di `~/Downloads`.
+
+## 2026-12-22 — Merge ke main (53daccf)
+
+- Atas permintaan pemilik: `feat/push-service-calls` (memuat `fix/qr-tenant-url`) di-merge `--no-ff` ke main 13497b5 dan di-push. Tanpa konflik; tree hasil merge identik dengan branch yang lulus gerbang dan sudah di-deploy (diff 0 baris).
+- Masih menunggu pemilik: uji panggilan dari QR asli saat toko buka; cetak ulang QR lama; push iOS (kunci APNs).
