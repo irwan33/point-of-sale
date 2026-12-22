@@ -1200,3 +1200,8 @@ Menjawab K1-K7 (catatan 07b423c); keputusan lengkap dan daftar endpoint terbatas
 - Tes baru: web `paket Inventory: Edit tampil di samping Resep…` (products-qty-edit.test.tsx); aplikasi `productEditOnInventoryPlanSendsOnlyBasicFields`.
 - Gerbang: lint dan typecheck lulus, build root 6/6, shared 125, ui 5, admin-web 9, web 184, api 396. Aplikasi 87/0.
 - Menunggu pemilik: izin merge dan deploy.
+
+## 2026-12-23 — Deploy produksi tombol Edit produk (main 04ff41b)
+
+- Atas izin pemilik ("ya"). Kedua repo digabung ke main (web 04ff41b, aplikasi 7035ee0), tree sama dengan branch yang lulus gate. Tanpa migrasi. Paket 35 MB, 0 file .env, tanpa file kunci; `apps/web/.next` memuat "HPP dihitung dari resep" (2 file).
+- Backup `~/backups-pos/pos-20261222T194753Z-pre-deploy.sql.gz` (68 CREATE TABLE), ekstrak, restart 02:47 WIB. Pemeriksaan pertama sebagian belum 200 (aplikasi masih menyala); pemeriksaan kedua semua 200: /, /masuk, /admin/login, kopisore /login, /app/pos, /app/products, /api/v1/public/store, menu QR anf.
