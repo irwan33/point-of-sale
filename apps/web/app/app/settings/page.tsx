@@ -1582,8 +1582,7 @@ export default function SettingsPage() {
             )}
             {inventoryEnabled && <ProductCsvCard />}
             <div className="rounded-xl border border-line p-3.5 text-[10px] text-muted">
-              <p>Versi MVP · PostgreSQL + Prisma + Fastify + Next.js</p>
-              <p className="mt-1">Data transaksi tersimpan di database.</p>
+              <p>Data transaksi tersimpan di database.</p>
             </div>
           </div>
           {auditEnabled && (
