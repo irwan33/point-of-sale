@@ -1110,3 +1110,13 @@ Menjawab K1-K7 (catatan 07b423c); keputusan lengkap dan daftar endpoint terbatas
 
 - Atas permintaan pemilik: `feat/push-service-calls` (memuat `fix/qr-tenant-url`) di-merge `--no-ff` ke main 13497b5 dan di-push. Tanpa konflik; tree hasil merge identik dengan branch yang lulus gerbang dan sudah di-deploy (diff 0 baris).
 - Masih menunggu pemilik: uji panggilan dari QR asli saat toko buka; cetak ulang QR lama; push iOS (kunci APNs).
+
+## 2026-12-23 — Upload gambar produk (commit 19288d0)
+
+- Permintaan pemilik: di Produk & HPP > + Produk, isian URL gambar diganti upload gambar. Keputusan pemilik: berlaku di mobile dan web; gambar lama berbentuk URL tetap tampil.
+- API: `POST /products/images` (izin `manage_products`, body biner `image/jpeg|png|webp`, maks 2 MB, isi berkas diperiksa dari magic bytes) menyimpan ke `STORAGE_DIR/product-images/<tenantId>/<uuid>.<ext>` dan mengembalikan `imageUrl` relatif `/api/v1/media/products/<tenantId>/<uuid>.<ext>`. `GET /media/products/:tenantId/:name` publik (menu QR dan website memakainya), nama divalidasi regex UUID, `cache-control: public, max-age=31536000, immutable`, `nosniff`. Kolom `imageUrl` tetap; tanpa migrasi dan tanpa paket baru.
+- Web: field "Gambar (opsional)" dengan pratinjau, Pilih/Ganti gambar, Hapus. Browser mengecilkan gambar ke sisi terpanjang 1024 px JPEG 85% (latar putih untuk PNG transparan) sebelum diunggah.
+- Tes baru `apps/api/test/product-image.test.ts` (2 tes): simpan dan sajikan tanpa login (isi sama, content-type, cache), WebP; tolak bukan gambar, lebih dari 2 MB, peran Dapur (403), path traversal, berkas tidak ada.
+- Gerbang: lint dan typecheck lulus, build root 6/6, api 389, web 179, shared 122, ui 5, admin-web 9.
+- Belum diuji: komponen upload web di browser (tidak ada tes jsdom karena createImageBitmap/canvas).
+- Menunggu pemilik: izin deploy; pastikan `STORAGE_DIR` produksi di luar folder yang dihapus saat deploy (gambar harus bertahan antar deploy).
