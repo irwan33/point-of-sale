@@ -47,6 +47,7 @@ export const TENANT_TABLES = [
   'categories',
   'channel_syncs',
   'consent_records',
+  'device_tokens',
   'expenses',
   'fixed_assets',
   'holidays',

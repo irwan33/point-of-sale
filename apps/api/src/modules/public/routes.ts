@@ -14,6 +14,7 @@ import { assertFeature, assertTenantWritable, getEntitlements } from '../../lib/
 import { success } from '../../lib/http';
 import { cancelOrder, createOrder, recordPayment } from '../../lib/order-service';
 import { prisma } from '../../lib/prisma';
+import { notifyServiceRequest } from '../../lib/push';
 import { orderInclude, productInclude } from '../../lib/query-types';
 import { serializeProductPublic } from '../../lib/catalog';
 import { serializeOrderPublic, serializePublicStore } from '../../lib/serialization';
@@ -641,6 +642,10 @@ export async function publicRoutes(app: AppInstance): Promise<void> {
           status: 'PENDING',
         },
       });
+      // Tidak ditunggu: pelanggan tidak boleh menunggu atau gagal karena FCM.
+      void notifyServiceRequest({ storeName: store.name, tableName: table.name, type: serviceRequest.type }).catch((error) =>
+        request.log.warn({ err: error }, 'push panggilan pelayan gagal'),
+      );
 
       return success({
         id: serviceRequest.id,

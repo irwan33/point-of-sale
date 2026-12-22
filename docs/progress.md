@@ -1057,3 +1057,51 @@ Menjawab K1-K7 (catatan 07b423c); keputusan lengkap dan daftar endpoint terbatas
 - Setelah restart: /, /masuk, /daftar, /admin/login, kopisore /login, /app/home, /app/pos, /app/orders, /app/kds, /api/v1/public/store semua 200. CSS produksi `/_next/static/css/209cb2cdd2fcefed.css` berisi `--action:#7464d8` dan `--accent:#ece9fc` (token baru aktif).
 - Belum dicek: tampilan halaman staf di produksi setelah login.
 - Menunggu pemilik: merge `feat/lavender-os-ui` ke main bila disetujui.
+
+## 2026-12-22 — QR meja membuka menu tanpa subdomain tenant (commit 8061fdb)
+
+- Branch `fix/qr-tenant-url` dari main 13497b5; di-push dan di-deploy 2026-12-22 (lihat entri deploy di bawah).
+- Masalah: QR meja berisi `PUBLIC_APP_URL/m/<token>` (produksi `https://ubykasir.com/m/<token>`). Di domain utama API tidak tahu tenantnya: `curl https://ubykasir.com/api/v1/public/menu?token=…` -> `{"success":false,"error":{"code":"NOT_FOUND","message":"Toko untuk tenant ini belum tersedia."}}`, sedangkan `https://kopisore.ubykasir.com/api/v1/public/menu?token=…` -> `success:true` dengan menu Kopi Sore.
+- Perbaikan: `buildTableUrl` memakai subdomain tenant dari konteks permintaan bila host `PUBLIC_APP_URL` sama dengan `BASE_DOMAIN` (port dan protokol tetap). Tanpa konteks tenant hasilnya tetap seperti dulu.
+- Tes baru `apps/api/test/table-url.test.ts` (2 tes; gagal lebih dulu, lalu lulus).
+- Gerbang: lint dan typecheck lulus, build root 6/6, api 384, web 179, shared 122, ui 5, admin-web 9.
+- Catatan: QR yang sudah dicetak dengan alamat lama tetap gagal sampai dicetak ulang dari Meja & QR (token sama, hanya alamatnya). Alternatif tanpa cetak ulang: domain utama mencari tenant dari token di `/m/<token>`; belum dibuat karena perlu keputusan pemilik.
+- Menunggu pemilik: merge `fix/qr-tenant-url` ke main.
+
+## 2026-12-22 — Deploy produksi perbaikan URL QR meja (commit 8061fdb)
+
+- Atas izin pemilik: branch `fix/qr-tenant-url` di-push, lalu di-deploy. Belum di-merge ke main.
+- Tanpa migrasi dan tanpa perubahan lockfile. Paket `scripts/build-deploy.sh .env.production`: 35 MB, 0 file .env; `apps/api/dist/app-PDIGQN5I.js` berisi `buildTableUrl` baru dan dirujuk `server.js` di server. Langsung diekstrak lalu restart.
+- Setelah restart: /, /admin/login, kopisore /login, /app/pos, /m/<token>, /api/v1/public/store, /api/v1/public/menu?token=… semua 200. /masuk sempat 502 sesaat (aplikasi web masih menyala), lalu 200 pada percobaan berikutnya.
+- Bukti: Kelola QR di aplikasi (HP, akun Pemilik Kopi Sore) sekarang menampilkan `https://kopisore.ubykasir.com/m/fec5ebd2b2b11799d44eef0eb6e658a8` (sebelumnya `https://ubykasir.com/m/…`).
+- Belum dicek: pindai QR dengan kamera ponsel sungguhan.
+- Menunggu pemilik: QR yang sudah tercetak dengan alamat lama harus dicetak ulang dari Meja & QR (Cetak Semua QR); merge ke main.
+
+## 2026-12-22 — Push notification FCM untuk panggilan pelayan (commit 2df0b8c, 0fa85cd)
+
+- Branch `feat/push-service-calls` dari `fix/qr-tenant-url` (4d8036f). Belum di-deploy.
+- Permintaan pemilik: aplikasi tetap berbunyi saat ditutup atau di latar belakang ketika pelanggan menekan "Panggil pelayan" atau "Minta bill". Pemilik membuat proyek Firebase `ubykasir` (tanpa Analytics) dengan aplikasi Android `com.ubykasir.pos`.
+- Migrasi baru `20261222100000_device_tokens`: tabel `device_tokens` (token unik, staf, tenant, platform ANDROID/IOS; cascade saat staf atau tenant dihapus). Masuk `TENANT_TABLES`.
+- Endpoint: `POST /devices/push-token` {token, platform} (upsert ke staf yang login; token yang masih tercatat di tenant lain dihapus), `POST /devices/push-token/remove` {token} (lintas tenant, agar perangkat yang pindah usaha tidak lagi menerima push usaha lama).
+- Pemicu: `POST /public/service-requests` mengirim push ke perangkat staf aktif selain Dapur di tenant itu; tidak ditunggu, jadi kegagalan FCM tidak mengganggu pelanggan (hanya log warn). Judul "Meja 01 · Panggil pelayan", isi nama toko; Android prioritas HIGH, channel `service_calls`, suara default.
+- `lib/push.ts`: FCM HTTP v1. JWT service account RS256 ditandatangani dengan `node:crypto` lalu ditukar ke token akses OAuth (dipakai ulang sampai kedaluwarsa). Token tidak terdaftar (404/UNREGISTERED) dihapus. Tanpa paket npm baru.
+- Env baru `FCM_SERVICE_ACCOUNT_PATH` (ada di `.env.example`): path file JSON service account di server. Kosong di produksi berarti push mati dan panggilan tetap tampil di aplikasi; di dev/tes memakai pengirim palsu di memori.
+- Tes baru `apps/api/test/push-notifications.test.ts` (3 tes): daftar/pindah/hapus token dan validasi; penerima tanpa Dapur dengan penghapusan token mati; format permintaan OAuth dan FCM dengan `fetch` tiruan dan kunci RSA buatan tes.
+- Gerbang: lint dan typecheck lulus, build root 6/6, api 387, web 179, shared 122, ui 5, admin-web 9.
+- Belum diuji: pengiriman sungguhan ke FCM (butuh kunci service account) dan panggilan dari QR asli ke push (rute publik memanggil fungsi yang sudah diuji, tetapi rute itu sendiri belum diuji ujung ke ujung).
+- Menunggu pemilik: (1) buat kunci service account di Firebase Console (Project settings > Service accounts > Generate new private key), unggah ke server di luar `~/ubykasir-app` (mis. `~/secrets/fcm.json`, chmod 600), isi `FCM_SERVICE_ACCOUNT_PATH` di `.env` produksi; (2) izin deploy (ada migrasi baru, jalankan sebelum restart); (3) merge ke main.
+- 2026-12-22 lanjutan: pemilik membuat kunci service account (`firebase-adminsdk-fbsvc@ubykasir.iam.gserviceaccount.com`). Uji dari Mac dengan `FcmPushSender`: OAuth `https://oauth2.googleapis.com/token` 200; `messages:send` ke token palsu 400 INVALID_ARGUMENT "not a valid FCM registration token" (otentikasi dan izin benar, tanpa notifikasi terkirim). Kunci diunggah ke `/home/ubyp7293/secrets/fcm.json` (folder 700, file 600, sha256 lokal = server d1ef1719521d), di luar `~/ubykasir-app`. `.env` produksi dicadangkan ke `.env.bak-202612222346` lalu ditambah `FCM_SERVICE_ACCOUNT_PATH=/home/ubyp7293/secrets/fcm.json`. Aplikasi yang berjalan belum memakainya (belum deploy); setelah itu kopisore `/api/v1/public/store` 200.
+- Catatan: token berformat salah dijawab FCM 400 INVALID_ARGUMENT dan tidak dihapus; token kedaluwarsa (404 UNREGISTERED) dihapus.
+- Menunggu pemilik: izin deploy `feat/push-service-calls` (migrasi `device_tokens` sebelum restart); hapus salinan kunci di `~/Downloads` setelah disimpan di tempat aman.
+
+## 2026-12-22 — Deploy produksi push notification (commit 0fa85cd)
+
+- Atas izin pemilik ("ya, deploy"): branch `feat/push-service-calls` di-deploy. Belum di-merge ke main.
+- Paket `scripts/build-deploy.sh .env.production`: 35 MB, 0 file .env, tanpa file kunci, memuat migrasi `20261222100000_device_tokens`; `apps/api/dist/app-ZMVGO67X.js` berisi `fcm.googleapis.com` dan `devices/push-token`. Tanpa perubahan lockfile.
+- Urutan: backup `~/backups-pos/pos-20261222T164957Z-pre-deploy.sql.gz` (67 CREATE TABLE); migrasi lewat klien mysql (kredensial dari `.env` ke file sementara 600 yang dihapus) dan dicatat di `_prisma_migrations` dengan checksum sha256 (tabel `device_tokens` = 1, baris migrasi = 1); ekstrak; `prisma generate`; restart.
+- Insiden kecil tanpa downtime: `prisma generate` abort (exit 134, kuota thread) sehingga skrip tidak me-restart; situs tetap 200 dengan proses lama. Berhasil dengan `node --single-threaded` (catatan ditambahkan di `docs/deploy-cpanel.md`). Client baru memuat `model DeviceToken`, lalu restart.
+- Insiden lokal: perintah `scp ... $H:secrets/fcm.json` di zsh membaca `$H:s` sebagai modifier, sehingga salinan kunci tersimpan di `apps/api/ubyp7293@202.10.43.27` (untracked). Sudah dihapus; tidak pernah di-commit atau masuk paket (sha256 sama dengan kunci, d1ef1719521d). Perintah berikutnya memakai `${H}`.
+- Setelah restart: /, /masuk, /admin/login, kopisore /login, /app/pos, /api/v1/public/store semua 200. `POST /api/v1/devices/push-token` tanpa login -> 401 UNAUTHORIZED (rute terpasang).
+- Bukti ujung ke ujung: aplikasi di emulator HP (Pemilik kopisore) mendaftarkan token ke produksi (`device_tokens`: ANDROID, OWNER, kopisore). Aplikasi dikirim ke latar belakang, lalu satu push uji dikirim dengan `FcmPushSender` ke token itu saja: notifikasi "Meja Uji · Panggil pelayan" / "Kopi Sore (uji push, abaikan)" tampil di channel `service_calls` importance 4 dan berbunyi. Tidak ada panggilan pelanggan atau data transaksi yang dibuat.
+- Belum dicek: panggilan dari QR asli (toko sedang Tutup); ikon kecil notifikasi masih ikon bawaan (lingkaran), belum ikon UbyKasir monokrom.
+- Menunggu pemilik: uji dengan QR asli saat toko buka; merge `fix/qr-tenant-url` dan `feat/push-service-calls` ke main; hapus salinan kunci di `~/Downloads`.

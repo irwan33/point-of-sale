@@ -107,6 +107,13 @@ UV_THREADPOOL_SIZE=2 NODE_OPTIONS=--v8-pool-size=2 CHECKPOINT_DISABLE=1`, dan **
 (`mysqldump ... | gzip > ~/backups-pos/...`), jalankan tiap `migration.sql` lewat klien `mysql`, lalu catat
 di `_prisma_migrations` (checksum = `sha256sum migration.sql`, `finished_at`, `applied_steps_count=1`).
 
+Catatan (deploy 2026-12-22): `prisma generate` lewat `./node_modules/.bin/prisma` tetap abort (exit 134) saat
+aplikasi jalan (±31 dari ±38 thread terpakai). Yang berhasil: `node --single-threaded --v8-pool-size=1
+$(readlink -f node_modules/prisma/build/index.js) generate` dengan `GOMAXPROCS=1 TOKIO_WORKER_THREADS=1
+UV_THREADPOOL_SIZE=1` (`--single-threaded` tidak boleh lewat `NODE_OPTIONS`). Prisma client tidak ikut di
+`pos-deploy.tgz`: migrasi yang menambah model wajib diikuti generate di server sebelum `restart.txt`, karena
+API menolak start bila `TENANT_TABLES` tidak cocok dengan client.
+
 `~/ubykasir-app/.env` (600) berisi semua variabel produksi termasuk `TOKIO_WORKER_THREADS=2`,
 `UV_THREADPOOL_SIZE=2`, `NODE_OPTIONS=--v8-pool-size=2`, `GOMAXPROCS=2`. API menolak start tanpa
 SMTP, `VERIFICATION_CODE_KEY`, dan `CAPTCHA_SECRET`.
