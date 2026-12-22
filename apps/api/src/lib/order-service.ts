@@ -16,6 +16,7 @@ import {
   type OrderType,
   type PaymentMethod,
   type PaymentStatus,
+  type ServiceFee,
 } from '@pos/shared';
 import type { Prisma } from '@pos/db';
 
@@ -69,6 +70,7 @@ export interface CreateOrderParams {
   paymentStatus?: PaymentStatus;
   /** Pesanan kasir dari antrean offline: tetap diterima (stok boleh minus, outlet tutup, meja berisi); `at` = jam penjualan. */
   offline?: { at: Date | null };
+  serviceFee?: ServiceFee;
   idempotencyKey: string;
   lines: CreateOrderLine[];
   actor: { id?: string; name: string };
@@ -453,6 +455,13 @@ export async function confirmOrderTx(
   });
 }
 
+/** Service fee online food yang tersimpan di pesanan (null = pakai service toko). */
+function orderServiceFee(order: { serviceFeeType: string | null; serviceFeeValue: Prisma.Decimal | null }): ServiceFee | null {
+  return order.serviceFeeType === 'AMOUNT' || order.serviceFeeType === 'PERCENT'
+    ? { type: order.serviceFeeType, value: numberValue(order.serviceFeeValue) }
+    : null;
+}
+
 export async function createOrder(params: CreateOrderParams): Promise<CreateOrderResult> {
   const settings = assertSettings(params.store);
   const offline = params.channel === 'POS' ? params.offline : undefined;
@@ -467,6 +476,9 @@ export async function createOrder(params: CreateOrderParams): Promise<CreateOrde
   }
   // Komplimen: omzet nol lewat diskon penuh; stok dan HPP tetap tercatat seperti penjualan biasa.
   const discountPercent = isCompliment ? 100 : params.discountPercent;
+  // Online food: service toko diganti fee yang diisi kasir (kosong = Rp0); gugur pada komplimen.
+  const serviceFee: ServiceFee | null =
+    params.type === 'ONLINE' && !isCompliment ? (params.serviceFee ?? { type: 'AMOUNT', value: 0 }) : null;
   const entitlements = await getEntitlements(params.store.tenantId);
   const stockTracking = entitlements.features.inv;
   if (params.lines.some((line) => line.modifierIds.length > 0)) {
@@ -542,6 +554,7 @@ export async function createOrder(params: CreateOrderParams): Promise<CreateOrde
       serviceRate: numberValue(settings.serviceRate),
       taxRate: numberValue(settings.taxRate),
       rounding: settings.rounding,
+      serviceFee,
     });
 
     const paymentStatus: PaymentStatus =
@@ -567,6 +580,8 @@ export async function createOrder(params: CreateOrderParams): Promise<CreateOrde
         discountPercent,
         discountAmount: totals.discountAmount,
         serviceAmount: totals.serviceAmount,
+        serviceFeeType: serviceFee?.type ?? null,
+        serviceFeeValue: serviceFee?.value ?? null,
         taxAmount: totals.taxAmount,
         roundingAmount: totals.roundingAmount,
         hppAmount: 0,
@@ -1190,6 +1205,7 @@ export async function addOrderItems(params: {
       serviceRate: numberValue(settings.serviceRate),
       taxRate: numberValue(settings.taxRate),
       rounding: settings.rounding,
+      serviceFee: orderServiceFee(order),
     });
 
     // Pesanan yang sudah siap/diantar dibuka lagi sebagai pesanan baru di dapur untuk item tambahan.
@@ -1412,6 +1428,7 @@ export async function updateOrderItem(params: {
       serviceRate: numberValue(settings.serviceRate),
       taxRate: numberValue(settings.taxRate),
       rounding: settings.rounding,
+      serviceFee: orderServiceFee(order),
     });
     const refundAmount = paid ? Math.max(0, numberValue(order.total) - totals.total) : 0;
     if (refundAmount > 0 && !params.canRefund) {

@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  MAX_MONEY_VALUE,
   ONLINE_PLATFORMS,
   ONLINE_PLATFORM_LABELS,
   ORDER_TYPE_LABELS,
@@ -12,6 +13,7 @@ import {
   type OnlinePlatform,
   type OrderType,
   type PaymentMethod,
+  type ServiceFee,
 } from '@pos/shared';
 import {
   Badge,
@@ -68,6 +70,8 @@ export default function PosPage() {
   const [note, setNote] = useState('');
   const [discountPercent, setDiscountPercent] = useState(0);
   const [discountInput, setDiscountInput] = useState('0');
+  const [serviceFeeType, setServiceFeeType] = useState<ServiceFee['type']>('PERCENT');
+  const [serviceFeeInput, setServiceFeeInput] = useState('');
   const [paymentOpen, setPaymentOpen] = useState(false);
   const [orderOpen, setOrderOpen] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('CASH');
@@ -184,6 +188,14 @@ export default function PosPage() {
   }, [posProducts, category, search, availableOnly]);
 
   const subtotal = cart.reduce((total, line) => total + line.unitPrice * line.quantity, 0);
+  // Online food: service toko diganti fee yang diisi kasir (kosong = Rp0), sama dengan server; gugur pada komplimen.
+  const serviceFee: ServiceFee | null =
+    orderType === 'ONLINE' && !isCompliment
+      ? {
+          type: serviceFeeType,
+          value: Math.max(0, Math.min(serviceFeeType === 'PERCENT' ? 100 : MAX_MONEY_VALUE, Number(serviceFeeInput) || 0)),
+        }
+      : null;
   const totals = computeOrderTotals({
     subtotal,
     // Sama dengan server: komplimen = diskon 100%.
@@ -191,6 +203,7 @@ export default function PosPage() {
     serviceRate: store?.settings.serviceRate ?? 0,
     taxRate: store?.settings.taxRate ?? 0,
     rounding: store?.settings.rounding ?? 0,
+    serviceFee,
   });
 
   const createOrderMutation = useMutation({
@@ -205,6 +218,7 @@ export default function PosPage() {
           onlinePlatform: orderType === 'ONLINE' ? onlinePlatform : undefined,
           note,
           discountPercent,
+          serviceFee: serviceFee ?? undefined,
           paymentMethod,
           complimentReason: isCompliment ? complimentReason.trim() : undefined,
           lines: cart.map((line) => ({
@@ -222,6 +236,7 @@ export default function PosPage() {
       setCart([]);
       setDiscountInput('0');
       setDiscountPercent(0);
+      setServiceFeeInput('');
       setNote('');
       setTableId('');
       setOrderType('DINE_IN');
@@ -347,6 +362,7 @@ export default function PosPage() {
     setCart([]);
     setDiscountPercent(0);
     setDiscountInput('0');
+    setServiceFeeInput('');
     setNote('');
     toast('Order dikosongkan.');
   }
@@ -1232,7 +1248,12 @@ export default function PosPage() {
             label={isCompliment ? 'Komplimen (100%)' : `Diskon (${discountPercent}%)`}
             value={`- ${formatIDR(totals.discountAmount)}`}
           />
-          {(store?.settings.serviceRate ?? 0) > 0 && (
+          {serviceFee ? (
+            <SummaryRow
+              label={serviceFee.type === 'PERCENT' ? `Service fee (${serviceFee.value}%)` : 'Service fee'}
+              value={formatIDR(totals.serviceAmount)}
+            />
+          ) : (store?.settings.serviceRate ?? 0) > 0 && orderType !== 'ONLINE' && (
             <SummaryRow
               label={`Layanan (${store?.settings.serviceRate}%)`}
               value={formatIDR(totals.serviceAmount)}
@@ -1284,6 +1305,41 @@ export default function PosPage() {
                 Diskon %
               </Button>
             </div>
+
+            {serviceFee && (
+              <div className="mt-2 flex shrink-0 gap-2">
+                <label className="flex min-w-0 flex-1 items-center justify-between gap-2 rounded-lg bg-soft px-3">
+                  <span className="text-[13px] font-medium text-ink">Service fee</span>
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    min={0}
+                    max={serviceFeeType === 'PERCENT' ? 100 : undefined}
+                    value={serviceFeeInput}
+                    onChange={(event) => setServiceFeeInput(event.target.value)}
+                    placeholder="0"
+                    aria-label="Service fee"
+                    className="h-10 w-24 bg-transparent text-right font-mono text-[14px] outline-none"
+                  />
+                </label>
+                <div role="group" aria-label="Satuan service fee" className="flex shrink-0 rounded-lg bg-soft p-1">
+                  {(['AMOUNT', 'PERCENT'] as const).map((type) => (
+                    <button
+                      key={type}
+                      type="button"
+                      aria-pressed={serviceFeeType === type}
+                      onClick={() => setServiceFeeType(type)}
+                      className={cn(
+                        'h-8 rounded-md px-3 text-[13px] font-semibold transition',
+                        serviceFeeType === type ? 'bg-surface text-ink shadow-sm' : 'text-muted',
+                      )}
+                    >
+                      {type === 'AMOUNT' ? 'Rp' : '%'}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
 
             <label className="mt-2 flex h-10 w-full shrink-0 items-center gap-2 rounded-lg bg-soft px-3 text-muted">
               <PayIcon d="M4 6h16M4 11h10M4 16h7M15 19l5-5-2-2-5 5v2z" />

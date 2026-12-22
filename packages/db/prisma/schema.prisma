@@ -558,6 +558,8 @@ model Order {
   discountPercent Decimal        @default(0) @map("discount_percent") @db.Decimal(5, 2)
   discountAmount  Decimal        @default(0) @map("discount_amount") @db.Decimal(14, 2)
   serviceAmount   Decimal        @default(0) @map("service_amount") @db.Decimal(14, 2)
+  serviceFeeType  String?        @map("service_fee_type") @db.VarChar(8)
+  serviceFeeValue Decimal?       @map("service_fee_value") @db.Decimal(14, 2)
   taxAmount       Decimal        @default(0) @map("tax_amount") @db.Decimal(14, 2)
   roundingAmount  Decimal        @default(0) @map("rounding_amount") @db.Decimal(14, 2)
   hppAmount       Decimal        @default(0) @map("hpp_amount") @db.Decimal(14, 2)

@@ -12,8 +12,11 @@ export function computeOrderTotals(input: OrderTotalsInput): OrderTotals {
   const subtotal = Math.max(0, input.subtotal);
   const discountAmount = Math.round((subtotal * input.discountPercent) / 100);
   const netSubtotal = subtotal - discountAmount;
-  const serviceAmount = Math.round((netSubtotal * input.serviceRate) / 100);
-  const taxAmount = Math.round(((netSubtotal + serviceAmount) * input.taxRate) / 100);
+  const fee = input.serviceFee;
+  const serviceAmount = fee
+    ? Math.round(fee.type === 'PERCENT' ? (netSubtotal * fee.value) / 100 : fee.value)
+    : Math.round((netSubtotal * input.serviceRate) / 100);
+  const taxAmount = Math.round(((netSubtotal + (fee ? 0 : serviceAmount)) * input.taxRate) / 100);
   const beforeRounding = netSubtotal + serviceAmount + taxAmount;
   const total = roundTo(beforeRounding, input.rounding);
   const roundingAmount = total - beforeRounding;

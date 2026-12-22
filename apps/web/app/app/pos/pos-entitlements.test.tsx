@@ -298,6 +298,61 @@ describe('POS dan entitlement', () => {
     );
   });
 
+  it('online food: service fee Rp atau % menggantikan layanan toko, tidak dipajaki, dan ikut terkirim', async () => {
+    const product = {
+      id: 'p1',
+      name: 'Cafe Latte',
+      description: '',
+      imageUrl: '',
+      price: 20000,
+      isActive: true,
+      publishedChannels: { POS: true },
+      stockStatus: 'OK',
+      capacity: 34,
+      category: { name: 'Coffee' },
+      modifiers: [],
+    };
+    const taxed = { ...store, settings: { ...store.settings, serviceRate: 5, taxRate: 10, taxName: 'PB1', rounding: 0 } };
+    asPhone();
+    apiFetch.mockImplementation((path: string, init?: { method?: string }) => {
+      if (path === '/orders' && init?.method === 'POST') {
+        return Promise.resolve({ order: { orderNo: 'POS-1', total: 25000 }, duplicate: false });
+      }
+      if (path === '/store') return Promise.resolve(taxed);
+      if (path.startsWith('/products')) return Promise.resolve([product]);
+      if (path === '/entitlements') return Promise.resolve(entitlements(true));
+      return Promise.resolve([]);
+    });
+
+    renderPos();
+    fireEvent.click(await screen.findByRole('button', { name: 'Tambah Cafe Latte' }));
+    await openOrder();
+    fireEvent.change(screen.getByLabelText('Tipe pesanan'), { target: { value: 'ONLINE' } });
+    fireEvent.click(screen.getByRole('button', { name: /Lanjut (ke p|P)embayaran/ }));
+    await screen.findByRole('button', { name: 'Konfirmasi order' });
+    expect(screen.queryByText(/Layanan \(5%\)/)).not.toBeInTheDocument();
+
+    // 20.000 + PB1 10% 2.000 + fee 10% 2.000 = 24.000
+    fireEvent.change(screen.getByLabelText('Service fee'), { target: { value: '10' } });
+    expect(screen.getByText('Service fee (10%)')).toBeInTheDocument();
+    expect(screen.getByText('Total pembayaran').parentElement).toHaveTextContent('Rp24.000');
+
+    // Rp 3.000: 20.000 + 2.000 + 3.000 = 25.000
+    fireEvent.click(screen.getByRole('button', { name: 'Rp' }));
+    fireEvent.change(screen.getByLabelText('Service fee'), { target: { value: '3000' } });
+    expect(screen.getByText('Total pembayaran').parentElement).toHaveTextContent('Rp25.000');
+    fireEvent.click(screen.getByRole('button', { name: 'Konfirmasi order' }));
+
+    await waitFor(() =>
+      expect(apiFetch).toHaveBeenCalledWith(
+        '/orders',
+        expect.objectContaining({
+          body: expect.objectContaining({ type: 'ONLINE', serviceFee: { type: 'AMOUNT', value: 3000 } }),
+        }),
+      ),
+    );
+  });
+
   it('komplimen: hanya tampil bila aktif, total Rp0, alasan wajib dan ikut terkirim', async () => {
     const product = {
       id: 'p1',
