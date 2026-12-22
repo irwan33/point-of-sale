@@ -1076,3 +1076,17 @@ Menjawab K1-K7 (catatan 07b423c); keputusan lengkap dan daftar endpoint terbatas
 - Bukti: Kelola QR di aplikasi (HP, akun Pemilik Kopi Sore) sekarang menampilkan `https://kopisore.ubykasir.com/m/fec5ebd2b2b11799d44eef0eb6e658a8` (sebelumnya `https://ubykasir.com/m/…`).
 - Belum dicek: pindai QR dengan kamera ponsel sungguhan.
 - Menunggu pemilik: QR yang sudah tercetak dengan alamat lama harus dicetak ulang dari Meja & QR (Cetak Semua QR); merge ke main.
+
+## 2026-12-22 — Push notification FCM untuk panggilan pelayan (commit 2df0b8c, 0fa85cd)
+
+- Branch `feat/push-service-calls` dari `fix/qr-tenant-url` (4d8036f). Belum di-deploy.
+- Permintaan pemilik: aplikasi tetap berbunyi saat ditutup atau di latar belakang ketika pelanggan menekan "Panggil pelayan" atau "Minta bill". Pemilik membuat proyek Firebase `ubykasir` (tanpa Analytics) dengan aplikasi Android `com.ubykasir.pos`.
+- Migrasi baru `20261222100000_device_tokens`: tabel `device_tokens` (token unik, staf, tenant, platform ANDROID/IOS; cascade saat staf atau tenant dihapus). Masuk `TENANT_TABLES`.
+- Endpoint: `POST /devices/push-token` {token, platform} (upsert ke staf yang login; token yang masih tercatat di tenant lain dihapus), `POST /devices/push-token/remove` {token} (lintas tenant, agar perangkat yang pindah usaha tidak lagi menerima push usaha lama).
+- Pemicu: `POST /public/service-requests` mengirim push ke perangkat staf aktif selain Dapur di tenant itu; tidak ditunggu, jadi kegagalan FCM tidak mengganggu pelanggan (hanya log warn). Judul "Meja 01 · Panggil pelayan", isi nama toko; Android prioritas HIGH, channel `service_calls`, suara default.
+- `lib/push.ts`: FCM HTTP v1. JWT service account RS256 ditandatangani dengan `node:crypto` lalu ditukar ke token akses OAuth (dipakai ulang sampai kedaluwarsa). Token tidak terdaftar (404/UNREGISTERED) dihapus. Tanpa paket npm baru.
+- Env baru `FCM_SERVICE_ACCOUNT_PATH` (ada di `.env.example`): path file JSON service account di server. Kosong di produksi berarti push mati dan panggilan tetap tampil di aplikasi; di dev/tes memakai pengirim palsu di memori.
+- Tes baru `apps/api/test/push-notifications.test.ts` (3 tes): daftar/pindah/hapus token dan validasi; penerima tanpa Dapur dengan penghapusan token mati; format permintaan OAuth dan FCM dengan `fetch` tiruan dan kunci RSA buatan tes.
+- Gerbang: lint dan typecheck lulus, build root 6/6, api 387, web 179, shared 122, ui 5, admin-web 9.
+- Belum diuji: pengiriman sungguhan ke FCM (butuh kunci service account) dan panggilan dari QR asli ke push (rute publik memanggil fungsi yang sudah diuji, tetapi rute itu sendiri belum diuji ujung ke ujung).
+- Menunggu pemilik: (1) buat kunci service account di Firebase Console (Project settings > Service accounts > Generate new private key), unggah ke server di luar `~/ubykasir-app` (mis. `~/secrets/fcm.json`, chmod 600), isi `FCM_SERVICE_ACCOUNT_PATH` di `.env` produksi; (2) izin deploy (ada migrasi baru, jalankan sebelum restart); (3) merge ke main.
