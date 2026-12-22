@@ -130,6 +130,30 @@ describe('Produk & HPP (Basic): QTY, edit, hapus', () => {
     );
   });
 
+  it('paket Inventory: Edit tampil di samping Resep, tanpa HPP manual/QTY, dan PATCH tidak mengirimnya', async () => {
+    mockApi([product({ isTracked: true, costPrice: null, stockQty: null, recipe: [{ ingredientId: 'i1', ingredientName: 'Ayam', baseUnit: 'pcs', quantity: 1, costPerUnit: 2000, available: 100 }] })]);
+    const inventory = { ...basicEntitlements, features: { ...basicEntitlements.features, hpp: true, inv: true } };
+    const base = apiFetch.getMockImplementation()!;
+    apiFetch.mockImplementation((path: string, options?: { method?: string }) =>
+      path === '/entitlements' ? Promise.resolve(inventory) : base(path, options),
+    );
+    const user = userEvent.setup();
+    renderPage();
+
+    expect(await screen.findByRole('button', { name: 'Resep' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Edit Kopi' }));
+    expect(screen.queryByLabelText('QTY dijual')).not.toBeInTheDocument();
+    const name = screen.getByDisplayValue('Kopi');
+    await user.clear(name);
+    await user.type(name, 'Kopi Susu');
+    await user.click(screen.getByRole('button', { name: 'Simpan' }));
+
+    await waitFor(() => {
+      const call = apiFetch.mock.calls.find(([path, options]) => path === '/products/p1' && options?.method === 'PATCH');
+      expect(call?.[1].body).toEqual({ name: 'Kopi Susu', description: '', categoryId: 'c1', price: 18000, imageUrl: '' });
+    });
+  });
+
   it('Hapus meminta konfirmasi lalu DELETE; produk nonaktif tidak tampil', async () => {
     mockApi([product(), product({ id: 'p2', name: 'Lama', isActive: false })]);
     const user = userEvent.setup();

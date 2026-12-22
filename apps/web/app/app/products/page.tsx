@@ -193,12 +193,17 @@ export default function ProductsPage() {
           categoryId: editForm.categoryId,
           price: Number(editForm.price),
           imageUrl: editForm.imageUrl,
-          costPrice: editForm.costPrice === '' ? null : Number(editForm.costPrice),
-          stockQty: Number(editForm.stockQty),
+          // Paket Inventory: HPP dari resep dan stok dari bahan, jadi HPP manual dan QTY tidak dikirim.
+          ...(manualHpp
+            ? {
+                costPrice: editForm.costPrice === '' ? null : Number(editForm.costPrice),
+                stockQty: Number(editForm.stockQty),
+              }
+            : {}),
         },
       }),
     onSuccess: () => {
-      toast('Produk disimpan. HPP pesanan lama tidak berubah.', 'success');
+      toast(manualHpp ? 'Produk disimpan. HPP pesanan lama tidak berubah.' : 'Produk disimpan.', 'success');
       setEditProduct(null);
       invalidateProducts();
     },
@@ -414,15 +419,13 @@ export default function ProductsPage() {
                         Resep
                       </Button>
                     )}
-                    {manualHpp && (
-                      <Button
-                        size="sm"
-                        onClick={() => openEdit(product)}
-                        aria-label={`Edit ${product.name}`}
-                      >
-                        Edit
-                      </Button>
-                    )}
+                    <Button
+                      size="sm"
+                      onClick={() => openEdit(product)}
+                      aria-label={`Edit ${product.name}`}
+                    >
+                      Edit
+                    </Button>
                     <Button
                       size="sm"
                       onClick={() => setDeleteProduct(product)}
@@ -519,7 +522,11 @@ export default function ProductsPage() {
         open={Boolean(editProduct)}
         onClose={() => setEditProduct(null)}
         title={editProduct ? `Edit ${editProduct.name}` : 'Edit produk'}
-        description="Mengubah HPP tidak mengubah HPP pesanan yang sudah dikonfirmasi."
+        description={
+          manualHpp
+            ? 'Mengubah HPP tidak mengubah HPP pesanan yang sudah dikonfirmasi.'
+            : 'HPP dihitung dari resep; ubah lewat tombol Resep.'
+        }
         size="sm"
         footer={
           <>
@@ -535,8 +542,9 @@ export default function ProductsPage() {
                 !editForm.name ||
                 !editForm.categoryId ||
                 Number(editForm.price) <= 0 ||
-                (editForm.costPrice !== '' && !(Number(editForm.costPrice) >= 0)) ||
-                !validQty(editForm.stockQty)
+                (manualHpp &&
+                  ((editForm.costPrice !== '' && !(Number(editForm.costPrice) >= 0)) ||
+                    !validQty(editForm.stockQty)))
               }
             >
               {editMutation.isPending ? 'Menyimpan...' : 'Simpan'}

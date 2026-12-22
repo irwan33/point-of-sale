@@ -1192,3 +1192,11 @@ Menjawab K1-K7 (catatan 07b423c); keputusan lengkap dan daftar endpoint terbatas
 - Atas izin pemilik ("merge ke main lalu deploy"). Tanpa migrasi, lockfile, atau skema. Paket 35 MB, 0 file .env, tanpa file kunci; `apps/web/.next` tanpa contoh kopi lama ("Susu segar=150": 0 file).
 - Backup `~/backups-pos/pos-20261222T191651Z-pre-deploy.sql.gz` (68 CREATE TABLE), ekstrak, restart 02:16 WIB. Pemeriksaan pertama: /masuk dan /admin/login 502 sesaat (aplikasi masih menyala); pemeriksaan ulang semua 200: /, /masuk, /admin/login, kopisore /login, /app/pos, /app/settings, /api/v1/public/store, menu QR anf.
 - Belum dicek: unduh template sungguhan dari akun toko.
+
+## 2026-12-23 — Tombol Edit produk di semua paket (commit 9507473)
+
+- Permintaan pemilik: tombol Edit di daftar Produk & HPP. Sebelumnya Edit hanya muncul untuk paket tanpa Inventory (HPP manual); paket Inventory hanya punya Resep dan Hapus sehingga nama/harga/kategori/gambar tidak bisa diubah.
+- Edit kini tampil di semua paket. Paket Inventory: form tanpa HPP per porsi dan QTY (ProductFields sudah menyembunyikannya), PATCH hanya mengirim name, description, categoryId, price, imageUrl; validasi HPP/QTY hanya untuk HPP manual; deskripsi modal "HPP dihitung dari resep; ubah lewat tombol Resep."; toast "Produk disimpan.".
+- Tes baru: web `paket Inventory: Edit tampil di samping Resep…` (products-qty-edit.test.tsx); aplikasi `productEditOnInventoryPlanSendsOnlyBasicFields`.
+- Gerbang: lint dan typecheck lulus, build root 6/6, shared 125, ui 5, admin-web 9, web 184, api 396. Aplikasi 87/0.
+- Menunggu pemilik: izin merge dan deploy.
