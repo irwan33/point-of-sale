@@ -1171,3 +1171,9 @@ Menjawab K1-K7 (catatan 07b423c); keputusan lengkap dan daftar endpoint terbatas
 - Permintaan pemilik: hapus "Versi MVP · PostgreSQL + Prisma + Fastify + Next.js" (database sebenarnya MariaDB). Baris dihapus seluruhnya; kalimat "Data transaksi tersimpan di database." tetap.
 - Gerbang: lint dan typecheck lulus, build root 6/6, shared 125, ui 5, admin-web 9, web 181, api 396.
 - Menunggu pemilik: izin deploy.
+
+## 2026-12-23 — Deploy produksi hapus teks versi (main eda6e7a)
+
+- Atas izin pemilik ("merge ke main lalu deploy lalu run di tablet"). Tanpa migrasi, lockfile, atau skema (tanpa prisma generate). Paket 35 MB, 0 file .env, tanpa file kunci; `apps/web/.next` tanpa "Versi MVP" (0 file), "Data transaksi tersimpan" ada (2 file).
+- Backup `~/backups-pos/pos-20261222T185940Z-pre-deploy.sql.gz` (68 CREATE TABLE), ekstrak, restart 01:59 WIB. /, /masuk, /admin/login, kopisore /login, /app/pos, /app/settings, /api/v1/public/store, menu QR anf semua 200.
+- Aplikasi: APK dari main 6a68f93 dipasang dan dijalankan di emulator tablet (kopisore, Pemilik); Pengaturan > Data dan sistem hanya menampilkan "Data transaksi tersimpan di database." tanpa teks versi.
