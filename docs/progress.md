@@ -1057,3 +1057,13 @@ Menjawab K1-K7 (catatan 07b423c); keputusan lengkap dan daftar endpoint terbatas
 - Setelah restart: /, /masuk, /daftar, /admin/login, kopisore /login, /app/home, /app/pos, /app/orders, /app/kds, /api/v1/public/store semua 200. CSS produksi `/_next/static/css/209cb2cdd2fcefed.css` berisi `--action:#7464d8` dan `--accent:#ece9fc` (token baru aktif).
 - Belum dicek: tampilan halaman staf di produksi setelah login.
 - Menunggu pemilik: merge `feat/lavender-os-ui` ke main bila disetujui.
+
+## 2026-12-22 — QR meja membuka menu tanpa subdomain tenant (commit 8061fdb)
+
+- Branch `fix/qr-tenant-url` dari main 13497b5; belum di-push, belum di-deploy.
+- Masalah: QR meja berisi `PUBLIC_APP_URL/m/<token>` (produksi `https://ubykasir.com/m/<token>`). Di domain utama API tidak tahu tenantnya: `curl https://ubykasir.com/api/v1/public/menu?token=…` -> `{"success":false,"error":{"code":"NOT_FOUND","message":"Toko untuk tenant ini belum tersedia."}}`, sedangkan `https://kopisore.ubykasir.com/api/v1/public/menu?token=…` -> `success:true` dengan menu Kopi Sore.
+- Perbaikan: `buildTableUrl` memakai subdomain tenant dari konteks permintaan bila host `PUBLIC_APP_URL` sama dengan `BASE_DOMAIN` (port dan protokol tetap). Tanpa konteks tenant hasilnya tetap seperti dulu.
+- Tes baru `apps/api/test/table-url.test.ts` (2 tes; gagal lebih dulu, lalu lulus).
+- Gerbang: lint dan typecheck lulus, build root 6/6, api 384, web 179, shared 122, ui 5, admin-web 9.
+- Catatan: QR yang sudah dicetak dengan alamat lama tetap gagal sampai dicetak ulang dari Meja & QR (token sama, hanya alamatnya). Alternatif tanpa cetak ulang: domain utama mencari tenant dari token di `/m/<token>`; belum dibuat karena perlu keputusan pemilik.
+- Menunggu pemilik: izin push, merge, dan deploy produksi.
