@@ -9,6 +9,8 @@ import {
   updateProductSchema,
 } from '@pos/shared';
 
+import { z } from 'zod';
+
 import { actorFromUser } from '../../lib/actor';
 import { writeAudit } from '../../lib/audit';
 import { serializeProduct, serializeProductForPlan, whyProductNotReady } from '../../lib/catalog';
@@ -18,6 +20,7 @@ import { paginateArray, success } from '../../lib/http';
 import { prisma } from '../../lib/prisma';
 import { productInclude, type ProductWithRelations } from '../../lib/query-types';
 import { getStoreContext } from '../../lib/store';
+import { readProductImage, storeProductImage } from '../../lib/storage';
 import { withTenantLimitLock } from '../../lib/transaction';
 import type { AppInstance } from '../../types';
 
@@ -217,6 +220,34 @@ export async function productRoutes(app: AppInstance): Promise<void> {
         limitingIngredient: serialized.limitingIngredient,
         reason: whyProductNotReady(product),
       });
+    },
+  );
+
+  app.post(
+    '/products/images',
+    {
+      preHandler: [app.requirePermission('manage_products')],
+      // Di atas batas 2 MB agar berkas kebesaran dijawab pesan yang jelas, bukan 413.
+      bodyLimit: 3 * 1024 * 1024,
+      schema: { tags: ['Products'], summary: 'Unggah gambar produk', security: [{ bearerAuth: [] }] },
+    },
+    async (request) => {
+      if (!Buffer.isBuffer(request.body)) throw badRequest('Kirim gambar sebagai body biner (image/jpeg, image/png, atau image/webp).');
+      return success({ imageUrl: await storeProductImage(request.user.tenantId, request.body) });
+    },
+  );
+
+  app.get(
+    '/media/products/:tenantId/:name',
+    { schema: { tags: ['Products'], summary: 'Gambar produk (publik)', params: z.object({ tenantId: z.string(), name: z.string() }) } },
+    async (request, reply) => {
+      const image = await readProductImage(request.params.tenantId, request.params.name);
+      if (!image) throw notFound('Gambar tidak ditemukan.');
+      return reply
+        .header('content-type', image.mimeType)
+        .header('cache-control', 'public, max-age=31536000, immutable')
+        .header('x-content-type-options', 'nosniff')
+        .send(image.buffer);
     },
   );
 
