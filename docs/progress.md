@@ -1139,3 +1139,13 @@ Menjawab K1-K7 (catatan 07b423c); keputusan lengkap dan daftar endpoint terbatas
 - Setelah restart: /, /masuk, /admin/login, kopisore /login, /app/pos, /app/products, /api/v1/public/store semua 200. `POST /api/v1/products/images` tanpa login -> 401; `GET /api/v1/media/products/<uuid>/<uuid>.jpg` -> 404 "Gambar tidak ditemukan."; path dengan `..%2F` -> 403 dari server web.
 - Belum dicek: unggah gambar dan sinkron pesanan offline sungguhan (keduanya menulis data produksi).
 - Menunggu pemilik: uji upload gambar dari Produk & HPP dan satu pesanan offline saat toko buka; merge `feat/offline-orders` ke main dan `feat/offline-kasir` ke main repo aplikasi.
+
+## 2026-12-23 — Service fee online food (commit ef5c463)
+
+- Permintaan pemilik: popup pembayaran online food mendapat service fee Rp atau %. Keputusan pemilik: fee ditambahkan ke total; diisi kasir per pesanan; tidak dikenai pajak; untuk online food menggantikan service charge toko; web dan aplikasi.
+- `computeOrderTotals` menerima `serviceFee {type: AMOUNT|PERCENT, value}`: bila ada, `serviceAmount` = fee (% dari subtotal setelah diskon), pajak hanya dari subtotal setelah diskon, lalu pembulatan. Skema `createOrderSchema.serviceFee` (value 0..MAX_MONEY_VALUE, PERCENT maks 100, hanya type ONLINE).
+- Server: pesanan ONLINE non-komplimen selalu menyimpan fee (kosong = AMOUNT 0) sehingga service toko tidak dihitung; komplimen menggugurkan fee. Migrasi baru `20261223100000_order_service_fee` (kolom `service_fee_type` VARCHAR(8), `service_fee_value` DECIMAL(14,2), keduanya NULL). Ubah item (`updateOrderItem`) dan tambah item menghitung ulang memakai fee tersimpan; pesanan lama (NULL) tetap memakai service toko.
+- Web: Kasir popup pembayaran isian "Service fee" + pilihan Rp/% khusus online food; ringkasan "Service fee (10%)" atau "Service fee"; struk web memakai label Service fee untuk online food.
+- Tes baru: shared `money.test.ts` 3 kasus fee; api `order-service-fee.test.ts` (3 tes: % 48.000 lalu ubah item 24.000, Rp 3.000 = 25.000, online tanpa fee 22.000, takeaway tetap service toko 23.100, komplimen 0, validasi 400); web `online food: service fee Rp atau %…`.
+- Gerbang: lint dan typecheck lulus, build root 6/6, shared 125, ui 5, admin-web 9, web 180, api 396.
+- Menunggu pemilik: izin deploy (dengan migrasi database baru).

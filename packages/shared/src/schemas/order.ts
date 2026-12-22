@@ -11,6 +11,7 @@ import {
 import {
   MAX_DISCOUNT_PERCENT,
   MAX_ITEM_NOTE_LENGTH,
+  MAX_MONEY_VALUE,
   MAX_ORDER_NOTE_LENGTH,
 } from '../constants/limits';
 import {
@@ -55,6 +56,10 @@ export const createOrderSchema = z
     discountPercent: z.number().finite().min(0).max(MAX_DISCOUNT_PERCENT).default(0),
     paymentMethod: paymentMethodSchema.default('CASH'),
     complimentReason: z.string().trim().max(160).optional(),
+    // Service fee online food diisi kasir (Rp atau %); menggantikan service toko, tidak dikenai pajak.
+    serviceFee: z
+      .object({ type: z.enum(['AMOUNT', 'PERCENT']), value: z.number().finite().min(0).max(MAX_MONEY_VALUE) })
+      .optional(),
     // Jam penjualan di perangkat untuk pesanan kasir dari antrean offline (aplikasi mobile).
     offlineAt: z.string().datetime({ offset: true }).optional(),
     lines: z.array(orderLineSchema).min(1, 'Keranjang tidak boleh kosong').max(100),
@@ -81,6 +86,22 @@ export const createOrderSchema = z
         code: z.ZodIssueCode.custom,
         message: 'Pesanan online food dibuat dari kasir dan wajib memilih platform',
         path: ['onlinePlatform'],
+      });
+    }
+
+    if (value.serviceFee && value.type !== 'ONLINE') {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Service fee hanya untuk pesanan online food',
+        path: ['serviceFee'],
+      });
+    }
+
+    if (value.serviceFee?.type === 'PERCENT' && value.serviceFee.value > 100) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Service fee maksimal 100%',
+        path: ['serviceFee', 'value'],
       });
     }
 

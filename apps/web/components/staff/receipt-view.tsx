@@ -73,7 +73,7 @@ export function ReceiptView({ data }: { data: ReceiptResponse }) {
       )}
       {order.serviceAmount > 0 && (
         <div className="flex justify-between gap-2">
-          <span>Layanan</span>
+          <span>{order.type === 'ONLINE' ? 'Service fee' : 'Layanan'}</span>
           <span>{formatIDR(order.serviceAmount)}</span>
         </div>
       )}

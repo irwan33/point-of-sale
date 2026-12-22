@@ -42,6 +42,61 @@ describe('computeOrderTotals', () => {
   });
 });
 
+describe('computeOrderTotals with online service fee', () => {
+  it('replaces store service with a percent fee from the discounted subtotal and leaves it untaxed', () => {
+    expect(
+      computeOrderTotals({
+        subtotal: 100_000,
+        discountPercent: 0,
+        serviceRate: 5,
+        taxRate: 11,
+        rounding: 0,
+        serviceFee: { type: 'PERCENT', value: 10 },
+      }),
+    ).toEqual({
+      subtotal: 100_000,
+      discountAmount: 0,
+      serviceAmount: 10_000,
+      taxAmount: 11_000,
+      roundingAmount: 0,
+      total: 121_000,
+    });
+  });
+
+  it('adds a fixed Rp fee after discount and tax, then rounds', () => {
+    expect(
+      computeOrderTotals({
+        subtotal: 100_000,
+        discountPercent: 10,
+        serviceRate: 5,
+        taxRate: 11,
+        rounding: 500,
+        serviceFee: { type: 'AMOUNT', value: 5_000 },
+      }),
+    ).toEqual({
+      subtotal: 100_000,
+      discountAmount: 10_000,
+      serviceAmount: 5_000,
+      taxAmount: 9_900,
+      roundingAmount: 100,
+      total: 105_000,
+    });
+  });
+
+  it('treats a zero fee as no service at all', () => {
+    expect(
+      computeOrderTotals({
+        subtotal: 50_000,
+        discountPercent: 0,
+        serviceRate: 5,
+        taxRate: 0,
+        rounding: 0,
+        serviceFee: { type: 'AMOUNT', value: 0 },
+      }).total,
+    ).toBe(50_000);
+  });
+});
+
 describe('roundTo', () => {
   it('rounds to the nearest configured step', () => {
     expect(roundTo(103_950, 500)).toBe(104_000);

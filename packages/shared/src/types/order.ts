@@ -4,6 +4,13 @@ export interface OrderTotalsInput {
   serviceRate: number;
   taxRate: number;
   rounding: number;
+  /** Service fee online food yang diisi kasir; bila ada, menggantikan service toko dan tidak dikenai pajak. */
+  serviceFee?: ServiceFee | null;
+}
+
+export interface ServiceFee {
+  type: 'AMOUNT' | 'PERCENT';
+  value: number;
 }
 
 export interface OrderTotals {
