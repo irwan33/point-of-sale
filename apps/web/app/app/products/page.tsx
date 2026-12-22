@@ -22,7 +22,7 @@ import {
 } from '@pos/ui';
 import { useState } from 'react';
 
-import { apiFetch, getApiErrorMessage } from '@/lib/api';
+import { apiFetch, apiUploadFile, getApiErrorMessage } from '@/lib/api';
 import { FeatureNotice } from '@/components/staff/feature-notice';
 import { hasFeature, useEntitlements } from '@/lib/entitlements';
 import { productStatusTone } from '@/lib/format';
@@ -762,11 +762,10 @@ function ProductFields({
           }
         />
       </Field>
-      <Field label="URL gambar (opsional)">
-        <Input
+      <Field label="Gambar (opsional)" hint="JPG, PNG, atau WebP; dikecilkan otomatis">
+        <ProductImageInput
           value={form.imageUrl}
-          onChange={(event) => setForm((current) => ({ ...current, imageUrl: event.target.value }))}
-          placeholder="https://..."
+          onChange={(imageUrl) => setForm((current) => ({ ...current, imageUrl }))}
         />
       </Field>
       {manualHpp ? (
@@ -803,6 +802,67 @@ function ProductFields({
           Produk baru berstatus “Setup belum lengkap” sampai resep diisi.
         </p>
       )}
+    </div>
+  );
+}
+
+/** Sisi terpanjang 1024 px, JPEG 85%: foto kamera ponsel jadi sekitar 100-300 KB, di bawah batas server 2 MB. */
+async function shrinkImage(file: File): Promise<File> {
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, 1024 / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  const context = canvas.getContext('2d');
+  if (!context) return file;
+  context.fillStyle = '#ffffff'; // PNG transparan tidak menjadi hitam di JPEG
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.85));
+  return blob ? new File([blob], 'produk.jpg', { type: 'image/jpeg' }) : file;
+}
+
+function ProductImageInput({ value, onChange }: { value: string; onChange: (imageUrl: string) => void }) {
+  const { toast } = useToast();
+  const [uploading, setUploading] = useState(false);
+
+  async function pick(file: File | undefined) {
+    if (!file) return;
+    setUploading(true);
+    try {
+      const result = await apiUploadFile<{ imageUrl: string }>('/products/images', await shrinkImage(file));
+      onChange(result.imageUrl);
+    } catch (error) {
+      toast(getApiErrorMessage(error), 'error');
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  return (
+    <div className="flex items-center gap-3">
+      {value ? (
+        // eslint-disable-next-line @next/next/no-img-element -- gambar tenant dari API sendiri atau URL lama
+        <img src={value} alt="Gambar produk" className="h-16 w-16 rounded-lg border border-line object-cover" />
+      ) : null}
+      <label className="cursor-pointer rounded-lg border border-line px-3 py-2 text-sm font-semibold">
+        {uploading ? 'Mengunggah...' : value ? 'Ganti gambar' : 'Pilih gambar'}
+        <input
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          className="sr-only"
+          disabled={uploading}
+          onChange={(event) => {
+            void pick(event.target.files?.[0]);
+            event.target.value = '';
+          }}
+        />
+      </label>
+      {value && !uploading ? (
+        <Button type="button" variant="ghost" size="sm" onClick={() => onChange('')}>
+          Hapus
+        </Button>
+      ) : null}
     </div>
   );
 }

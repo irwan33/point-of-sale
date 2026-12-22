@@ -32,8 +32,17 @@ import { prisma } from '../../lib/prisma';
 import { orderInclude } from '../../lib/query-types';
 import { serializeOrder, serializeOrderSummary } from '../../lib/serialization';
 import { getStoreContext, getStoreTimezone } from '../../lib/store';
-import { localDateRange } from '../../lib/time';
+import { localDateRange, localDateString } from '../../lib/time';
 import type { AppInstance } from '../../types';
+
+/** Jam penjualan offline: diganti jam server bila lebih dari 5 menit di depan atau bulannya sudah tutup buku. */
+async function offlineSaleTime(value: string, store: Awaited<ReturnType<typeof getStoreContext>>): Promise<Date | null> {
+  const at = new Date(value);
+  if (at.getTime() > Date.now() + 5 * 60_000) return null;
+  const yearMonth = localDateString(at, getStoreTimezone(store)).slice(0, 7);
+  const closed = await prisma.periodClose.findFirst({ where: { yearMonth, reopenedAt: null }, select: { id: true } });
+  return closed ? null : at;
+}
 
 export async function orderRoutes(app: AppInstance): Promise<void> {
   app.get(
@@ -76,6 +85,8 @@ export async function orderRoutes(app: AppInstance): Promise<void> {
           ? {
               OR: [
                 { orderNo: { contains: q } },
+                // Nomor sementara pesanan offline (OFF-xxxx) ada di idempotencyKey.
+                { idempotencyKey: { contains: q } },
                 { customerName: { contains: q } },
                 { customerPhone: { contains: q } },
               ],
@@ -187,6 +198,7 @@ export async function orderRoutes(app: AppInstance): Promise<void> {
         discountPercent: request.body.discountPercent,
         paymentMethod: request.body.paymentMethod,
         complimentReason: request.body.complimentReason,
+        offline: request.body.offlineAt ? { at: await offlineSaleTime(request.body.offlineAt, store) } : undefined,
         idempotencyKey: request.body.idempotencyKey,
         lines: request.body.lines.map((line) => ({
           productId: line.productId,

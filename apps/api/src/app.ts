@@ -53,7 +53,7 @@ export async function buildApp(options: { logStream?: NodeJS.WritableStream } = 
   await registerAdminAuth(app);
 
   app.addContentTypeParser(
-    ['image/jpeg', 'image/png', 'application/pdf'],
+    ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'],
     { parseAs: 'buffer' },
     (_request, body, done) => {
       done(null, body);

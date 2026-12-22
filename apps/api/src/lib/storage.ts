@@ -130,3 +130,42 @@ export async function removeInvoiceProof(storageKey: string): Promise<void> {
 export function getStorageRoot(): string {
   return storageRoot();
 }
+
+const PRODUCT_IMAGE_MAX_BYTES = 2 * 1024 * 1024;
+const PRODUCT_IMAGE_TYPES = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp' } as const;
+type ProductImageExtension = keyof typeof PRODUCT_IMAGE_TYPES;
+const PRODUCT_IMAGE_NAME = /^[0-9a-f-]{36}\.(jpg|png|webp)$/;
+const UUID = /^[0-9a-f-]{36}$/;
+
+function detectProductImage(buffer: Buffer): ProductImageExtension | null {
+  const proof = detectProofType(buffer);
+  if (proof?.mimeType === 'image/jpeg') return 'jpg';
+  if (proof?.mimeType === 'image/png') return 'png';
+  if (buffer.subarray(0, 4).toString('ascii') === 'RIFF' && buffer.subarray(8, 12).toString('ascii') === 'WEBP') return 'webp';
+  return null;
+}
+
+/** Gambar produk publik (menu QR, website): nama UUID acak, path relatif ke host tenant. */
+export async function storeProductImage(tenantId: string, buffer: Buffer): Promise<string> {
+  if (buffer.length === 0) throw badRequest('Berkas gambar kosong.');
+  if (buffer.length > PRODUCT_IMAGE_MAX_BYTES) throw badRequest('Ukuran gambar maksimal 2 MB.');
+  const extension = detectProductImage(buffer);
+  if (!extension) throw badRequest('Gambar harus berupa JPG, PNG, atau WebP.');
+  const name = `${randomUUID()}.${extension}`;
+  const target = resolveKey(`product-images/${tenantId}/${name}`);
+  await mkdir(dirname(target), { recursive: true });
+  await writeFile(target, buffer, { mode: 0o640 });
+  return `/api/v1/media/products/${tenantId}/${name}`;
+}
+
+/** null bila nama tidak sah atau berkas tidak ada. */
+export async function readProductImage(tenantId: string, name: string): Promise<{ buffer: Buffer; mimeType: string } | null> {
+  const match = PRODUCT_IMAGE_NAME.exec(name);
+  if (!UUID.test(tenantId) || !match) return null;
+  try {
+    const buffer = await readFile(resolveKey(`product-images/${tenantId}/${name}`));
+    return { buffer, mimeType: PRODUCT_IMAGE_TYPES[match[1] as ProductImageExtension] };
+  } catch {
+    return null;
+  }
+}
