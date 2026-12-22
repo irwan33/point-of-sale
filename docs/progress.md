@@ -1130,3 +1130,12 @@ Menjawab K1-K7 (catatan 07b423c); keputusan lengkap dan daftar endpoint terbatas
 - Gerbang: lint dan typecheck lulus, build root 6/6, api 393, web 179, shared 122, ui 5, admin-web 9.
 - Catatan: `offlineAt` dikirim klien yang sudah login sebagai staf dengan izin `manage_orders`; staf itu bisa saja melewati cek stok dengan mengirim field ini. Risiko diterima sesuai keputusan pemilik (stok boleh minus) dan terlihat di Inventory.
 - Menunggu pemilik: izin deploy (bersama upload gambar produk).
+
+## 2026-12-23 — Deploy produksi upload gambar produk dan pesanan offline (commit 9d6223b)
+
+- Atas izin pemilik ("commit, push lalu deploy"): branch `feat/offline-orders` (memuat `feat/product-image-upload`) di-deploy. Belum di-merge ke main.
+- Tanpa migrasi, tanpa perubahan lockfile dan skema (tidak perlu `prisma generate`). Paket 35 MB, 0 file .env, tanpa file kunci; `apps/api/dist/app-TZM7CHOR.js` berisi `offlineAt` dan `products/images`, `chunk-VKU4QMDH.js` berisi `media/products`.
+- Urutan: backup `~/backups-pos/pos-20261222T174901Z-pre-deploy.sql.gz` (68 CREATE TABLE), ekstrak, restart.
+- Setelah restart: /, /masuk, /admin/login, kopisore /login, /app/pos, /app/products, /api/v1/public/store semua 200. `POST /api/v1/products/images` tanpa login -> 401; `GET /api/v1/media/products/<uuid>/<uuid>.jpg` -> 404 "Gambar tidak ditemukan."; path dengan `..%2F` -> 403 dari server web.
+- Belum dicek: unggah gambar dan sinkron pesanan offline sungguhan (keduanya menulis data produksi).
+- Menunggu pemilik: uji upload gambar dari Produk & HPP dan satu pesanan offline saat toko buka; merge `feat/offline-orders` ke main dan `feat/offline-kasir` ke main repo aplikasi.
