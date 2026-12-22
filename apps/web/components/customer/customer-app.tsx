@@ -485,9 +485,6 @@ export function CustomerApp({ mode, token }: { mode: CustomerMode; token?: strin
                 {orders.length ? ` (${orders.length})` : ''}
               </button>
             </div>
-            <Link href="/" className="text-[10px] text-muted underline">
-              Keluar
-            </Link>
           </div>
         )}
 
@@ -993,9 +990,6 @@ function CustomerFrame({
                 </small>
               </div>
             </div>
-            <Link href="/" className="text-[10px] text-muted underline">
-              Tutup
-            </Link>
           </div>
         </header>
         {children}

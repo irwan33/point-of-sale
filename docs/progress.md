@@ -1149,3 +1149,10 @@ Menjawab K1-K7 (catatan 07b423c); keputusan lengkap dan daftar endpoint terbatas
 - Tes baru: shared `money.test.ts` 3 kasus fee; api `order-service-fee.test.ts` (3 tes: % 48.000 lalu ubah item 24.000, Rp 3.000 = 25.000, online tanpa fee 22.000, takeaway tetap service toko 23.100, komplimen 0, validasi 400); web `online food: service fee Rp atau %…`.
 - Gerbang: lint dan typecheck lulus, build root 6/6, shared 125, ui 5, admin-web 9, web 180, api 396.
 - Menunggu pemilik: izin deploy (dengan migrasi database baru).
+## 2026-12-23 — Menu pelanggan tidak lagi membuka login staf (commit 5a46e55)
+
+- Laporan pemilik: di halaman menu hasil scan QR di HP, navigasi kembali membuka halaman login staf. Penyebab: tautan "Tutup" (header) dan "Keluar" (bilah Menu/Pesanan saya) di `customer-app.tsx` mengarah ke `/`, dan middleware mengalihkan `/` di subdomain toko ke `/login`. Berlaku untuk mode QR dan pesan online (/order).
+- Keputusan pemilik: hapus kedua tautan (pelanggan cukup menutup tab).
+- Tes baru `components/customer/customer-app.test.tsx`: menu QR tidak punya tautan Keluar/Tutup atau tautan ke / dan /login (gagal sebelum perbaikan, lulus sesudahnya).
+- Gerbang (branch `fix/customer-menu-links` dari main): lint dan typecheck lulus, build root 6/6, shared 122, ui 5, admin-web 9, web 180, api 393.
+- Menunggu pemilik: izin deploy.
