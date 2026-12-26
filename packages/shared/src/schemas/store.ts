@@ -24,10 +24,10 @@ import {
 } from './common';
 
 export const storeProfileSchema = z.object({
-  name: z.string().trim().min(2, 'Nama toko minimal 2 karakter').max(40),
-  tagline: z.string().trim().max(80).default(''),
-  address: z.string().trim().max(160).default(''),
-  city: z.string().trim().max(80).default(''),
+  name: z.string().trim().min(2, 'Nama toko minimal 2 karakter').max(40, 'Nama toko maksimal 40 karakter'),
+  tagline: z.string().trim().max(80, 'Tagline maksimal 80 karakter').default(''),
+  address: z.string().trim().max(160, 'Alamat maksimal 160 karakter').default(''),
+  city: z.string().trim().max(80, 'Kota maksimal 80 karakter').default(''),
   phone: z.union([phoneNumberSchema, z.literal('')]).optional(),
   email: z.union([emailSchema, z.literal('')]).optional(),
   slug: slugSchema,
