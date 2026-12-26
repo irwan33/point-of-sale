@@ -21,6 +21,11 @@ function failure(
   };
 }
 
+// Web dan aplikasi menampilkan message apa adanya: sebut aturan pertama yang dilanggar.
+function validationMessage(first?: string): string {
+  return first ? `Validasi input gagal: ${first}` : 'Validasi input gagal.';
+}
+
 export async function registerErrorHandler(app: FastifyInstance): Promise<void> {
   app.setErrorHandler((error, request, reply) => {
     if (error instanceof AppError) {
@@ -30,13 +35,13 @@ export async function registerErrorHandler(app: FastifyInstance): Promise<void> 
     if (hasZodFastifySchemaValidationErrors(error)) {
       return reply
         .status(400)
-        .send(failure('VALIDATION_ERROR', 'Validasi input gagal.', error.validation));
+        .send(failure('VALIDATION_ERROR', validationMessage(error.validation[0]?.message), error.validation));
     }
 
     if (error instanceof ZodError) {
       return reply
         .status(400)
-        .send(failure('VALIDATION_ERROR', 'Validasi input gagal.', error.flatten()));
+        .send(failure('VALIDATION_ERROR', validationMessage(error.issues[0]?.message), error.flatten()));
     }
 
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
