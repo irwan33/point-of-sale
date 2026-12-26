@@ -1214,3 +1214,10 @@ Menjawab K1-K7 (catatan 07b423c); keputusan lengkap dan daftar endpoint terbatas
 - Tes baru: api `validation-message.test.ts` (gagal sebelum perbaikan: Received "Validasi input gagal.").
 - Gerbang: lint dan typecheck lulus, build 6/6, shared 125, ui 5, admin-web 9, web 184, api 397.
 - Menunggu pemilik: izin merge dan deploy.
+
+## 2026-12-26 — Deploy produksi pesan validasi (main 2652d16)
+
+- Atas izin pemilik. main 2652d16, tree sama dengan branch. Tanpa migrasi. Paket 35 MB, 0 file .env, tanpa file kunci; `apps/api/dist/app-*.js` memuat "Validasi input gagal: ".
+- Backup `~/backups-pos/pos-20261226T011527Z-pre-deploy.sql.gz` (68 tabel), ekstrak, restart 08:15 WIB. Pemeriksaan pertama semua 200: /, /masuk, /admin/login, kopisore /login, /app/settings, /api/v1/public/store, menu QR anf.
+- Bukti tanpa menulis data: `curl -X POST -d '{}' https://ubykasir.com/api/v1/public/newsletter` → `VALIDATION_ERROR | Validasi input gagal: Required` (ditolak skema sebelum handler).
+- Penyimpangan yang ditemukan, tidak diubah: kolom yang tidak dikirim sama sekali masih memakai pesan bawaan zod berbahasa Inggris ("Required"); form profil toko selalu mengirim semua kolom sehingga tidak terkena. Login akun (`auth/account.ts`) memakai validasinya sendiri dan untuk body kosong menjawab "Required" (perilaku lama).
