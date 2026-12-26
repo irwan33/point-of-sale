@@ -1205,3 +1205,12 @@ Menjawab K1-K7 (catatan 07b423c); keputusan lengkap dan daftar endpoint terbatas
 
 - Atas izin pemilik ("ya"). Kedua repo digabung ke main (web 04ff41b, aplikasi 7035ee0), tree sama dengan branch yang lulus gate. Tanpa migrasi. Paket 35 MB, 0 file .env, tanpa file kunci; `apps/web/.next` memuat "HPP dihitung dari resep" (2 file).
 - Backup `~/backups-pos/pos-20261222T194753Z-pre-deploy.sql.gz` (68 CREATE TABLE), ekstrak, restart 02:47 WIB. Pemeriksaan pertama sebagian belum 200 (aplikasi masih menyala); pemeriksaan kedua semua 200: /, /masuk, /admin/login, kopisore /login, /app/pos, /app/products, /api/v1/public/store, menu QR anf.
+
+## 2026-12-26 — Pesan "Validasi input gagal" di edit profil toko (commit 94ebd0c)
+
+- Laporan pemilik: edit profil toko error "validasi input gagal". Log akses produksi: PATCH /api/v1/store dari aplikasi (ktor-client) 400 pukul 08:03:25, 08:03:31, 08:03:39, lalu 200 pukul 08:06:16. Data profil 5 toko di produksi (dibaca saja) semuanya valid, jadi yang ditolak adalah isian baru; body aplikasi sama dengan web.
+- Akar masalah: error handler API selalu mengirim message "Validasi input gagal." tanpa menyebut aturan, dan web maupun aplikasi menampilkan message itu apa adanya.
+- Perbaikan: message menjadi "Validasi input gagal: <pesan aturan pertama>" (mis. "Nomor telepon tidak valid"); batas panjang profil toko berpesan Indonesia (nama 40, tagline 80, alamat 160, kota 80). Aturan validasi tidak berubah. Aplikasi tidak perlu diubah (`apiErrorMessage` memakai message server).
+- Tes baru: api `validation-message.test.ts` (gagal sebelum perbaikan: Received "Validasi input gagal.").
+- Gerbang: lint dan typecheck lulus, build 6/6, shared 125, ui 5, admin-web 9, web 184, api 397.
+- Menunggu pemilik: izin merge dan deploy.
