@@ -104,6 +104,19 @@ describe('admin tenants: add-on Meja & QR', () => {
     );
   }
 
+  it('Perpanjang mengirim jumlah hari dari isian; di luar 1-365 tombol terkunci', async () => {
+    renderDetail([], false);
+    fireEvent.click(await screen.findByRole('button', { name: 'Buka' }));
+    const days = await screen.findByLabelText('Jumlah hari');
+    fireEvent.change(days, { target: { value: '400' } });
+    expect((screen.getByRole('button', { name: /^Perpanjang/ }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(days, { target: { value: '14' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Perpanjang 14 hari' }));
+    await vi.waitFor(() =>
+      expect(adminFetch).toHaveBeenCalledWith('/admin/tenants/t1/extend', { method: 'POST', body: { days: 14 } }),
+    );
+  });
+
   it('paket tanpa qr: toggle mengirim PATCH features', async () => {
     renderDetail(['kds'], false);
     fireEvent.click(await screen.findByRole('button', { name: 'Buka' }));
