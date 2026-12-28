@@ -578,10 +578,9 @@ export async function adminTenantRoutes(app: AppInstance): Promise<void> {
       }
 
       const now = new Date();
-      // Trial yang habis (Jatuh tempo, belum pernah ada tagihan lunas) kembali ke Uji coba.
+      // Jatuh tempo yang belum pernah punya tagihan lunas kembali ke Uji coba (keputusan pemilik 2026-12-28).
       const reopenTrial =
         before.status === 'OVERDUE' &&
-        before.trialEndsAt !== null &&
         (await prisma.invoice.count({ where: { tenantId: before.id, status: 'PAID' } })) === 0;
       const trial = before.status === 'TRIAL' || reopenTrial;
       const base =

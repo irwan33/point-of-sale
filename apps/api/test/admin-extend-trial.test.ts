@@ -35,10 +35,10 @@ describe('Admin memperpanjang trial dengan jumlah hari', () => {
       payload: { days },
     });
 
-  async function trialTenant(status: 'TRIAL' | 'OVERDUE', trialEndsAt: Date) {
+  async function trialTenant(status: 'TRIAL' | 'OVERDUE', end: Date, trialEndsAt: Date | null = end) {
     const shop = await tenantOnPlan(app, 'BASIC', tenantIds);
     await prismaAdmin.tenant.update({ where: { id: shop.tenantId }, data: { status, trialEndsAt } });
-    await prismaAdmin.subscription.update({ where: { tenantId: shop.tenantId }, data: { currentPeriodEnd: trialEndsAt } });
+    await prismaAdmin.subscription.update({ where: { tenantId: shop.tenantId }, data: { currentPeriodEnd: end } });
     return shop;
   }
 
@@ -63,6 +63,15 @@ describe('Admin memperpanjang trial dengan jumlah hari', () => {
     expect(endsAt).toBeLessThan(before + 14 * DAY + 60_000);
     const sub = await prismaAdmin.subscription.findUniqueOrThrow({ where: { tenantId: shop.tenantId } });
     expect(sub.currentPeriodEnd.getTime()).toBe(endsAt);
+  });
+
+  it('Jatuh tempo tanpa tanggal trial tersimpan dan belum pernah bayar juga kembali ke Uji coba', async () => {
+    const shop = await trialTenant('OVERDUE', new Date(Date.now() - 3 * DAY), null);
+    const res = await extend(shop.tenantId, 14);
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json().data.status).toBe('TRIAL');
+    const tenant = await prismaAdmin.tenant.findUniqueOrThrow({ where: { id: shop.tenantId } });
+    expect(tenant.trialEndsAt?.getTime()).toBe(new Date(res.json().data.subscriptionEndsAt).getTime());
   });
 
   it('toko yang pernah bayar tetap Jatuh tempo; hanya masa langganan yang maju', async () => {
