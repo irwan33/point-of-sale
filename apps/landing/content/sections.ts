@@ -56,6 +56,8 @@ export const stepsContent = {
 
 // Testimoni wajib diganti kutipan pelanggan asli (keputusan pemilik 2026-12-28); ISI SENDIRI menahan build LANDING_STRICT.
 export const testimonialsContent = {
+  // Disembunyikan sampai pemilik mengirim 3 testimoni asli (keputusan pemilik 2026-12-28).
+  show: false,
   label: 'Kata pemilik usaha',
   title: 'Dipakai pemilik kafe dan F&B.',
   items: [

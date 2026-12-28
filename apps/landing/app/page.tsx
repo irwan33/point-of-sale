@@ -127,6 +127,7 @@ export default function HomePage() {
           </div>
         </section>
 
+        {t.show && (
         <section id="testimoni" className={styles.section} aria-labelledby="testimoni-title">
           <div className={`${styles.shell} ${styles.split}`}>
             <header className={styles.sectionHead}>
@@ -151,6 +152,7 @@ export default function HomePage() {
             </div>
           </div>
         </section>
+        )}
 
         <section id="harga" className={styles.section} aria-labelledby="harga-title">
           <div className={styles.shell}>
