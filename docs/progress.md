@@ -1271,3 +1271,10 @@ Menjawab K1-K7 (catatan 07b423c); keputusan lengkap dan daftar endpoint terbatas
 ## Sembunyikan WhatsApp footer landing (2026-12-28, branch fix/sembunyikan-whatsapp)
 - Keputusan pemilik (b) sebelum deploy 00:00: tautan WhatsApp contoh `wa.me/NOMOR_TELEPON` disembunyikan. `footerContent.contact.showWhatsapp = false`; `footer.tsx` merender kedua tautan WhatsApp (kolom Kontak saat newsletter aktif, tombol pengganti saat newsletter mati) hanya bila flag true. Untuk menampilkan lagi: isi nomor asli di `whatsappHref` dan set `showWhatsapp: true`.
 - Tes: e2e `hero.spec.ts` 0 tautan WhatsApp di footer dan 0 `a[href*="NOMOR_TELEPON"]`; tes flag newsletter mati ikut disesuaikan. Landing e2e 13 lulus, 1 dilewati; `curl localhost:3300 | grep -c NOMOR_TELEPON` = 0, `wa.me` = 0.
+
+## 2026-12-29 — Deploy produksi 00:00 WIB (main b2540bd)
+- Isi: landing pastel, diskon kasir berlaku saat diketik (tanpa tombol "Diskon %"), sembunyikan testimoni, hapus Minta demo, warna ungu + kolom kosong Masuk/Daftar, sembunyikan WhatsApp footer.
+- Gate qa sebelum deploy (4b90335): 749 tes lulus (shared 131, ui 5, admin-web 10, web 190, api 413), build 6/6, kontras lulus. Paket `deploy/pos-deploy.tgz` 35.807.496 byte, 0 file .env, 0 file kunci; tanpa migrasi dan tanpa prisma generate (db/api tidak berubah sejak e9004dc).
+- Backup DB `~/backups-pos/pos-20261228T170017Z-pre-deploy.sql.gz` (171.153 byte, 68 tabel). Salinan versi lama untuk rollback `~/backups-pos/app-e9004dc-pre-b2540bd.tgz` (40.081.404 byte). Ekstrak dan restart 00:00 WIB.
+- Smoke baca-saja, semua 200: /, /masuk, /daftar, /admin/login, kopisore /login, /api/v1/public/store. HTML landing: "Minta demo" 0, "Kata pemilik usaha" 0, NOMOR_TELEPON 0, wa.me 0. Chunk /masuk memuat `from-[#3f3496]` (1 chunk). Chunk kasir page-e568dc4db0871377.js: "Diskon %" 0, "Diskon persen" 1. Tidak ada transaksi dibuat.
+- Menunggu pemilik: placeholder EMAIL_ANDA di footer (3 kemunculan di HTML landing), 4 temuan security diskon/pembayaran di atas, nomor WhatsApp asli, 3 testimoni asli.
