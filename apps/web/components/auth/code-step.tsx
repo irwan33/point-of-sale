@@ -7,8 +7,18 @@ export type CodePurpose = 'REGISTER' | 'LOGIN' | 'RESET';
 export type ApiBody = { data?: Record<string, unknown>; error?: { message?: string; details?: { field?: string } } };
 
 const RESEND_SECONDS = 60;
+
+/**
+ * Kolom terkunci sampai disentuh supaya browser tidak mengisi email/password tersimpan saat halaman dibuka.
+ * Dibuka pada pointerdown (sebelum fokus, agar keyboard HP tetap muncul) dan pada fokus lewat Tab; saran browser tetap muncul saat kolom disentuh.
+ */
+export function useNoAutofill() {
+  const [armed, setArmed] = useState(false);
+  const arm = () => setArmed(true);
+  return { readOnly: !armed, onPointerDown: arm, onFocus: arm };
+}
 // !important: Button menggabungkan kelas tanpa tailwind-merge, jadi warna aksen harus mengalahkan varian `dark`.
-const ACCENT_BUTTON = '!border-[#2f9a7a] !bg-[#2f9a7a] hover:!bg-[#277f66] disabled:!border-[#e2e2e2] disabled:!bg-[#e2e2e2] disabled:!text-[#9a9a9a]';
+const ACCENT_BUTTON = '!border-action !bg-action hover:!bg-hover disabled:!border-[#e2e2e2] disabled:!bg-[#e2e2e2] disabled:!text-[#9a9a9a]';
 
 export async function postJson(url: string, payload: unknown): Promise<{ ok: boolean; status: number; body: ApiBody }> {
   const response = await fetch(url, {
@@ -109,7 +119,7 @@ export function CodeStep(props: {
             value={code}
             onChange={(event) => setCode(event.target.value.replace(/\D/g, ''))}
             aria-invalid={Boolean(error)}
-            className="h-12 !border-[#2f9a7a] text-[18px] tracking-[0.35em] placeholder:tracking-[0.25em]"
+            className="h-12 !border-action text-[18px] tracking-[0.35em] placeholder:tracking-[0.25em]"
           />
           {error && (
             <p role="alert" className="text-[12px] text-out">
@@ -127,13 +137,13 @@ export function CodeStep(props: {
             disabled={wait > 0}
             onClick={() => void resend()}
             data-testid="code-resend"
-            className="text-[13px] font-semibold text-[#2f9a7a] disabled:cursor-not-allowed disabled:text-faint"
+            className="text-[13px] font-semibold text-action disabled:cursor-not-allowed disabled:text-faint"
           >
             {wait > 0 ? `Kirim ulang kode (${wait} d)` : 'Kirim ulang kode'}
           </button>
         </div>
         <div className="flex items-center justify-end gap-6 border-t border-line px-6 py-4">
-          <button type="button" onClick={props.onCancel} className="text-[15px] font-semibold text-[#2f9a7a] hover:underline">
+          <button type="button" onClick={props.onCancel} className="text-[15px] font-semibold text-action hover:underline">
             Kembali
           </button>
           <Button type="submit" variant="dark" className={`h-11 px-6 text-[15px] ${ACCENT_BUTTON}`} disabled={pending || code.length !== 6} data-testid="code-submit">

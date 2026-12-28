@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { useState, type FormEvent } from 'react';
 
 import { AUTH_LINK, AuthShell } from '@/components/auth/auth-shell';
-import { ACCENT_BUTTON, CodeStep, errorText, postJson } from '@/components/auth/code-step';
+import { ACCENT_BUTTON, CodeStep, errorText, postJson, useNoAutofill } from '@/components/auth/code-step';
 import { PasswordInput } from '@/components/auth/password-input';
 
 type FieldName = 'email' | 'password' | 'confirm';
@@ -16,6 +16,7 @@ type Errors = Partial<Record<FieldName | 'form', string>>;
 export function RegisterAccount() {
   const [values, setValues] = useState<Record<FieldName, string>>({ email: '', password: '', confirm: '' });
   const [errors, setErrors] = useState<Errors>({});
+  const noAutofillEmail = useNoAutofill();
   const [submitting, setSubmitting] = useState(false);
   const [sentTo, setSentTo] = useState<string | null>(null);
   const set = (name: FieldName) => (event: { target: { value: string } }) =>
@@ -76,7 +77,7 @@ export function RegisterAccount() {
       </p>
       <form className="space-y-4" onSubmit={onSubmit} noValidate data-testid="register-account-form">
         <Field label="Email" error={errors.email}>
-          <Input name="email" type="email" autoComplete="email" className="h-12" value={values.email} onChange={set('email')} aria-invalid={Boolean(errors.email)} />
+          <Input name="email" type="email" autoComplete="email" {...noAutofillEmail} className="h-12" value={values.email} onChange={set('email')} aria-invalid={Boolean(errors.email)} />
         </Field>
         <Field label="Password" error={errors.password}>
           <PasswordInput name="password" autoComplete="new-password" className="h-12" value={values.password} onChange={set('password')} aria-invalid={Boolean(errors.password)} />
