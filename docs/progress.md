@@ -1249,3 +1249,8 @@ Menjawab K1-K7 (catatan 07b423c); keputusan lengkap dan daftar endpoint terbatas
 - Lokal: DB dev tertinggal migrasi `20261223100000_order_service_fee` (500 di daftar meja/dashboard); `prisma migrate deploy` di DB lokal saja.
 - Temuan security, belum diperbaiki (menunggu pemilik): (1) sedang, `POST /orders/:no/payments` menerima `amount` dari klien tanpa dibandingkan total (`order-service.ts:947`), lunas dengan bayar kurang; web dan aplikasi hanya mengirim `{method}`. (2) rendah, diskon > 2 desimal dihitung penuh tetapi tersimpan Decimal(5,2), total bisa bergeser saat tambah item. (3) cek: `POST /public/orders/:no/pay` (simulasi QRIS) bisa menandai lunas oleh pelanggan. (4) info: audit log tidak mencatat besar diskon.
 - Pertanyaan produk: diskon 100% pada ONLINE dengan service fee Rp menyisakan total = fee (sesuai rumus, dikunci di money.test.ts).
+
+## Sembunyikan testimoni landing (2026-12-28, branch fix/hide-testimoni)
+- Permintaan pemilik: bagian "Kata pemilik usaha" disembunyikan sampai ada 3 testimoni asli. `testimonialsContent.show = false` di `apps/landing/content/sections.ts`; `page.tsx` merender `#testimoni` hanya bila `show`. Isi slot ISI SENDIRI tetap di konten untuk diisi nanti, lalu `show: true`.
+- Tes: e2e `hero.spec.ts` testimoni tidak tampil selama `show` false (tiga kartu bila true); landing e2e 13 lulus, 1 dilewati. HTML hasil build tidak memuat "Kata pemilik usaha" (0 file).
+- Gate: lint OK, typecheck OK, shared 131, ui 5, admin-web 10, web 188, api 413, build 6/6.

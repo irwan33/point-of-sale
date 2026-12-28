@@ -27,7 +27,7 @@ for (const width of [360, 1280]) {
       ).toHaveAttribute('href', /wa\.me\/NOMOR_TELEPON$/);
     }
     await expect(page.getByRole('link', { name: /Minta demo/ }).first()).toBeVisible();
-    for (const title of [featuresContent.title, stepsContent.title, testimonialsContent.title]) {
+    for (const title of [featuresContent.title, stepsContent.title, ...(testimonialsContent.show ? [testimonialsContent.title] : [])]) {
       await expect(page.getByRole('heading', { level: 2, name: title })).toBeVisible();
     }
     await expect(page.locator('article[data-feature]')).toHaveCount(6);
@@ -245,9 +245,14 @@ test('cara kerja: tiga langkah bernomor dan tiga layar ponsel', async ({ page })
   }
 });
 
-test('testimoni: tiga kartu dari konten', async ({ page }) => {
+test('testimoni: tiga kartu dari konten, atau tidak tampil selama disembunyikan', async ({ page }) => {
   await page.goto('/');
   const section = page.locator('#testimoni');
+  if (!testimonialsContent.show) {
+    await expect(section).toHaveCount(0);
+    await expect(page.getByText(testimonialsContent.label)).toHaveCount(0);
+    return;
+  }
   await expect(section.locator('figure')).toHaveCount(testimonialsContent.items.length);
   await expect(section.getByText(testimonialsContent.items[0].quote)).toBeVisible();
 });
