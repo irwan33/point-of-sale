@@ -1221,3 +1221,11 @@ Menjawab K1-K7 (catatan 07b423c); keputusan lengkap dan daftar endpoint terbatas
 - Backup `~/backups-pos/pos-20261226T011527Z-pre-deploy.sql.gz` (68 tabel), ekstrak, restart 08:15 WIB. Pemeriksaan pertama semua 200: /, /masuk, /admin/login, kopisore /login, /app/settings, /api/v1/public/store, menu QR anf.
 - Bukti tanpa menulis data: `curl -X POST -d '{}' https://ubykasir.com/api/v1/public/newsletter` → `VALIDATION_ERROR | Validasi input gagal: Required` (ditolak skema sebelum handler).
 - Penyimpangan yang ditemukan, tidak diubah: kolom yang tidak dikirim sama sekali masih memakai pesan bawaan zod berbahasa Inggris ("Required"); form profil toko selalu mengirim semua kolom sehingga tidak terkena. Login akun (`auth/account.ts`) memakai validasinya sendiri dan untuk body kosong menjawab "Required" (perilaku lama).
+
+## Perpanjang trial dengan jumlah hari (2026-12-28, 2534643)
+- Admin: tombol "Perpanjang 30 hari" diganti isian Jumlah hari (1-365, awal 30) + tombol "Perpanjang N hari"; tombol terkunci di luar 1-365.
+- API `/admin/tenants/:id/extend`: toko OVERDUE yang punya trialEndsAt dan belum punya invoice PAID kembali ke status TRIAL, trialEndsAt = sekarang + N hari (keputusan pemilik 2026-12-28). Toko yang pernah bayar tetap OVERDUE, hanya masa langganan yang maju. Audit mencatat status sebelum/sesudah.
+- Tes: api/test/admin-extend-trial.test.ts (4: trial berjalan +14 dari akhir trial, trial habis kembali TRIAL +14 dari sekarang, pernah bayar tetap OVERDUE, 0/366 ditolak 400; gagal sebelum fix "expected OVERDUE to be TRIAL"), admin-web tenants-page.test.tsx (+1: 400 mengunci tombol, 14 mengirim body {days:14}).
+- Gate: lint OK, typecheck OK, shared 125, ui 5, admin-web 10, web 184, api 401, build 6/6.
+- Menunggu pemilik: merge dan deploy.
+- Lanjutan (f87cee0): di lokal Warung Bu Tini tetap Jatuh tempo setelah +14 hari karena trial_ends_at NULL (0 invoice PAID). Syarat trialEndsAt != null dihapus: cukup OVERDUE + belum ada invoice PAID. Tes +1 (gagal sebelum fix "expected OVERDUE to be TRIAL"). Gate: lint OK, typecheck OK, shared 125, ui 5, admin-web 10, web 184, api 402, build 6/6.

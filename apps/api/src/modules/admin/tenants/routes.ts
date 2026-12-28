@@ -578,6 +578,11 @@ export async function adminTenantRoutes(app: AppInstance): Promise<void> {
       }
 
       const now = new Date();
+      // Jatuh tempo yang belum pernah punya tagihan lunas kembali ke Uji coba (keputusan pemilik 2026-12-28).
+      const reopenTrial =
+        before.status === 'OVERDUE' &&
+        (await prisma.invoice.count({ where: { tenantId: before.id, status: 'PAID' } })) === 0;
+      const trial = before.status === 'TRIAL' || reopenTrial;
       const base =
         before.status === 'TRIAL'
           ? (before.trialEndsAt ?? now)
@@ -592,8 +597,9 @@ export async function adminTenantRoutes(app: AppInstance): Promise<void> {
 
         return tx.tenant.update({
           where: { id: before.id },
-          data:
-            before.status === 'TRIAL' ? { trialEndsAt: nextEnd } : { subscriptionEndsAt: nextEnd },
+          data: trial
+            ? { trialEndsAt: nextEnd, ...(reopenTrial ? { status: 'TRIAL' as const } : {}) }
+            : { subscriptionEndsAt: nextEnd },
           include: tenantInclude,
         });
       });
@@ -604,8 +610,8 @@ export async function adminTenantRoutes(app: AppInstance): Promise<void> {
         entityType: 'tenant_subscription',
         entityId: tenant.id,
         tenantId: tenant.id,
-        before: { endsAt: serviceEndsAt(before)?.toISOString() ?? null },
-        after: { endsAt: nextEnd.toISOString() },
+        before: { status: before.status, endsAt: serviceEndsAt(before)?.toISOString() ?? null },
+        after: { status: tenant.status, endsAt: nextEnd.toISOString() },
       });
 
       clearEntitlementsCache(tenant.id);

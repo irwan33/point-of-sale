@@ -88,6 +88,9 @@ export default function AdminTenantsPage() {
   const [infoId, setInfoId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<TenantSummary | null>(null);
   const [confirmSlug, setConfirmSlug] = useState('');
+  const [extendDays, setExtendDays] = useState('30');
+  const days = Number(extendDays);
+  const daysValid = Number.isInteger(days) && days >= 1 && days <= 365;
 
   const plansQuery = useQuery({
     queryKey: ['admin', 'plans'],
@@ -240,11 +243,11 @@ export default function AdminTenantsPage() {
       }
       return adminFetch<TenantSummary>(`/admin/tenants/${detailId}/extend`, {
         method: 'POST',
-        body: { days: 30 },
+        body: { days },
       });
     },
     onSuccess: () => {
-      toast('Masa langganan diperpanjang 30 hari.', 'success');
+      toast(`Masa aktif diperpanjang ${days} hari.`, 'success');
       invalidate(detailId ?? undefined);
     },
     onError: (error) => toast(getAdminErrorMessage(error), 'error'),
@@ -699,12 +702,21 @@ export default function AdminTenantsPage() {
             )}
 
             <div className="flex flex-wrap gap-2 border-t border-line pt-3">
+              <Input
+                type="number"
+                min={1}
+                max={365}
+                aria-label="Jumlah hari"
+                value={extendDays}
+                onChange={(event) => setExtendDays(event.target.value)}
+                className="w-20"
+              />
               <Button
                 size="sm"
                 onClick={() => extendMutation.mutate()}
-                disabled={extendMutation.isPending}
+                disabled={extendMutation.isPending || !daysValid}
               >
-                Perpanjang 30 hari
+                Perpanjang {daysValid ? `${days} hari` : ''}
               </Button>
               {detailTenant.status === 'SUSPENDED' ? (
                 <Button
