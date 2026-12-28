@@ -111,3 +111,83 @@ describe('formatIDR', () => {
     expect(formatIDR(1_250_500)).toBe('Rp1.250.500');
   });
 });
+
+describe('computeOrderTotals discount edge cases', () => {
+  const base = { serviceRate: 0, taxRate: 0, rounding: 0 };
+
+  it('rounds a fractional discount (12.5% of 33.333) to the nearest rupiah', () => {
+    expect(computeOrderTotals({ ...base, subtotal: 33_333, discountPercent: 12.5 })).toEqual({
+      subtotal: 33_333,
+      discountAmount: 4_167,
+      serviceAmount: 0,
+      taxAmount: 0,
+      roundingAmount: 0,
+      total: 29_166,
+    });
+  });
+
+  it('zeroes service, tax, and rounding when the discount is 100%', () => {
+    expect(
+      computeOrderTotals({ subtotal: 50_000, discountPercent: 100, serviceRate: 5, taxRate: 10, rounding: 500 }),
+    ).toEqual({
+      subtotal: 50_000,
+      discountAmount: 50_000,
+      serviceAmount: 0,
+      taxAmount: 0,
+      roundingAmount: 0,
+      total: 0,
+    });
+  });
+
+  it('keeps a fixed Rp fee untouched by the discount and untaxed', () => {
+    expect(
+      computeOrderTotals({
+        subtotal: 50_000, discountPercent: 20, serviceRate: 5, taxRate: 10, rounding: 0,
+        serviceFee: { type: 'AMOUNT', value: 2_500 },
+      }),
+    ).toEqual({
+      subtotal: 50_000,
+      discountAmount: 10_000,
+      serviceAmount: 2_500,
+      taxAmount: 4_000,
+      roundingAmount: 0,
+      total: 46_500,
+    });
+    // Diskon penuh tetap menyisakan fee Rp (komplimen di server menggugurkan fee sendiri).
+    expect(
+      computeOrderTotals({
+        subtotal: 50_000, discountPercent: 100, serviceRate: 5, taxRate: 10, rounding: 0,
+        serviceFee: { type: 'AMOUNT', value: 2_500 },
+      }).total,
+    ).toBe(2_500);
+  });
+
+  it('computes a percent fee from the discounted subtotal', () => {
+    expect(
+      computeOrderTotals({
+        subtotal: 33_333, discountPercent: 12.5, serviceRate: 5, taxRate: 11, rounding: 0,
+        serviceFee: { type: 'PERCENT', value: 10 },
+      }),
+    ).toEqual({
+      subtotal: 33_333,
+      discountAmount: 4_167,
+      serviceAmount: 2_917,
+      taxAmount: 3_208,
+      roundingAmount: 0,
+      total: 35_291,
+    });
+  });
+
+  it('applies cash rounding after discount, service, and tax', () => {
+    const input = { subtotal: 33_333, discountPercent: 12.5, serviceRate: 5, taxRate: 10 };
+    expect(computeOrderTotals({ ...input, rounding: 500 })).toEqual({
+      subtotal: 33_333,
+      discountAmount: 4_167,
+      serviceAmount: 1_458,
+      taxAmount: 3_062,
+      roundingAmount: -186,
+      total: 33_500,
+    });
+    expect(computeOrderTotals({ ...input, rounding: 100 })).toMatchObject({ roundingAmount: 14, total: 33_700 });
+  });
+});

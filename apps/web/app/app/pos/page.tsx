@@ -68,7 +68,6 @@ export default function PosPage() {
   const [onlinePlatform, setOnlinePlatform] = useState<OnlinePlatform>('GOFOOD');
   const [tableId, setTableId] = useState('');
   const [note, setNote] = useState('');
-  const [discountPercent, setDiscountPercent] = useState(0);
   const [discountInput, setDiscountInput] = useState('0');
   const [serviceFeeType, setServiceFeeType] = useState<ServiceFee['type']>('PERCENT');
   const [serviceFeeInput, setServiceFeeInput] = useState('');
@@ -187,6 +186,8 @@ export default function PosPage() {
     });
   }, [posProducts, category, search, availableOnly]);
 
+  // Diskon berlaku saat diketik; kosong/tidak valid = 0, dijepit 0-100 seperti server.
+  const discountPercent = Math.max(0, Math.min(100, Number(discountInput) || 0));
   const subtotal = cart.reduce((total, line) => total + line.unitPrice * line.quantity, 0);
   // Online food: service toko diganti fee yang diisi kasir (kosong = Rp0), sama dengan server; gugur pada komplimen.
   const serviceFee: ServiceFee | null =
@@ -235,7 +236,6 @@ export default function PosPage() {
       setOrderOpen(false);
       setCart([]);
       setDiscountInput('0');
-      setDiscountPercent(0);
       setServiceFeeInput('');
       setNote('');
       setTableId('');
@@ -360,7 +360,6 @@ export default function PosPage() {
 
   function clearOrder() {
     setCart([]);
-    setDiscountPercent(0);
     setDiscountInput('0');
     setServiceFeeInput('');
     setNote('');
@@ -1289,21 +1288,11 @@ export default function PosPage() {
                   max={100}
                   value={discountInput}
                   onChange={(event) => setDiscountInput(event.target.value)}
+                  onBlur={() => setDiscountInput(String(discountPercent))}
                   aria-label="Diskon persen"
                   className="h-10 w-16 bg-transparent text-right font-mono text-[14px] outline-none"
                 />
               </label>
-              <Button
-                variant="soft"
-                className="h-10 shrink-0 border-transparent px-4"
-                onClick={() => {
-                  const next = Math.max(0, Math.min(100, Number(discountInput) || 0));
-                  setDiscountPercent(next);
-                  setDiscountInput(String(next));
-                }}
-              >
-                Diskon %
-              </Button>
             </div>
 
             {serviceFee && (
