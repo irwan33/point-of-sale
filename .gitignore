@@ -68,3 +68,7 @@ backups/
 # deploy package
 deploy/
 apps/landing/static-site/
+
+# aset desain dan marketing (lokal, tidak di-commit)
+desain/
+marketing/
