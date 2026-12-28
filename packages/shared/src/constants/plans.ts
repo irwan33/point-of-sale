@@ -12,7 +12,7 @@ export interface PlanCatalogEntry {
   maxStaff: number | null;
   maxProducts: number | null;
   features: readonly FeatureCode[];
-  /** Fitur utama untuk kartu pilih paket (wizard dan landing). */
+  /** Fitur untuk kartu pilih paket (wizard dan landing); tes memastikan setiap nama fitur paket tertulis. */
   highlights?: readonly string[];
 }
 
@@ -42,7 +42,7 @@ export const PLAN_CATALOG = [
     maxStaff: BASIC_MAX_STAFF,
     maxProducts: BASIC_MAX_PRODUCTS,
     features: ['kds'],
-    highlights: ['Kasir, pesanan, dan layar dapur', 'Menu dengan HPP manual dan margin', 'Laba rugi, arus kas, dan biaya operasional'],
+    highlights: ['Kasir, pesanan, dan layar dapur (KDS)', 'Menu dengan HPP manual dan margin', 'Laba rugi, arus kas, dan biaya operasional'],
   },
   // Paket pendaftaran mandiri (keputusan pemilik 2026-12-01): Rp50.000 per usaha, semua fitur, tanpa batas.
   // shortcut: maxOutlets 100 = batas tertinggi editor paket admin (kolom wajib angka); naikkan bila perlu.
@@ -55,7 +55,14 @@ export const PLAN_CATALOG = [
     maxStaff: null,
     maxProducts: null,
     features: ['hpp', 'qr', 'kds', 'web', 'crm', 'exp', ...UNGATED_BEFORE_BASIC],
-    highlights: ['Semua fitur Basic', 'Inventori, resep, modifier, QR meja, dan website', 'Neraca, pembelian, aset, pinjaman, dan multi-usaha'],
+    highlights: [
+      'Semua fitur Basic',
+      'Resep & HPP, inventori & stok, dan modifier menu',
+      'QR meja, pesanan website, dan data pelanggan (CRM)',
+      'Neraca, hitung kas, tutup periode, dan modal pemilik',
+      'Pembelian & supplier, aset tetap, dan pinjaman',
+      'Multi-usaha, jejak audit, ekspor laporan, dan ekspor lengkap',
+    ],
   },
 ] as const satisfies readonly PlanCatalogEntry[];
 
