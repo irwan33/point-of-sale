@@ -10,14 +10,6 @@ export const pricingContent = {
   normalPrice: { USAHA: 75_000 } as Partial<Record<string, number>>,
   normalPriceLabel: 'Harga normal',
   saveLabel: (percent: number) => `Hemat ${percent}%`,
-  // Ajakan penutup sebelum footer.
-  banner: {
-    titleLines: ['Mulai jualan rapi', 'bersama UbyKasir'],
-    body: (days: number) =>
-      `Kasir, stok, dan laporan berjalan dalam satu aplikasi. Coba gratis selama ${days} hari, tanpa kartu kredit.`,
-    cta: (days: number) => `Coba gratis ${days} hari`,
-    imageAlt: 'Tampilan kasir UbyKasir di tablet: katalog menu dengan foto dan harga.',
-  },
   limitationLabels: {
     outlets: 'Outlet',
     staff: 'Staf',

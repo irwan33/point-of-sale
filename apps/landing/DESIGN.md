@@ -1,6 +1,16 @@
 # UbyKasir Landing Design Specification
 
-## ARAH VISUAL AKTIF (2026-12-10, menang atas semua bagian di bawah)
+## ARAH VISUAL AKTIF (2026-12-28, menang atas semua bagian di bawah)
+
+Tema pastel mengikuti referensi pemilik (aplikasi smart home dengan hero lavender-peach, mockup perangkat, kartu putih). Warna dan logo UbyKasir, huruf Space Grotesk tetap.
+
+- Token di `app/globals.css`: latar `--paper` putih dan `--paper-soft` lavender sangat muda; teks `--text`/`--muted`; aksen teks `--accent-ink` (ungu tua); isian `--acid` (lavender), `--lime` (peach), `--accent` dan `--cta` (gradasi ungu). Isian tidak boleh jadi teks di latar terang (dijaga `scripts/check-contrast.mjs`). Pita gelap dihapus.
+- Urutan bagian: navbar berkaca dengan tautan di tengah; hero (lencana trial, judul 3 baris, tombol gelap dan dua tombol putih, chip "Cocok untuk", kabut pastel, tablet miring berisi screenshot kasir, dua kartu melayang, dua busur gradasi); `#fitur` dua kolom: judul kiri, grid 3x2 kartu ikon kanan; `#cara-kerja` latar lavender: langkah bernomor kiri, tiga layar ponsel HTML kanan; `#testimoni` tiga kartu kutipan; `#harga`; `#faq`; footer.
+- Dihapus: pita Masalah, statistik paket, banner ajakan penutup, ilustrasi fitur lama.
+- Testimoni: keputusan pemilik 2026-12-28, slot `ISI SENDIRI` di `content/sections.ts` (`testimonialsContent`) wajib diganti kutipan pelanggan asli sebelum rilis; build dengan `LANDING_STRICT=1` gagal selama masih ada. Tetap tanpa angka pengguna, logo klien, atau rating karangan.
+- Animasi: kabut hero bergeser pelan dan kartu melayang; keduanya mati pada `prefers-reduced-motion`.
+
+## RIWAYAT (2026-12-10): tema terang hijau
 
 Tema terang mengikuti struktur referensi pemilik (situs SaaS dengan hero bergradasi miring), memakai warna dan konten UbyKasir sendiri. Satu file gaya `app/landing.module.css` (navbar ikut di sini), footer di `app/footer.module.css`, token di `app/globals.css`.
 

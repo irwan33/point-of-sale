@@ -24,7 +24,7 @@ function colorValue(value) {
   return hex?.[0] ?? null;
 }
 
-// Tema terang: aksen kuning-hijau (--acid, --lime) hanya untuk isian, tidak boleh jadi teks di latar terang.
+// Tema terang: aksen isian (--acid lavender, --lime peach) hanya untuk isian, tidak boleh jadi teks di latar terang.
 const acid = colorValue(tokens.get('acid') ?? '');
 const lime = colorValue(tokens.get('lime') ?? '');
 const paper = colorValue(tokens.get('paper') ?? '');
@@ -54,11 +54,6 @@ const requiredPairs = [
   ['accent-ink', 'paper'],
   ['accent-ink', 'paper-soft'],
   ['placeholder', 'paper'],
-  ['night-text', 'night'],
-  ['night-text', 'night-card'],
-  ['night-muted', 'night-card'],
-  ['acid', 'night'],
-  ['acid', 'night-card'],
   ['ink', 'acid'],
   ['ink', 'lime'],
   ['paper', 'ink'],
@@ -91,4 +86,4 @@ if (violations.length > 0) {
   process.exit(1);
 }
 
-console.log('Kontras CSS lulus: semua pasangan teks/latar >= 4.5:1, tanpa aksen kuning-hijau sebagai teks di latar terang.');
+console.log('Kontras CSS lulus: semua pasangan teks/latar >= 4.5:1, tanpa aksen isian sebagai teks di latar terang.');

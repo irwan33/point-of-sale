@@ -1,32 +1,37 @@
 import Image from 'next/image';
+import type { ReactNode } from 'react';
 
 import { heroContent } from '@/content/hero';
-import { featuresContent } from '@/content/sections';
+import { stepsContent } from '@/content/sections';
 
 import styles from '../app/landing.module.css';
 
-// Ilustrasi fitur dari HTML/SVG (bukan screenshot) agar tajam di semua layar; semua dekoratif kecuali gambar kasir.
+// Ilustrasi dari HTML/SVG agar tajam di semua layar; semuanya dekoratif kecuali screenshot kasir.
 const v = heroContent.visual;
-const f = featuresContent.cards;
+const sc = stepsContent.screens;
 
 export function HeroVisual() {
   return (
     <figure className={styles.heroVisual} aria-label={v.label}>
-      <div className={styles.browser}>
-        <div className={styles.browserBar} aria-hidden="true">
-          <span />
-          <span />
-          <span />
-          <em>{v.url}</em>
-        </div>
+      <svg className={styles.heroArcs} viewBox="0 0 200 200" aria-hidden="true">
+        <defs>
+          <linearGradient id="arc" x1="0" x2="1" y1="0" y2="1">
+            <stop offset="0" stopColor="#b9a4ff" />
+            <stop offset="1" stopColor="#ffb38a" />
+          </linearGradient>
+        </defs>
+        <path d="M40 150 A80 80 0 0 1 150 40" />
+        <path d="M70 160 A60 60 0 0 1 160 70" />
+      </svg>
+      <div className={styles.tablet}>
         <Image
           src={v.image}
           alt={v.alt}
           width={1176}
           height={800}
           priority
-          sizes="(max-width: 980px) 92vw, 46vw"
-          className={styles.browserShot}
+          sizes="(max-width: 980px) 92vw, 50vw"
+          className={styles.tabletShot}
         />
       </div>
       <div className={`${styles.floatCard} ${styles.floatOrder}`} aria-hidden="true">
@@ -47,100 +52,74 @@ export function HeroVisual() {
   );
 }
 
-export function PosMock() {
-  return (
-    <div className={styles.mockPos} aria-hidden="true">
-      <Image src={v.image} alt="" width={1176} height={800} sizes="(max-width: 980px) 90vw, 40vw" className={styles.mockPosShot} />
-      <div className={styles.kdsTicket}>
-        <span className={styles.kdsTag}>Dapur</span>
-        <strong>Meja 4</strong>
-        <span>2× Caramel Latte</span>
-        <span>+ extra shot</span>
-      </div>
-    </div>
-  );
-}
+const icons: Record<string, string> = {
+  pos: 'M7 3h10v18l-2.5-1.6L12 21l-2.5-1.6L7 21z M9.5 8h5 M9.5 12h5',
+  stock: 'M3 7.5 12 3l9 4.5-9 4.5z M3 7.5v9L12 21l9-4.5v-9 M12 12v9',
+  hpp: 'M18 6 6 18 M7.5 9a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z M16.5 18a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z',
+  reports: 'M4 20V11 M10 20V5 M16 20v-6 M21 20H3',
+  qr: 'M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h2v2h-2z M18 18h2v2h-2z M14 18h2 M18 14h2',
+  team: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z M2.5 20a6.5 6.5 0 0 1 13 0 M16 4.5a3.5 3.5 0 0 1 0 6.5 M18.5 14.5A6.5 6.5 0 0 1 21.5 20',
+};
 
-export function StockMock() {
+export function FeatureIcon({ name }: { name: string }) {
   return (
-    <ul className={styles.mockStock} aria-hidden="true">
-      {f.stock.rows.map((row) => (
-        <li key={row.name} className={row.low ? styles.stockLow : undefined}>
-          <span>{row.name}</span>
-          <b>{row.left}</b>
-          <i style={{ ['--level' as string]: row.level }} />
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-export function HppMock() {
-  return (
-    <div className={styles.mockHpp} aria-hidden="true">
-      <strong>{f.hpp.menu}</strong>
-      {f.hpp.lines.map((line) => (
-        <div key={line.label}>
-          <span>{line.label}</span>
-          <b>{line.value}</b>
-        </div>
-      ))}
-      <div className={styles.marginRow}>
-        <span>Margin</span>
-        <b>{f.hpp.margin}</b>
-      </div>
-    </div>
-  );
-}
-
-export function ReportMock() {
-  return (
-    <svg className={styles.mockChart} viewBox="0 0 320 140" aria-hidden="true">
-      <defs>
-        <linearGradient id="area" x1="0" x2="0" y1="0" y2="1">
-          <stop offset="0" stopColor="#9fd36f" stopOpacity="0.55" />
-          <stop offset="1" stopColor="#9fd36f" stopOpacity="0" />
-        </linearGradient>
-      </defs>
-      {[30, 65, 100].map((y) => (
-        <line key={y} x1="0" x2="320" y1={y} y2={y} stroke="rgba(13,17,23,0.08)" />
-      ))}
-      <path d="M0 110 L40 96 L80 102 L120 74 L160 80 L200 52 L240 60 L280 34 L320 26 L320 140 L0 140 Z" fill="url(#area)" />
-      <path d="M0 110 L40 96 L80 102 L120 74 L160 80 L200 52 L240 60 L280 34 L320 26" fill="none" stroke="#3b6614" strokeWidth="2.5" />
-      <path d="M0 124 L40 120 L80 122 L120 112 L160 116 L200 104 L240 108 L280 98 L320 94" fill="none" stroke="#ff8a3d" strokeWidth="2" strokeDasharray="4 4" />
-    </svg>
-  );
-}
-
-export function QrMock() {
-  // Pola QR tiruan (bukan kode yang bisa dipindai).
-  const cells = [
-    '1110111', '1010101', '1110111', '0001000', '1101011', '0110110', '1011101',
-  ];
-  return (
-    <div className={styles.mockQr} aria-hidden="true">
-      <svg viewBox="0 0 7 7" shapeRendering="crispEdges">
-        {cells.flatMap((row, y) =>
-          [...row].map((bit, x) => (bit === '1' ? <rect key={`${x}-${y}`} x={x} y={y} width="1" height="1" /> : null)),
-        )}
+    <span className={styles.featureIcon} data-icon={name} aria-hidden="true">
+      <svg viewBox="0 0 24 24">
+        <path d={icons[name]} />
       </svg>
-      <div>
-        <strong>Meja 4</strong>
-        <span>Pindai untuk memesan</span>
-      </div>
+    </span>
+  );
+}
+
+function Phone({ children }: { children: ReactNode }) {
+  return (
+    <div className={styles.phone} aria-hidden="true">
+      <i className={styles.phoneNotch} />
+      <div className={styles.phoneScreen}>{children}</div>
     </div>
   );
 }
 
-export function TeamMock() {
+export function StepScreens() {
   return (
-    <ul className={styles.mockTeam} aria-hidden="true">
-      {f.team.roles.map((role, index) => (
-        <li key={role}>
-          <i data-tone={index} />
-          {role}
-        </li>
-      ))}
-    </ul>
+    <div className={styles.stepScreens}>
+      <Phone>
+        <div className={styles.screenSplash}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/brand/uby-kasir-light-bg.png" alt="" width={1006} height={498} />
+          <span>{sc.signup.tagline}</span>
+        </div>
+        <b className={styles.screenButton}>{sc.signup.cta}</b>
+      </Phone>
+      <span className={styles.stepArrow} aria-hidden="true">›</span>
+      <Phone>
+        <strong className={styles.screenTitle}>{sc.menu.title}</strong>
+        <ul className={styles.screenList}>
+          {sc.menu.items.map((item) => (
+            <li key={item.name}>
+              <span>{item.name}</span>
+              <em>{item.price}</em>
+            </li>
+          ))}
+        </ul>
+        <b className={styles.screenButton}>{sc.menu.cta}</b>
+      </Phone>
+      <span className={styles.stepArrow} aria-hidden="true">›</span>
+      <Phone>
+        <strong className={styles.screenTitle}>{sc.pin.title}</strong>
+        <span className={styles.screenSub}>{sc.pin.staff}</span>
+        <span className={styles.pinDots}>
+          <i data-on="" />
+          <i data-on="" />
+          <i />
+          <i />
+        </span>
+        <span className={styles.keypad}>
+          {['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', ''].map((key, index) => (
+            <i key={index}>{key}</i>
+          ))}
+        </span>
+      </Phone>
+    </div>
   );
 }

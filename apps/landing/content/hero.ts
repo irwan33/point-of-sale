@@ -9,6 +9,7 @@ export const heroContent = {
   demo: { label: 'Minta demo', href: 'https://wa.me/NOMOR_TELEPON' },
   nav: [
     { label: 'Fitur', href: '#fitur' },
+    { label: 'Cara kerja', href: '#cara-kerja' },
     { label: 'Harga', href: '#harga' },
     { label: 'FAQ', href: '#faq' },
     { label: 'Kontak', href: '#kontak' },
@@ -32,12 +33,5 @@ export const heroContent = {
     url: 'kopisore.ubykasir.com',
     order: { title: 'Pesanan #A-012', items: ['2× Caramel Latte', '1× Butter Croissant'], total: 'Rp88.000' },
     stock: { title: 'Stok menipis', item: 'Susu segar · sisa 3 L' },
-  },
-  // Angka statistik dihitung dari konfigurasi paket (packages/shared), bukan klaim pemasaran.
-  stats: {
-    trial: 'Hari trial gratis',
-    price: 'Per usaha per bulan',
-    plans: 'Pilihan paket',
-    outlets: 'Outlet di paket Expert',
   },
 } as const;
