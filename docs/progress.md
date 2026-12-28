@@ -1228,3 +1228,4 @@ Menjawab K1-K7 (catatan 07b423c); keputusan lengkap dan daftar endpoint terbatas
 - Tes: api/test/admin-extend-trial.test.ts (4: trial berjalan +14 dari akhir trial, trial habis kembali TRIAL +14 dari sekarang, pernah bayar tetap OVERDUE, 0/366 ditolak 400; gagal sebelum fix "expected OVERDUE to be TRIAL"), admin-web tenants-page.test.tsx (+1: 400 mengunci tombol, 14 mengirim body {days:14}).
 - Gate: lint OK, typecheck OK, shared 125, ui 5, admin-web 10, web 184, api 401, build 6/6.
 - Menunggu pemilik: merge dan deploy.
+- Lanjutan (f87cee0): di lokal Warung Bu Tini tetap Jatuh tempo setelah +14 hari karena trial_ends_at NULL (0 invoice PAID). Syarat trialEndsAt != null dihapus: cukup OVERDUE + belum ada invoice PAID. Tes +1 (gagal sebelum fix "expected OVERDUE to be TRIAL"). Gate: lint OK, typecheck OK, shared 125, ui 5, admin-web 10, web 184, api 402, build 6/6.
