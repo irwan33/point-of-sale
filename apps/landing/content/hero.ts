@@ -6,7 +6,6 @@ export const heroContent = {
   menuClose: 'Tutup menu',
   login: { label: 'Masuk', href: '/masuk' },
   signupLabel: 'Daftar',
-  demo: { label: 'Minta demo', href: 'https://wa.me/NOMOR_TELEPON' },
   nav: [
     { label: 'Fitur', href: '#fitur' },
     { label: 'Cara kerja', href: '#cara-kerja' },
@@ -21,10 +20,6 @@ export const heroContent = {
   primaryCta: {
     label: 'Coba trial',
     href: 'mailto:?subject=Trial%20UbyKasir',
-  },
-  secondaryCta: {
-    label: 'Minta demo',
-    href: 'mailto:?subject=Demo%20UbyKasir',
   },
   visual: {
     image: '/landing/pos-menu.webp',

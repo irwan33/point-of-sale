@@ -62,9 +62,6 @@ export default function HomePage() {
                 <a href={c.primaryCta.href} className={signup ? styles.buttonLight : styles.buttonDark}>
                   {c.primaryCta.label}
                 </a>
-                <a href={c.secondaryCta.href} className={styles.buttonLight}>
-                  {c.secondaryCta.label}
-                </a>
               </div>
               <div className={styles.segments}>
                 <span className={styles.segmentsLabel}>{segmentsContent.label}</span>
@@ -211,13 +208,13 @@ export default function HomePage() {
                         <li key={feature}>{feature}</li>
                       ))}
                     </ul>
-                    {/* Tanpa pendaftaran mandiri tombol kembali ke minta demo. */}
+                    {/* Tanpa pendaftaran mandiri tombol kembali ke Coba trial. */}
                     <a
-                      href={signup ?? c.secondaryCta.href}
+                      href={signup ?? c.primaryCta.href}
                       className={discounted ? styles.buttonDark : styles.buttonLight}
                       data-testid="plan-cta"
                     >
-                      {signup ? p.cta : c.secondaryCta.label}
+                      {signup ? p.cta : c.primaryCta.label}
                     </a>
                   </article>
                 );

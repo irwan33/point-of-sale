@@ -22,11 +22,9 @@ for (const width of [360, 1280]) {
       await expect(
         page.getByRole('banner').getByRole('link', { name: 'Masuk' }),
       ).toHaveAttribute('href', /\/masuk$/);
-      await expect(
-        page.getByRole('banner').getByRole('link', { name: 'Minta demo' }),
-      ).toHaveAttribute('href', /wa\.me\/NOMOR_TELEPON$/);
     }
-    await expect(page.getByRole('link', { name: /Minta demo/ }).first()).toBeVisible();
+    // Tombol Minta demo dihapus (keputusan pemilik 2026-12-28).
+    await expect(page.getByRole('link', { name: /Minta demo/ })).toHaveCount(0);
     for (const title of [featuresContent.title, stepsContent.title, ...(testimonialsContent.show ? [testimonialsContent.title] : [])]) {
       await expect(page.getByRole('heading', { level: 2, name: title })).toBeVisible();
     }
@@ -68,9 +66,7 @@ test('hamburger membuka dan menutup menu dengan Escape di 360px', async ({ page 
   await expect(
     page.locator('#mobile-navigation').getByRole('link', { name: 'Masuk' }),
   ).toHaveAttribute('href', /\/masuk$/);
-  await expect(
-    page.locator('#mobile-navigation').getByRole('link', { name: 'Minta demo' }),
-  ).toHaveAttribute('href', /wa\.me\/NOMOR_TELEPON$/);
+  await expect(page.locator('#mobile-navigation').getByRole('link', { name: 'Minta demo' })).toHaveCount(0);
 
   await toggle.click();
   await expect(page.locator('#mobile-navigation')).toBeHidden();
@@ -148,10 +144,7 @@ test('tautan footer mengarah ke tujuan yang benar', async ({ page }) => {
     'href',
     '/legal/terms',
   );
-  await expect(footer.getByRole('link', { name: 'Minta demo' })).toHaveAttribute(
-    'href',
-    'https://wa.me/NOMOR_TELEPON',
-  );
+  await expect(footer.getByRole('link', { name: 'Minta demo' })).toHaveCount(0);
   await expect(footer.getByRole('link', { name: 'EMAIL_ANDA' })).toHaveAttribute(
     'href',
     'mailto:EMAIL_ANDA',
