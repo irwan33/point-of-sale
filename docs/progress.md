@@ -1230,3 +1230,10 @@ Menjawab K1-K7 (catatan 07b423c); keputusan lengkap dan daftar endpoint terbatas
 - Menunggu pemilik: merge dan deploy.
 - Lanjutan (f87cee0): di lokal Warung Bu Tini tetap Jatuh tempo setelah +14 hari karena trial_ends_at NULL (0 invoice PAID). Syarat trialEndsAt != null dihapus: cukup OVERDUE + belum ada invoice PAID. Tes +1 (gagal sebelum fix "expected OVERDUE to be TRIAL"). Gate: lint OK, typecheck OK, shared 125, ui 5, admin-web 10, web 184, api 402, build 6/6.
 - Deploy (main e9004dc, merge --no-ff, tree sama): backup `~/backups-pos/pos-20261228T032748Z-pre-deploy.sql.gz` (132.474 byte, 68 tabel), ekstrak, restart 10:28 WIB, tanpa prisma generate (skema tidak berubah). Semua 200: /, /masuk, /admin/login, /admin/tenants, kopisore /login, /api/v1/public/store. Chunk admin tenants page-e5e3b5480d3fda5d.js berisi "Jumlah hari". curl POST /api/v1/admin/tenants/x/extend -> "VALIDATION_ERROR | Validasi input gagal: ID tidak valid". Baca-saja produksi: Ayam Geprek, Barber the cutz 3, Warunk Titik Kumpul OVERDUE dengan 0 invoice PAID (akan kembali ke Uji coba saat diperpanjang); anf ACTIVE 0 PAID.
+
+## Landing tema pastel (2026-12-28, cf0eb55)
+- Referensi pemilik (gambar landing smart home). Keputusan pemilik: warna pastel ungu seperti referensi; pertahankan Harga dan FAQ; testimoni berupa slot ISI SENDIRI.
+- Urutan: hero (kabut lavender-peach, tablet miring berisi screenshot kasir, kartu melayang, chip Cocok untuk), Fitur 3x2 berikon SVG, Cara kerja (langkah bernomor + 3 layar ponsel HTML), Testimoni (3 slot), Harga, FAQ, footer. Dihapus: Masalah, statistik paket, banner penutup, ilustrasi fitur lama. Token warna baru di globals.css; check-contrast tanpa pasangan pita gelap. DESIGN.md: arah visual aktif 2026-12-28.
+- Tes: e2e landing 13 lulus, 1 dilewati (newsletter aktif); tes masalah/statistik diganti tes cara kerja dan testimoni. scrollWidth 1280 dan 390 tanpa scroll horizontal.
+- Gate: lint OK, typecheck OK, shared 125, ui 5, admin-web 10, web 184, api 402, build 6/6, kontras lulus.
+- Menunggu pemilik: isi 3 testimoni asli di apps/landing/content/sections.ts (testimonialsContent), lalu merge dan deploy. Belum di-deploy.
