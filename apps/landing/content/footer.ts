@@ -8,7 +8,6 @@ export const footerContent = {
         { label: 'Fitur', href: '#fitur' },
         { label: 'Harga', href: '#harga' },
         { label: 'FAQ', href: '#faq' },
-        { label: 'Minta demo', href: 'https://wa.me/NOMOR_TELEPON' },
       ],
     },
     {

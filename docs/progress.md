@@ -1254,3 +1254,9 @@ Menjawab K1-K7 (catatan 07b423c); keputusan lengkap dan daftar endpoint terbatas
 - Permintaan pemilik: bagian "Kata pemilik usaha" disembunyikan sampai ada 3 testimoni asli. `testimonialsContent.show = false` di `apps/landing/content/sections.ts`; `page.tsx` merender `#testimoni` hanya bila `show`. Isi slot ISI SENDIRI tetap di konten untuk diisi nanti, lalu `show: true`.
 - Tes: e2e `hero.spec.ts` testimoni tidak tampil selama `show` false (tiga kartu bila true); landing e2e 13 lulus, 1 dilewati. HTML hasil build tidak memuat "Kata pemilik usaha" (0 file).
 - Gate: lint OK, typecheck OK, shared 131, ui 5, admin-web 10, web 188, api 413, build 6/6.
+
+## Hapus tombol Minta demo (2026-12-28, branch fix/hapus-minta-demo)
+- Permintaan pemilik: tombol "Minta demo" dihapus dari header desktop, menu HP, hero, dan kolom Produk di footer (`hero.ts` demo/secondaryCta, `footer.ts`, `navbar.tsx`, `page.tsx`). Kartu paket tanpa pendaftaran mandiri kini kembali ke "Coba trial".
+- Tes: e2e `hero.spec.ts` memastikan 0 tautan "Minta demo" di halaman, menu HP, dan footer; landing e2e 13 lulus, 1 dilewati. HTML hasil build: 0 file memuat "Minta demo". Tangkapan 1280px: header Masuk + Daftar, hero Daftar sekarang + Coba trial.
+- Gate: lint OK, typecheck OK, shared 131, ui 5, admin-web 10, web 188, api 413, build 6/6.
+- Sisa placeholder (tidak diubah): `footer.ts` whatsappHref `https://wa.me/NOMOR_TELEPON` di kolom Kontak.

@@ -71,9 +71,6 @@ export function Navbar({ loginHref = heroContent.login.href, signupHref = null }
               {heroContent.signupLabel}
             </a>
           )}
-          <a href={heroContent.demo.href} className={signupHref ? styles.loginButton : styles.demoButton}>
-            {heroContent.demo.label}
-          </a>
           <button
             ref={toggleRef}
             type="button"
@@ -112,9 +109,6 @@ export function Navbar({ loginHref = heroContent.login.href, signupHref = null }
                   {heroContent.signupLabel}
                 </a>
               )}
-              <a href={heroContent.demo.href} className={signupHref ? styles.mobileCta : styles.mobileDemo} onClick={closeMenu}>
-                {heroContent.demo.label}
-              </a>
             </nav>
           </div>
         )}
