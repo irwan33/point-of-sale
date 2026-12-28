@@ -23,6 +23,8 @@ export const footerContent = {
     title: 'Kontak',
     emailLabel: 'Email',
     email: 'EMAIL_ANDA',
+    // Disembunyikan sampai nomor asli tersedia (keputusan pemilik 2026-12-28).
+    showWhatsapp: false,
     whatsappLabel: 'WhatsApp',
     whatsappHref: 'https://wa.me/NOMOR_TELEPON',
   },

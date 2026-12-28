@@ -34,7 +34,7 @@ export function Footer({ loginHref = '/masuk' }: { loginHref?: string }) {
             <a href={`mailto:${c.contact.email}`} className={styles.link}>
               {c.contact.email}
             </a>
-            {newsletterEnabled && (
+            {newsletterEnabled && c.contact.showWhatsapp && (
               <a href={c.contact.whatsappHref} className={styles.link}>
                 {c.contact.whatsappLabel}
               </a>
@@ -42,9 +42,11 @@ export function Footer({ loginHref = '/masuk' }: { loginHref?: string }) {
             {newsletterEnabled ? (
               <NewsletterForm />
             ) : (
-              <a href={c.contact.whatsappHref} className={styles.whatsapp}>
-                {c.contact.whatsappLabel}
-              </a>
+              c.contact.showWhatsapp && (
+                <a href={c.contact.whatsappHref} className={styles.whatsapp}>
+                  {c.contact.whatsappLabel}
+                </a>
+              )
             )}
             {c.socials.length > 0 && (
               <div className={styles.socials}>
