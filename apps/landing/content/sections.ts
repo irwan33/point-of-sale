@@ -41,21 +41,12 @@ export const stepsContent = {
   label: 'Cara kerja',
   title: 'Siap jualan dalam satu sore.',
   lede: 'Daftar, isi menu dan bahan, lalu buka kasir di tablet atau laptop. Staf langsung bisa melayani dengan PIN masing-masing.',
-  // Layar ponsel ilustrasi (HTML), angka hanya contoh.
-  screens: {
-    signup: { tagline: 'Kasir, stok, dan laporan', cta: 'Daftar' },
-    menu: {
-      title: 'Tambah menu',
-      items: [
-        { name: 'Caramel Latte', price: 'Rp30.000' },
-        { name: 'Butter Croissant', price: 'Rp22.000' },
-        { name: 'Es Teh Manis', price: 'Rp10.000' },
-        { name: 'Nasi Goreng', price: 'Rp28.000' },
-      ],
-      cta: 'Simpan',
-    },
-    pin: { title: 'Masuk dengan PIN', staff: 'Kasir · Rina' },
-  },
+  // Tangkapan layar asli di ukuran ponsel (390x802): /daftar, Produk baru di kopisore, PIN staf.
+  screens: [
+    { src: '/landing/step-daftar.webp', alt: 'Halaman Daftar Akun UbyKasir: email dan password.' },
+    { src: '/landing/step-addproduct.webp', alt: 'Formulir Produk baru: nama, harga, kategori, deskripsi, dan gambar.' },
+    { src: '/landing/step-pin.webp', alt: 'Staf masuk dengan PIN 4 digit di layar kasir.' },
+  ],
   items: [
     { title: 'Daftar', body: 'Buat akun dengan email, pilih paket, dan dapatkan alamat toko sendiri.' },
     { title: 'Isi menu dan bahan', body: 'Masukkan menu, resep, dan stok awal. HPP langsung terhitung.' },

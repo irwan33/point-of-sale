@@ -267,28 +267,14 @@
 .phone {
   position: relative;
   flex: 0 1 12rem;
-  aspect-ratio: 9 / 18.5;
+  overflow: hidden;
   border: 7px solid var(--ink);
   border-radius: 30px;
   background: var(--paper);
   box-shadow: 0 30px 50px -26px rgba(60, 36, 150, 0.5);
 }
-.phoneNotch { position: absolute; top: 0.45rem; left: 50%; width: 32%; height: 0.75rem; transform: translateX(-50%); border-radius: 999px; background: var(--ink); }
-.phoneScreen { display: flex; flex-direction: column; gap: 0.45rem; height: 100%; padding: 2rem 0.75rem 0.9rem; font-size: 0.62rem; }
-.screenSplash { display: grid; flex: 1; place-content: center; justify-items: center; gap: 0.4rem; color: var(--muted); text-align: center; }
-.screenSplash img { width: 80%; height: auto; }
-.screenTitle { font-size: 1.25em; }
-.screenSub { color: var(--muted); }
-.screenList { display: grid; flex: 1; align-content: start; gap: 0.35rem; margin: 0.2rem 0 0; padding: 0; list-style: none; }
-.screenList li { display: flex; justify-content: space-between; gap: 0.3rem; border: 1px solid var(--line); border-radius: 8px; padding: 0.4rem 0.45rem; }
-.screenList em { color: var(--muted); font-style: normal; white-space: nowrap; }
-.screenButton { margin-top: auto; border-radius: 999px; background: var(--cta); color: var(--paper); padding: 0.45rem; text-align: center; }
-.pinDots { display: flex; justify-content: center; gap: 0.45rem; margin-block: 0.8rem 0.6rem; }
-.pinDots i { width: 0.55rem; height: 0.55rem; border: 1.5px solid var(--accent); border-radius: 50%; }
-.pinDots i[data-on] { background: var(--accent); }
-.keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.35rem; margin-top: auto; }
-.keypad i { display: grid; place-items: center; aspect-ratio: 1.4; border-radius: 10px; background: var(--paper-soft); font-size: 1.2em; font-style: normal; font-weight: 700; }
-.keypad i:empty { background: none; }
+.phoneNotch { position: absolute; z-index: 1; top: 0.4rem; left: 50%; width: 32%; height: 0.7rem; transform: translateX(-50%); border-radius: 999px; background: var(--ink); }
+.phoneShot { display: block; width: 100%; height: auto; }
 
 /* ---------- Testimoni ---------- */
 .quoteGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.9rem; }
@@ -370,11 +356,7 @@
   .stepArrow { display: none; }
   .stepScreens { gap: 0.4rem; }
   .phone { border-width: 5px; border-radius: 20px; }
-  .phoneScreen { gap: 0.3rem; padding: 1.4rem 0.4rem 0.5rem; font-size: 0.4rem; }
-  .screenList { gap: 0.2rem; }
-  .screenList li { padding: 0.25rem 0.3rem; border-radius: 5px; }
-  .keypad { gap: 0.2rem; }
-  .keypad i { border-radius: 6px; }
+
   .planGrid { grid-template-columns: minmax(0, 1fr); }
 }
 

@@ -1,14 +1,13 @@
 import Image from 'next/image';
-import type { ReactNode } from 'react';
+import { Fragment } from 'react';
 
 import { heroContent } from '@/content/hero';
 import { stepsContent } from '@/content/sections';
 
 import styles from '../app/landing.module.css';
 
-// Ilustrasi dari HTML/SVG agar tajam di semua layar; semuanya dekoratif kecuali screenshot kasir.
+// Screenshot asli (kasir, daftar, produk, PIN) dalam bingkai perangkat; ikon dan busur dari SVG.
 const v = heroContent.visual;
-const sc = stepsContent.screens;
 
 export function HeroVisual() {
   return (
@@ -71,55 +70,22 @@ export function FeatureIcon({ name }: { name: string }) {
   );
 }
 
-function Phone({ children }: { children: ReactNode }) {
-  return (
-    <div className={styles.phone} aria-hidden="true">
-      <i className={styles.phoneNotch} />
-      <div className={styles.phoneScreen}>{children}</div>
-    </div>
-  );
-}
-
 export function StepScreens() {
   return (
     <div className={styles.stepScreens}>
-      <Phone>
-        <div className={styles.screenSplash}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/brand/uby-kasir-light-bg.png" alt="" width={1006} height={498} />
-          <span>{sc.signup.tagline}</span>
-        </div>
-        <b className={styles.screenButton}>{sc.signup.cta}</b>
-      </Phone>
-      <span className={styles.stepArrow} aria-hidden="true">›</span>
-      <Phone>
-        <strong className={styles.screenTitle}>{sc.menu.title}</strong>
-        <ul className={styles.screenList}>
-          {sc.menu.items.map((item) => (
-            <li key={item.name}>
-              <span>{item.name}</span>
-              <em>{item.price}</em>
-            </li>
-          ))}
-        </ul>
-        <b className={styles.screenButton}>{sc.menu.cta}</b>
-      </Phone>
-      <span className={styles.stepArrow} aria-hidden="true">›</span>
-      <Phone>
-        <strong className={styles.screenTitle}>{sc.pin.title}</strong>
-        <span className={styles.screenSub}>{sc.pin.staff}</span>
-        <span className={styles.pinDots}>
-          <i data-on="" />
-          <i data-on="" />
-          <i />
-          <i />
-        </span>
-        <span className={styles.keypad}>
-          {['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', ''].map((key, index) => (
-            <i key={index}>{key}</i>
-          ))}
-        </span>
-      </Phone>
+      {stepsContent.screens.map((screen, index) => (
+        <Fragment key={screen.src}>
+          {index > 0 && (
+            <span className={styles.stepArrow} aria-hidden="true">
+              ›
+            </span>
+          )}
+          <div className={styles.phone}>
+            <i className={styles.phoneNotch} aria-hidden="true" />
+            <Image src={screen.src} alt={screen.alt} width={780} height={1604} sizes="(max-width: 640px) 30vw, 12rem" className={styles.phoneShot} />
+          </div>
+        </Fragment>
+      ))}
     </div>
   );
 }
