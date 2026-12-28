@@ -1,13 +1,13 @@
 import { expect, test } from '@playwright/test';
-import { PLAN_CATALOG_BY_CODE, TRIAL_DAYS, signupPlanCards } from '@pos/shared';
+import { signupPlanCards } from '@pos/shared';
 
 import { pricingContent } from '../content/pricing';
-import { faqContent, featuresContent, problemsContent } from '../content/sections';
+import { faqContent, featuresContent, stepsContent, testimonialsContent } from '../content/sections';
 
 const cards = signupPlanCards();
 
 for (const width of [360, 1280]) {
-  test(`hero, fitur, masalah, dan harga tampil tanpa scroll horizontal pada ${width}px`, async ({ page }) => {
+  test(`hero, fitur, cara kerja, testimoni, dan harga tampil tanpa scroll horizontal pada ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
     await page.goto('/');
 
@@ -27,12 +27,10 @@ for (const width of [360, 1280]) {
       ).toHaveAttribute('href', /wa\.me\/NOMOR_TELEPON$/);
     }
     await expect(page.getByRole('link', { name: /Minta demo/ }).first()).toBeVisible();
-    await expect(
-      page.getByRole('heading', {
-        level: 2,
-        name: problemsContent.title,
-      }),
-    ).toBeVisible();
+    for (const title of [featuresContent.title, stepsContent.title, testimonialsContent.title]) {
+      await expect(page.getByRole('heading', { level: 2, name: title })).toBeVisible();
+    }
+    await expect(page.locator('article[data-feature]')).toHaveCount(6);
     await expect(page.getByRole('heading', { level: 2, name: pricingContent.title })).toBeVisible();
     // Dua kartu setara, Basic lalu Expert, dari konfigurasi paket; Starter/Growth/Pro tidak dijual di landing.
     await expect(page.locator('article[data-plan-code]')).toHaveCount(2);
@@ -238,21 +236,20 @@ test('fitur: enam kartu dengan judul dari konten', async ({ page }) => {
   }
 });
 
-test('masalah: tiga kartu, masing-masing dengan jawabannya', async ({ page }) => {
+test('cara kerja: tiga langkah bernomor dan tiga layar ponsel', async ({ page }) => {
   await page.goto('/');
-  const section = page.locator('#masalah');
-  await expect(section.locator('article')).toHaveCount(problemsContent.items.length);
-  for (const item of problemsContent.items) {
-    await expect(section.getByText(item.answer)).toBeVisible();
+  const section = page.locator('#cara-kerja');
+  await expect(section.locator('ol > li')).toHaveCount(stepsContent.items.length);
+  for (const step of stepsContent.items) {
+    await expect(section.getByRole('heading', { level: 3, name: step.title })).toBeVisible();
   }
 });
 
-test('statistik diambil dari konfigurasi paket', async ({ page }) => {
+test('testimoni: tiga kartu dari konten', async ({ page }) => {
   await page.goto('/');
-  const stats = page.locator('dl').filter({ hasText: 'Hari trial gratis' });
-  await expect(stats.locator('dd').nth(0)).toHaveText(String(TRIAL_DAYS));
-  await expect(stats.locator('dd').nth(2)).toHaveText(String(cards.length));
-  await expect(stats.locator('dd').nth(3)).toHaveText(String(PLAN_CATALOG_BY_CODE.USAHA.maxOutlets));
+  const section = page.locator('#testimoni');
+  await expect(section.locator('figure')).toHaveCount(testimonialsContent.items.length);
+  await expect(section.getByText(testimonialsContent.items[0].quote)).toBeVisible();
 });
 
 test('Expert menampilkan harga coret dan label hemat', async ({ page }) => {

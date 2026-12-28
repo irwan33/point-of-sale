@@ -1,20 +1,16 @@
 import { PLAN_CATALOG_BY_CODE, TRIAL_DAYS, formatIDR, signupPlanCards } from '@pos/shared';
-import Image from 'next/image';
-import type { ReactNode } from 'react';
 
 import { Footer } from '@/components/footer';
-import { HeroVisual, HppMock, PosMock, QrMock, ReportMock, StockMock, TeamMock } from '@/components/mockups';
+import { FeatureIcon, HeroVisual, StepScreens } from '@/components/mockups';
 import { Navbar } from '@/components/navbar';
 import { heroContent as c } from '@/content/hero';
 import { pricingContent as p } from '@/content/pricing';
-import { faqContent, featuresContent, problemsContent, segmentsContent, statsContent, stepsContent } from '@/content/sections';
+import { faqContent, featuresContent, segmentsContent, stepsContent, testimonialsContent as t } from '@/content/sections';
 
 import styles from './landing.module.css';
 
 // Basic dan Expert dari konfigurasi paket (harga, fitur utama, trial).
 const cards = signupPlanCards();
-// Harga termurah paket pendaftaran, mis. "Rp50rb".
-const startingPrice = `Rp${Math.min(...cards.map((card) => card.price)) / 1000}rb`;
 
 // Flag pendaftaran mandiri dibaca per request agar tombol mengikuti env runtime.
 export const dynamic = 'force-dynamic';
@@ -29,24 +25,11 @@ function loginHref(): string {
 }
 
 const fc = featuresContent.cards;
-const featureCards: Array<{ key: string; title: string; body: string; mock: ReactNode; wide?: boolean }> = [
-  { key: 'pos', ...fc.pos, mock: <PosMock />, wide: true },
-  { key: 'stock', ...fc.stock, mock: <StockMock /> },
-  { key: 'hpp', ...fc.hpp, mock: <HppMock /> },
-  { key: 'reports', ...fc.reports, mock: <ReportMock />, wide: true },
-  { key: 'qr', ...fc.qr, mock: <QrMock /> },
-  { key: 'team', ...fc.team, mock: <TeamMock /> },
-];
+const featureCards = (['pos', 'stock', 'hpp', 'reports', 'qr', 'team'] as const).map((key) => ({ key, ...fc[key] }));
 
 export default function HomePage() {
   const signup = signupHref();
   const login = loginHref();
-  const stats = [
-    { value: String(TRIAL_DAYS), label: c.stats.trial },
-    { value: startingPrice, label: c.stats.price },
-    { value: String(cards.length), label: c.stats.plans },
-    { value: String(PLAN_CATALOG_BY_CODE.USAHA.maxOutlets), label: c.stats.outlets },
-  ];
 
   return (
     <div className={styles.root}>
@@ -79,111 +62,93 @@ export default function HomePage() {
                 <a href={c.primaryCta.href} className={signup ? styles.buttonLight : styles.buttonDark}>
                   {c.primaryCta.label}
                 </a>
-                <a href={c.secondaryCta.href} className={styles.textLink}>
-                  {c.secondaryCta.label} <span aria-hidden="true">→</span>
+                <a href={c.secondaryCta.href} className={styles.buttonLight}>
+                  {c.secondaryCta.label}
                 </a>
+              </div>
+              <div className={styles.segments}>
+                <span className={styles.segmentsLabel}>{segmentsContent.label}</span>
+                <ul className={styles.segmentList}>
+                  {segmentsContent.items.map((item) => (
+                    <li key={item}>{item}</li>
+                  ))}
+                </ul>
               </div>
             </div>
             <HeroVisual />
           </div>
         </section>
 
-        <section className={styles.segments} aria-label={segmentsContent.label}>
-          <div className={styles.shell}>
-            <p className={styles.segmentsLabel}>{segmentsContent.label}</p>
-            <ul className={styles.segmentList}>
-              {segmentsContent.items.map((item) => (
-                <li key={item}>{item}</li>
-              ))}
-            </ul>
-          </div>
-        </section>
-
         <section id="fitur" className={styles.section} aria-labelledby="fitur-title">
-          <div className={styles.shell}>
+          <div className={`${styles.shell} ${styles.split}`}>
             <header className={styles.sectionHead}>
               <p className={styles.kicker}>{featuresContent.label}</p>
               <h2 id="fitur-title" className={styles.h2}>
                 {featuresContent.title}
               </h2>
               <p className={styles.sectionLede}>{featuresContent.lede}</p>
+              <a href={featuresContent.link.href} className={styles.textLink}>
+                {featuresContent.link.label} <span aria-hidden="true">→</span>
+              </a>
             </header>
-            <div className={styles.bento}>
+            <div className={styles.featureGrid}>
               {featureCards.map((card) => (
-                <article
-                  key={card.key}
-                  className={card.wide ? `${styles.featureCard} ${styles.featureWide}` : styles.featureCard}
-                  data-feature={card.key}
-                >
-                  <div className={styles.featureText}>
-                    <h3>{card.title}</h3>
-                    <p>{card.body}</p>
-                  </div>
-                  <div className={styles.featureMock}>{card.mock}</div>
-                </article>
-              ))}
-            </div>
-            <p className={styles.note}>{featuresContent.illustrationNote}</p>
-          </div>
-        </section>
-
-        <section id="masalah" className={styles.night} aria-labelledby="masalah-title">
-          <div className={styles.nightGlow} aria-hidden="true" />
-          <div className={styles.shell}>
-            <p className={styles.kickerNight}>{problemsContent.label}</p>
-            <h2 id="masalah-title" className={styles.h2Night}>
-              {problemsContent.title}
-            </h2>
-            <div className={styles.problemGrid}>
-              {problemsContent.items.map((item) => (
-                <article key={item.problem} className={styles.problemCard}>
-                  <h3>{item.problem}</h3>
-                  <p>{item.body}</p>
-                  <p className={styles.answer}>
-                    <span aria-hidden="true">✓</span> {item.answer}
-                  </p>
+                <article key={card.key} className={styles.featureCard} data-feature={card.key}>
+                  <FeatureIcon name={card.key} />
+                  <h3>{card.title}</h3>
+                  <p>{card.body}</p>
                 </article>
               ))}
             </div>
           </div>
         </section>
 
-        <section className={styles.section} aria-labelledby="stats-title">
-          <div className={styles.shell}>
-            <header className={`${styles.sectionHead} ${styles.center}`}>
-              <h2 id="stats-title" className={styles.h2}>
-                {statsContent.title}
-              </h2>
-              <p className={styles.sectionLede}>{statsContent.lede}</p>
-            </header>
-            <dl className={styles.stats}>
-              {stats.map((stat) => (
-                <div key={stat.label}>
-                  <dd>{stat.value}</dd>
-                  <dt>{stat.label}</dt>
-                </div>
-              ))}
-            </dl>
-          </div>
-        </section>
-
-        <section className={`${styles.section} ${styles.soft}`} aria-labelledby="langkah-title">
-          <div className={styles.shell}>
+        <section id="cara-kerja" className={`${styles.section} ${styles.soft}`} aria-labelledby="langkah-title">
+          <div className={`${styles.shell} ${styles.split}`}>
             <header className={styles.sectionHead}>
               <p className={styles.kicker}>{stepsContent.label}</p>
               <h2 id="langkah-title" className={styles.h2}>
                 {stepsContent.title}
               </h2>
+              <p className={styles.sectionLede}>{stepsContent.lede}</p>
+              <ol className={styles.steps}>
+                {stepsContent.items.map((step, index) => (
+                  <li key={step.title}>
+                    <span className={styles.stepNo}>{index + 1}</span>
+                    <span>
+                      <h3>{step.title}</h3>
+                      <p>{step.body}</p>
+                    </span>
+                  </li>
+                ))}
+              </ol>
             </header>
-            <ol className={styles.steps}>
-              {stepsContent.items.map((step, index) => (
-                <li key={step.title}>
-                  <span className={styles.stepNo}>{String(index + 1).padStart(2, '0')}</span>
-                  <h3>{step.title}</h3>
-                  <p>{step.body}</p>
-                </li>
+            <StepScreens />
+          </div>
+        </section>
+
+        <section id="testimoni" className={styles.section} aria-labelledby="testimoni-title">
+          <div className={`${styles.shell} ${styles.split}`}>
+            <header className={styles.sectionHead}>
+              <p className={styles.kicker}>{t.label}</p>
+              <h2 id="testimoni-title" className={styles.h2}>
+                {t.title}
+              </h2>
+            </header>
+            <div className={styles.quoteGrid}>
+              {t.items.map((item, index) => (
+                <figure key={index} className={styles.quoteCard}>
+                  <span className={styles.quoteAvatar} aria-hidden="true">
+                    {item.name.charAt(0)}
+                  </span>
+                  <blockquote>{item.quote}</blockquote>
+                  <figcaption>
+                    <strong>{item.name}</strong>
+                    <span>{item.business}</span>
+                  </figcaption>
+                </figure>
               ))}
-            </ol>
+            </div>
           </div>
         </section>
 
@@ -278,41 +243,6 @@ export default function HomePage() {
           </div>
         </section>
 
-        <section className={styles.section} aria-labelledby="banner-title">
-          <div className={styles.shell}>
-            <div className={styles.banner}>
-              <div className={styles.bannerGradient} aria-hidden="true" />
-              <div className={styles.bannerCopy}>
-                <h2 id="banner-title" className={styles.bannerTitle}>
-                  {p.banner.titleLines.map((line) => (
-                    <span className={styles.titleLine} key={line}>
-                      {line}
-                    </span>
-                  ))}
-                </h2>
-                <p className={styles.bannerBody}>{p.banner.body(TRIAL_DAYS)}</p>
-                <div className={styles.actions}>
-                  <a href={signup ?? c.primaryCta.href} className={styles.buttonDark} data-testid="banner-cta">
-                    {p.banner.cta(TRIAL_DAYS)}
-                  </a>
-                  <a href={c.secondaryCta.href} className={styles.textLink}>
-                    {c.secondaryCta.label} <span aria-hidden="true">→</span>
-                  </a>
-                </div>
-              </div>
-              <div className={styles.bannerVisual}>
-                <Image
-                  src={c.visual.image}
-                  alt={p.banner.imageAlt}
-                  width={1176}
-                  height={800}
-                  sizes="(max-width: 980px) 90vw, 45vw"
-                  className={styles.browserShot}
-                />
-              </div>
-            </div>
-          </div>
-        </section>
       </main>
       <Footer loginHref={login} />
     </div>
