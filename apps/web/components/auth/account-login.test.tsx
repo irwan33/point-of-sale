@@ -29,6 +29,19 @@ describe('halaman masuk pemilik/manajer', () => {
     expect(screen.getByTestId('password-login-submit').textContent).toBe('Lanjut');
   });
 
+  it('kolom kosong dan terkunci dari isi otomatis browser saat dibuka, bisa diketik setelah disentuh', async () => {
+    render(<AccountLogin baseDomain="localhost" />);
+    const email = document.querySelector('input[name="identifier"]') as HTMLInputElement;
+    const password = document.querySelector('input[name="password"]') as HTMLInputElement;
+    expect([email.value, password.value]).toEqual(['', '']);
+    expect([email.readOnly, password.readOnly]).toEqual([true, true]);
+    await userEvent.type(email, 'a@b.co');
+    expect(email.value).toBe('a@b.co');
+    await userEvent.tab();
+    expect(document.activeElement).toBe(password);
+    expect(password.readOnly).toBe(false);
+  });
+
   it('tombol mata menampilkan dan menyembunyikan password', async () => {
     render(<AccountLogin baseDomain="localhost" />);
     const input = document.querySelector('input[name="password"]') as HTMLInputElement;

@@ -1260,3 +1260,10 @@ Menjawab K1-K7 (catatan 07b423c); keputusan lengkap dan daftar endpoint terbatas
 - Tes: e2e `hero.spec.ts` memastikan 0 tautan "Minta demo" di halaman, menu HP, dan footer; landing e2e 13 lulus, 1 dilewati. HTML hasil build: 0 file memuat "Minta demo". Tangkapan 1280px: header Masuk + Daftar, hero Daftar sekarang + Coba trial.
 - Gate: lint OK, typecheck OK, shared 131, ui 5, admin-web 10, web 188, api 413, build 6/6.
 - Sisa placeholder (tidak diubah): `footer.ts` whatsappHref `https://wa.me/NOMOR_TELEPON` di kolom Kontak.
+
+## Warna dan isian kosong halaman Masuk/Daftar (2026-12-28, branch fix/auth-warna-autofill)
+- Permintaan pemilik (tangkapan /masuk hijau, email dan password terisi saat dibuka): panel kiri `auth-shell.tsx` dari gradien hijau ke ungu (#3f3496 -> #6354c8 -> #8f80e6), tautan auth, tombol aksen, kolom kode, dan tautan kirim ulang memakai token `action`/`hover` (#7464d8/#6352c8). Tidak ada lagi warna hijau #2f9a7a di komponen auth.
+- Isian terisi berasal dari isi otomatis browser (state awal sudah ''). `useNoAutofill` (code-step.tsx): kolom readOnly sampai disentuh (pointerdown, agar keyboard HP tetap muncul) atau difokus lewat Tab. Dipakai di email + password Masuk dan email Daftar (password Daftar sudah new-password). Saran kata sandi browser tetap muncul saat kolom disentuh.
+- Tes: account-login.test.tsx (+1: kosong dan readOnly saat dibuka, bisa diketik, Tab membuka password), register-account.test.tsx (+1); keduanya gagal sebelum perubahan. Tangkapan 1440px /masuk dan /daftar: panel ungu, kolom kosong.
+- Gate: lint OK, typecheck OK, shared 131, ui 5, admin-web 10, web 190, api 413, build 6/6.
+- Belum dicek: isi otomatis di Chrome dengan kata sandi tersimpan sungguhan (headless tidak punya kata sandi tersimpan).

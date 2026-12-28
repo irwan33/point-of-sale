@@ -37,6 +37,15 @@ describe('pendaftaran akun (Langkah 1-2 dari 4)', () => {
     expect(screen.getByRole('link', { name: 'Masuk' }).getAttribute('href')).toBe('/masuk');
   });
 
+  it('email kosong dan terkunci dari isi otomatis browser saat dibuka', async () => {
+    render(<RegisterAccount />);
+    const email = document.querySelector('input[name="email"]') as HTMLInputElement;
+    expect(email.value).toBe('');
+    expect(email.readOnly).toBe(true);
+    await userEvent.type(email, 'a@b.co');
+    expect(email.value).toBe('a@b.co');
+  });
+
   it('konfirmasi berbeda dan password pendek ditolak tanpa request', async () => {
     render(<RegisterAccount />);
     await fill({ password: 'pendek', confirm: 'lain' });

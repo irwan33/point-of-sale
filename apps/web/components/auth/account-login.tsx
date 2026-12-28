@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { useState, type FormEvent } from 'react';
 
 import { AUTH_LINK, AuthShell } from '@/components/auth/auth-shell';
-import { ACCENT_BUTTON, CodeStep, errorText, postJson } from '@/components/auth/code-step';
+import { ACCENT_BUTTON, CodeStep, errorText, postJson, useNoAutofill } from '@/components/auth/code-step';
 import { LoginSteps } from '@/components/auth/login-steps';
 import { PasswordInput } from '@/components/auth/password-input';
 
@@ -18,6 +18,8 @@ type Errors = Partial<Record<'identifier' | 'password' | 'form', string>>;
  */
 export function AccountLogin({ baseDomain }: { baseDomain: string }) {
   const [identifier, setIdentifier] = useState('');
+  const noAutofillEmail = useNoAutofill();
+  const noAutofillPassword = useNoAutofill();
   const [password, setPassword] = useState('');
   const [errors, setErrors] = useState<Errors>({});
   const [submitting, setSubmitting] = useState(false);
@@ -85,6 +87,7 @@ export function AccountLogin({ baseDomain }: { baseDomain: string }) {
             name="identifier"
             type="email"
             autoComplete="email"
+            {...noAutofillEmail}
             className="h-12"
             value={identifier}
             onChange={(event) => setIdentifier(event.target.value)}
@@ -95,6 +98,7 @@ export function AccountLogin({ baseDomain }: { baseDomain: string }) {
           <PasswordInput
             name="password"
             autoComplete="current-password"
+            {...noAutofillPassword}
             className="h-12"
             value={password}
             onChange={(event) => setPassword(event.target.value)}

@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 
 const BENEFITS = ['Trial 14 hari tanpa kartu kredit', 'Masuk aman dengan kode ke email', 'Kasir, stok, dan laporan dalam satu aplikasi'];
 
-/** Logo Uby kasir: varian asli ("Uby" terang) untuk panel hijau, varian hijau untuk kartu putih. */
+/** Logo Uby kasir: varian asli ("Uby" terang) untuk panel ungu, varian hijau untuk kartu putih. */
 function Logo({ onDark, className }: { onDark?: boolean; className?: string }) {
   return (
     <img
@@ -22,7 +22,7 @@ export function AuthShell({ title, children, footer }: { title: string; children
     <main className="flex min-h-screen bg-canvas">
       <section
         aria-hidden="true"
-        className="relative hidden w-[56%] flex-col justify-center overflow-hidden bg-gradient-to-br from-[#1f6f6a] via-[#2f9a7a] to-[#7fd08f] px-12 py-16 text-white lg:flex"
+        className="relative hidden w-[56%] flex-col justify-center overflow-hidden bg-gradient-to-br from-[#3f3496] via-[#6354c8] to-[#8f80e6] px-12 py-16 text-white lg:flex"
       >
         <div className="absolute -left-24 -top-24 h-80 w-80 rounded-full bg-white/10" />
         <div className="absolute -bottom-32 right-[-6rem] h-96 w-96 rounded-full bg-white/10" />
@@ -32,7 +32,7 @@ export function AuthShell({ title, children, footer }: { title: string; children
           <ul className="mt-10 space-y-5">
             {BENEFITS.map((item) => (
               <li key={item} className="flex items-center gap-4">
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white text-[20px] font-bold text-[#2f9a7a] shadow">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white text-[20px] font-bold text-action shadow">
                   ✓
                 </span>
                 <span className="flex-1 rounded-2xl border-2 border-white/70 bg-white/10 px-6 py-4 text-[18px] font-bold">{item}</span>
@@ -66,5 +66,5 @@ export function AuthShell({ title, children, footer }: { title: string; children
   );
 }
 
-/** Tautan aksen hijau untuk halaman auth. */
-export const AUTH_LINK = 'font-semibold text-[#2f9a7a] hover:underline underline-offset-2';
+/** Tautan aksen ungu untuk halaman auth. */
+export const AUTH_LINK = 'font-semibold text-action hover:underline underline-offset-2';
