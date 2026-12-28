@@ -1267,3 +1267,7 @@ Menjawab K1-K7 (catatan 07b423c); keputusan lengkap dan daftar endpoint terbatas
 - Tes: account-login.test.tsx (+1: kosong dan readOnly saat dibuka, bisa diketik, Tab membuka password), register-account.test.tsx (+1); keduanya gagal sebelum perubahan. Tangkapan 1440px /masuk dan /daftar: panel ungu, kolom kosong.
 - Gate: lint OK, typecheck OK, shared 131, ui 5, admin-web 10, web 190, api 413, build 6/6.
 - Belum dicek: isi otomatis di Chrome dengan kata sandi tersimpan sungguhan (headless tidak punya kata sandi tersimpan).
+
+## Sembunyikan WhatsApp footer landing (2026-12-28, branch fix/sembunyikan-whatsapp)
+- Keputusan pemilik (b) sebelum deploy 00:00: tautan WhatsApp contoh `wa.me/NOMOR_TELEPON` disembunyikan. `footerContent.contact.showWhatsapp = false`; `footer.tsx` merender kedua tautan WhatsApp (kolom Kontak saat newsletter aktif, tombol pengganti saat newsletter mati) hanya bila flag true. Untuk menampilkan lagi: isi nomor asli di `whatsappHref` dan set `showWhatsapp: true`.
+- Tes: e2e `hero.spec.ts` 0 tautan WhatsApp di footer dan 0 `a[href*="NOMOR_TELEPON"]`; tes flag newsletter mati ikut disesuaikan. Landing e2e 13 lulus, 1 dilewati; `curl localhost:3300 | grep -c NOMOR_TELEPON` = 0, `wa.me` = 0.

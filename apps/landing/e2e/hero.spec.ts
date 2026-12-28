@@ -149,19 +149,18 @@ test('tautan footer mengarah ke tujuan yang benar', async ({ page }) => {
     'href',
     'mailto:EMAIL_ANDA',
   );
-  await expect(footer.getByRole('link', { name: 'WhatsApp' }).first()).toHaveAttribute(
-    'href',
-    'https://wa.me/NOMOR_TELEPON',
-  );
+  // footerContent.contact.showWhatsapp false: nomor masih contoh.
+  await expect(footer.getByRole('link', { name: 'WhatsApp' })).toHaveCount(0);
+  await expect(page.locator('a[href*="NOMOR_TELEPON"]')).toHaveCount(0);
   await expect(footer.getByRole('link', { name: 'Masuk' })).toHaveAttribute('href', /\/masuk$/);
 });
 
-test('flag newsletter mati: form tidak ada dan WhatsApp tampil', async ({ page }) => {
+test('flag newsletter mati: form tidak ada dan WhatsApp disembunyikan', async ({ page }) => {
   test.skip(newsletterEnabled, 'Dijalankan pada build dengan flag mati.');
   await page.goto('/');
   const footer = page.getByRole('contentinfo');
   await expect(footer.locator('form')).toHaveCount(0);
-  await expect(footer.getByRole('link', { name: 'WhatsApp' })).toBeVisible();
+  await expect(footer.getByRole('link', { name: 'WhatsApp' })).toHaveCount(0);
 });
 
 test('flag newsletter aktif: validasi, persetujuan, honeypot, dan rate limit', async ({ page }) => {
