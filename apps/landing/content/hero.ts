@@ -28,7 +28,7 @@ export const heroContent = {
   },
   visual: {
     image: '/landing/pos-menu.webp',
-    alt: 'Katalog menu di kasir UbyKasir: kartu produk dengan foto dan harga.',
+    alt: 'Halaman Kasir UbyKasir: katalog menu dengan foto dan harga, serta Order detail berisi pesanan.',
     label: 'Ilustrasi tampilan kasir UbyKasir',
     url: 'kopisore.ubykasir.com',
     order: { title: 'Pesanan #A-012', items: ['2× Caramel Latte', '1× Butter Croissant'], total: 'Rp88.000' },

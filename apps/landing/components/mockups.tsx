@@ -27,8 +27,8 @@ export function HeroVisual() {
         <Image
           src={v.image}
           alt={v.alt}
-          width={1176}
-          height={800}
+          width={1920}
+          height={1200}
           priority
           sizes="(max-width: 980px) 92vw, 50vw"
           className={styles.tabletShot}
