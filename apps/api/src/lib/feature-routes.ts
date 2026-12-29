@@ -17,6 +17,8 @@ export const FEATURE_ROUTES: ReadonlyArray<{ prefix: string; feature: FeatureCod
   { prefix: '/modifiers', feature: 'mod' },
   { prefix: '/modifier-groups', feature: 'mod' },
   { prefix: '/products/:id/modifiers', feature: 'mod' },
+  { prefix: '/products/:id/modifier-groups', feature: 'mod' },
+  { prefix: '/products/:id/modifier-options', feature: 'mod' },
   { prefix: '/service-requests', feature: 'qr' },
   { prefix: '/suppliers', feature: 'buy' },
   { prefix: '/purchases', feature: 'buy' },

@@ -12,10 +12,13 @@ export function ModifierPicker({
   product,
   selected,
   onChange,
+  highlight = [],
 }: {
   product: PickerProduct;
   selected: string[];
   onChange: (next: string[]) => void;
+  /** Grup yang sedang diisi di halaman Detail menu: bingkai ungu dan label "Baru". */
+  highlight?: string[];
 }) {
   const { sections, extras } = pickerSections(product);
 
@@ -35,9 +38,15 @@ export function ModifierPicker({
         const radio = group.maxSelect === 1;
         const count = options.filter((option) => selected.includes(option.id)).length;
         return (
-          <fieldset key={group.id} className="rounded-xl border border-line px-3 py-2">
+          <fieldset
+            key={group.id}
+            className={`rounded-xl border px-3 py-2 ${highlight.includes(group.id) ? 'border-action' : 'border-line'}`}
+          >
             <legend className="px-1 text-[12px] font-semibold text-ink">
               {group.name} <span className="font-normal text-muted">· {describeModifierGroupRule(group)}</span>
+              {highlight.includes(group.id) && (
+                <span className="ml-1 rounded-full bg-action px-1.5 py-0.5 text-[9px] font-bold text-white">Baru</span>
+              )}
             </legend>
             {options.map((option) => {
               const checked = selected.includes(option.id);

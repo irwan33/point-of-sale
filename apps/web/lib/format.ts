@@ -1,4 +1,4 @@
-import type { IngredientStatus, OrderStatus, PaymentStatus } from '@pos/shared';
+import { MAX_MONEY_VALUE, type IngredientStatus, type OrderStatus, type PaymentStatus } from '@pos/shared';
 import type { BadgeTone } from '@pos/ui';
 
 import type { ProductStockStatus } from './types';
@@ -52,6 +52,22 @@ export function productStatusTone(status: ProductStockStatus): BadgeTone {
     case 'OUT':
       return 'out';
   }
+}
+
+export function productStatusLabel(status: ProductStockStatus): string {
+  return { AVAILABLE: 'Tersedia', LOW: 'Menipis', OUT: 'Habis', SETUP: 'Setup belum lengkap' }[status];
+}
+
+/** Harga Rupiah bulat >= 0. Titik hanya sebagai pemisah ribuan: "12.500" -> 12500; "12.5", "12,5", "-1" ditolak. */
+export function parseRupiah(input: string): { value: number } | { error: string } {
+  const text = input.trim();
+  if (text === '') return { error: 'Harga wajib diisi. Isi 0 bila gratis.' };
+  if (!/^(\d+|\d{1,3}(\.\d{3})+)$/.test(text)) {
+    return { error: 'Harga harus Rupiah bulat tanpa koma, desimal, atau minus. Contoh: 12.500' };
+  }
+  const value = Number(text.replaceAll('.', ''));
+  if (value > MAX_MONEY_VALUE) return { error: 'Harga terlalu besar.' };
+  return { value };
 }
 
 export function tableStatusTone(code: string): BadgeTone {
