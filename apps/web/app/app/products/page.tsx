@@ -20,14 +20,14 @@ import {
   Tr,
   useToast,
 } from '@pos/ui';
-import { useState } from 'react';
+import Link from 'next/link';
+import { useEffect, useState } from 'react';
 
 import { apiFetch, apiUploadFile, getApiErrorMessage } from '@/lib/api';
 import { useAuth } from '@/components/providers/auth-provider';
 import { FeatureNotice } from '@/components/staff/feature-notice';
-import { ModifierManager } from '@/components/staff/modifier-manager';
 import { hasFeature, useEntitlements } from '@/lib/entitlements';
-import { productStatusTone } from '@/lib/format';
+import { productStatusLabel, productStatusTone } from '@/lib/format';
 import type { CategoryDto, IngredientDto, ProductDto } from '@/lib/types';
 
 interface RecipeRow {
@@ -65,7 +65,6 @@ export default function ProductsPage() {
   const { toast } = useToast();
   const [newOpen, setNewOpen] = useState(false);
   const [categoryOpen, setCategoryOpen] = useState(false);
-  const [modifierOpen, setModifierOpen] = useState(false);
   const { staff } = useAuth();
   const [categoryName, setCategoryName] = useState('');
   const [categorySortOrder, setCategorySortOrder] = useState('0');
@@ -290,6 +289,19 @@ export default function ProductsPage() {
     );
   }
 
+  // "Ubah info" dan "Resep" dari Detail menu membuka dialog yang sama lewat ?edit=<id> atau ?recipe=<id>.
+  useEffect(() => {
+    if (!productsQuery.isSuccess || !entitlementsQuery.isSuccess) return;
+    const params = new URLSearchParams(window.location.search);
+    const editId = params.get('edit');
+    const target = products.find((product) => product.id === (editId ?? params.get('recipe')));
+    if (!target) return;
+    if (editId) openEdit(target);
+    else if (hppEnabled) openRecipe(target);
+    window.history.replaceState(null, '', window.location.pathname);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- sekali setelah data siap; openEdit/openRecipe dibuat ulang tiap render
+  }, [productsQuery.isSuccess, entitlementsQuery.isSuccess]);
+
   function updateRecipeRow(index: number, patch: Partial<RecipeRow>) {
     setRecipeRows((current) =>
       current.map((row, rowIndex) => (rowIndex === index ? { ...row, ...patch } : row)),
@@ -306,11 +318,6 @@ export default function ProductsPage() {
             <Button size="sm" onClick={() => setCategoryOpen(true)}>
               + Kategori
             </Button>
-            {canManageModifiers && (
-              <Button size="sm" className="min-h-[44px] md:min-h-0" onClick={() => setModifierOpen(true)}>
-                Pilihan menu
-              </Button>
-            )}
             <Button size="sm" variant="dark" onClick={openNew}>
               + Produk
             </Button>
@@ -365,7 +372,13 @@ export default function ProductsPage() {
             {products.map((product) => (
               <Tr key={product.id}>
                 <Td>
-                  <b>{product.name}</b>
+                  {canManageModifiers ? (
+                    <Link href={`/app/products/${product.id}`} className="font-bold text-ink underline-offset-2 hover:underline">
+                      {product.name}
+                    </Link>
+                  ) : (
+                    <b>{product.name}</b>
+                  )}
                   <div className="text-[10px] text-muted">
                     {product.category.name}
                     {!product.isTracked && !manualHpp ? ' · tidak dilacak stok' : ''}
@@ -414,13 +427,7 @@ export default function ProductsPage() {
                 ))}
                 <Td>
                   <Badge tone={productStatusTone(product.stockStatus)}>
-                    {product.stockStatus === 'AVAILABLE'
-                      ? 'Tersedia'
-                      : product.stockStatus === 'LOW'
-                        ? 'Menipis'
-                        : product.stockStatus === 'OUT'
-                          ? 'Habis'
-                          : 'Setup belum lengkap'}
+                    {productStatusLabel(product.stockStatus)}
                   </Badge>
                   {product.modifiersIncomplete && (
                     <Badge tone="out" className="ml-1">
@@ -456,10 +463,6 @@ export default function ProductsPage() {
             ))}
           </tbody>
         </Table>
-      )}
-
-      {canManageModifiers && (
-        <ModifierManager open={modifierOpen} onClose={() => setModifierOpen(false)} />
       )}
 
       <Modal

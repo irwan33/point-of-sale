@@ -43,7 +43,7 @@ function serializeGroup(group: GroupWithModifiers): ModifierGroupResponse {
 }
 
 /** Nama grup unik per outlet (@@unique([storeId, name])); 400 sesuai P-010a kriteria 1. */
-async function assertGroupNameFree(storeId: string, name: string, exceptId?: string): Promise<void> {
+export async function assertGroupNameFree(storeId: string, name: string, exceptId?: string): Promise<void> {
   const taken = await prisma.modifierGroup.findFirst({
     where: { storeId, name, ...(exceptId ? { id: { not: exceptId } } : {}) },
     select: { id: true },

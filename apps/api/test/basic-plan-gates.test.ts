@@ -7,8 +7,14 @@ import { FEATURE_ROUTES } from '../src/lib/feature-routes';
 import { cleanupTenants, tenantOnPlan } from './helpers/plan-tenant';
 
 const ID = randomUUID();
+// Body sah per rute: validasi skema berjalan sebelum gerbang paket.
+const bodyFor = (method: string, url: string) =>
+  method === 'GET' ? undefined
+    : url.endsWith('/modifier-groups') ? { name: 'Uji', options: [{ name: 'A' }] }
+    : url.endsWith('/modifier-options') ? { name: 'Uji' }
+    : { modifierIds: [] };
 // Satu permintaan nyata per entri FEATURE_ROUTES, ditambah gerbang lama (/tables, resep) dan Neraca.
-const GATED: ReadonlyArray<readonly ['GET' | 'PUT', string]> = [
+const GATED: ReadonlyArray<readonly ['GET' | 'PUT' | 'POST', string]> = [
   ['GET', '/ingredients'],
   ['GET', '/stock-movements'],
   ['GET', '/reports/waste'],
@@ -19,6 +25,8 @@ const GATED: ReadonlyArray<readonly ['GET' | 'PUT', string]> = [
   ['GET', '/modifiers'],
   ['GET', '/modifier-groups'],
   ['PUT', `/products/${ID}/modifiers`],
+  ['POST', `/products/${ID}/modifier-groups`],
+  ['POST', `/products/${ID}/modifier-options`],
   ['GET', '/service-requests'],
   ['GET', '/suppliers'],
   ['GET', '/purchases'],
@@ -55,7 +63,7 @@ describe('BASIC: endpoint di luar paket 402 fitur_tidak_tersedia', () => {
     const shop = await tenantOnPlan(app, 'BASIC', tenantIds);
     const denied: string[] = [];
     for (const [method, url] of GATED) {
-      const res = await shop.call(method, url, method === 'PUT' ? { modifierIds: [] } : undefined);
+      const res = await shop.call(method, url, bodyFor(method, url));
       if (res.status !== 402 || res.error?.code !== 'fitur_tidak_tersedia') denied.push(`${method} ${url} -> ${res.status}`);
     }
     expect(denied).toEqual([]);
@@ -65,7 +73,7 @@ describe('BASIC: endpoint di luar paket 402 fitur_tidak_tersedia', () => {
     const shop = await tenantOnPlan(app, 'USAHA', tenantIds);
     const blocked: string[] = [];
     for (const [method, url] of GATED) {
-      const res = await shop.call(method, url, method === 'PUT' ? { modifierIds: [] } : undefined);
+      const res = await shop.call(method, url, bodyFor(method, url));
       if (res.status === 402) blocked.push(`${method} ${url}`);
     }
     expect(blocked).toEqual([]);

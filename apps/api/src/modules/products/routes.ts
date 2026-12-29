@@ -4,7 +4,10 @@ import {
   productChannelsSchema,
   productIdParamSchema,
   productListQuerySchema,
+  productModifierGroupCreateSchema,
+  productModifierGroupParamSchema,
   productModifierLinkSchema,
+  productModifierOptionCreateSchema,
   recipeSchema,
   updateProductSchema,
 } from '@pos/shared';
@@ -15,14 +18,16 @@ import { actorFromUser } from '../../lib/actor';
 import { writeAudit } from '../../lib/audit';
 import { serializeProduct, serializeProductForPlan, whyProductNotReady } from '../../lib/catalog';
 import { assertFeature, assertUsageLimitTx, getEntitlements } from '../../lib/entitlements';
-import { badRequest, notFound } from '../../lib/errors';
+import { badRequest, conflict, notFound } from '../../lib/errors';
 import { paginateArray, success } from '../../lib/http';
-import { prisma } from '../../lib/prisma';
+import { Prisma, prisma } from '../../lib/prisma';
 import { productInclude, type ProductWithRelations } from '../../lib/query-types';
 import { getStoreContext } from '../../lib/store';
 import { readProductImage, storeProductImage } from '../../lib/storage';
 import { withTenantLimitLock } from '../../lib/transaction';
 import type { AppInstance } from '../../types';
+import { assertGroupNameFree } from '../modifier-groups/routes';
+import { assertGroupInStore, assertNameFree } from '../modifiers/routes';
 import { productImportRoutes } from './import-routes';
 
 function withoutHpp<
@@ -60,6 +65,30 @@ async function loadProduct(storeId: string, productId: string): Promise<ProductW
 
   return product;
 }
+
+/** Pemasangan hanya menambah (P-012a): tautan yang sudah ada dilewati, tautan lain tidak disentuh. */
+async function linkModifiers(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  productId: string,
+  modifierIds: readonly string[],
+): Promise<ProductWithRelations> {
+  await tx.productModifier.createMany({
+    data: modifierIds.map((modifierId) => ({ tenantId, productId, modifierId })),
+    skipDuplicates: true,
+  });
+  return tx.product.findUniqueOrThrow({ where: { id: productId }, include: productInclude });
+}
+
+/** Nama kembar karena simpan bersamaan lolos dari pemeriksaan awal; batasan unik menolak, pesannya tetap jelas. */
+function uniqueNameError(error: unknown): unknown {
+  if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== 'P2002') return error;
+  return String(error.meta?.target ?? '').includes('modifier_groups')
+    ? badRequest('Nama grup sudah dipakai.')
+    : conflict('Nama tambahan sudah dipakai.');
+}
+
+const rupiah = (value: number) => `Rp${value.toLocaleString('id-ID')}`;
 
 async function assertCategory(storeId: string, categoryId: string): Promise<void> {
   const category = await prisma.category.findFirst({
@@ -579,6 +608,187 @@ export async function productRoutes(app: AppInstance): Promise<void> {
         product.id,
       );
 
+      return success(serializeProductForPlan(product, (await getEntitlements(store.tenantId)).features));
+    },
+  );
+
+  app.post(
+    '/products/:id/modifier-groups',
+    {
+      preHandler: [app.requirePermission('manage_products')],
+      schema: {
+        tags: ['Products'],
+        summary: 'Buat grup pilihan baru dan pasang ke produk (satu transaksi)',
+        security: [{ bearerAuth: [] }],
+        params: productIdParamSchema,
+        body: productModifierGroupCreateSchema,
+      },
+    },
+    async (request) => {
+      const store = await getStoreContext();
+      const existing = await loadProduct(store.id, request.params.id);
+      const { options, ...rule } = request.body;
+      await assertGroupNameFree(store.id, rule.name);
+      for (const option of options) await assertNameFree(store.id, option.name);
+
+      const result = await prisma
+        .$transaction(async (tx) => {
+          // Grup baru di urutan terakhir: formulir ada di bawah daftar, jadi hasilnya muncul di tempat yang sama.
+          const last = await tx.modifierGroup.aggregate({ where: { storeId: store.id }, _max: { sortOrder: true } });
+          const group = await tx.modifierGroup.create({
+            data: { tenantId: store.tenantId, storeId: store.id, ...rule, sortOrder: (last._max.sortOrder ?? -1) + 1 },
+          });
+          const ids: string[] = [];
+          for (const [index, option] of options.entries()) {
+            const modifier = await tx.modifier.create({
+              data: { tenantId: store.tenantId, storeId: store.id, ...option, groupId: group.id, sortOrder: index },
+              select: { id: true },
+            });
+            ids.push(modifier.id);
+          }
+          return { group, product: await linkModifiers(tx, store.tenantId, existing.id, ids) };
+        })
+        .catch((error: unknown) => {
+          throw uniqueNameError(error);
+        });
+
+      const { group, product } = result;
+      await writeAudit(
+        actorFromUser(request.user),
+        `Grup pilihan ${group.name} (min ${group.minSelect} maks ${group.maxSelect}) dibuat dan dipasang ke ${product.name}: ${options
+          .map((option) => `${option.name} ${rupiah(option.price)}`)
+          .join(', ')}`,
+        'modifier_group',
+        group.id,
+        { productId: product.id, productName: product.name, minSelect: group.minSelect, maxSelect: group.maxSelect, options },
+      );
+      return success(serializeProductForPlan(product, (await getEntitlements(store.tenantId)).features));
+    },
+  );
+
+  app.post(
+    '/products/:id/modifier-groups/:groupId',
+    {
+      preHandler: [app.requirePermission('manage_products')],
+      schema: {
+        tags: ['Products'],
+        summary: 'Pasang grup pilihan yang sudah ada ke produk (hanya menambah)',
+        security: [{ bearerAuth: [] }],
+        params: productModifierGroupParamSchema,
+      },
+    },
+    async (request) => {
+      const store = await getStoreContext();
+      const existing = await loadProduct(store.id, request.params.id);
+      const group = await prisma.modifierGroup.findFirst({
+        where: { id: request.params.groupId, storeId: store.id, isActive: true },
+        include: { modifiers: { where: { isActive: true }, select: { id: true, name: true } } },
+      });
+      if (!group) throw badRequest('Grup pilihan tidak ditemukan.');
+      if (group.modifiers.length === 0) throw badRequest('Grup ini belum punya pilihan aktif.');
+
+      const product = await prisma.$transaction((tx) =>
+        linkModifiers(tx, store.tenantId, existing.id, group.modifiers.map((modifier) => modifier.id)),
+      );
+
+      await writeAudit(
+        actorFromUser(request.user),
+        `Grup pilihan ${group.name} (min ${group.minSelect} maks ${group.maxSelect}) dipasang ke ${product.name}`,
+        'product',
+        product.id,
+        { groupId: group.id, groupName: group.name, modifierIds: group.modifiers.map((modifier) => modifier.id) },
+      );
+      return success(serializeProductForPlan(product, (await getEntitlements(store.tenantId)).features));
+    },
+  );
+
+  app.post(
+    '/products/:id/modifier-options',
+    {
+      preHandler: [app.requirePermission('manage_products')],
+      schema: {
+        tags: ['Products'],
+        summary: 'Tambah satu pilihan dan pasang ke produk ini saja',
+        security: [{ bearerAuth: [] }],
+        params: productIdParamSchema,
+        body: productModifierOptionCreateSchema,
+      },
+    },
+    async (request) => {
+      const store = await getStoreContext();
+      const existing = await loadProduct(store.id, request.params.id);
+      const { name, price } = request.body;
+      const groupId = request.body.groupId ?? null;
+      await assertGroupInStore(store.id, groupId);
+      await assertNameFree(store.id, name);
+
+      const { modifierId, product } = await prisma
+        .$transaction(async (tx) => {
+          const last = await tx.modifier.aggregate({
+            where: { storeId: store.id, groupId },
+            _max: { sortOrder: true },
+          });
+          const modifier = await tx.modifier.create({
+            data: {
+              tenantId: store.tenantId,
+              storeId: store.id,
+              name,
+              price,
+              groupId,
+              sortOrder: (last._max.sortOrder ?? -1) + 1,
+            },
+            select: { id: true },
+          });
+          return { modifierId: modifier.id, product: await linkModifiers(tx, store.tenantId, existing.id, [modifier.id]) };
+        })
+        .catch((error: unknown) => {
+          throw uniqueNameError(error);
+        });
+
+      const group = product.productModifiers.find(({ modifier }) => modifier.id === modifierId)?.modifier.group;
+      await writeAudit(
+        actorFromUser(request.user),
+        `Pilihan ${name} ${rupiah(price)} ditambahkan${group ? ` ke grup ${group.name}` : ''} dan dipasang ke ${product.name}`,
+        'modifier',
+        modifierId,
+        { productId: product.id, productName: product.name, groupId, price },
+      );
+      return success(serializeProductForPlan(product, (await getEntitlements(store.tenantId)).features));
+    },
+  );
+
+  app.post(
+    '/products/:id/modifiers',
+    {
+      preHandler: [app.requirePermission('manage_products')],
+      schema: {
+        tags: ['Products'],
+        summary: 'Pasang tambahan yang sudah ada ke produk (hanya menambah)',
+        security: [{ bearerAuth: [] }],
+        params: productIdParamSchema,
+        body: productModifierLinkSchema,
+      },
+    },
+    async (request) => {
+      const store = await getStoreContext();
+      const existing = await loadProduct(store.id, request.params.id);
+      const modifierIds = [...new Set(request.body.modifierIds)];
+      if (modifierIds.length === 0) throw badRequest('Pilih minimal satu tambahan.');
+      const modifiers = await prisma.modifier.findMany({
+        where: { storeId: store.id, id: { in: modifierIds }, isActive: true },
+        select: { name: true },
+      });
+      if (modifiers.length !== modifierIds.length) throw badRequest('Sebagian modifier tidak ditemukan.');
+
+      const product = await prisma.$transaction((tx) => linkModifiers(tx, store.tenantId, existing.id, modifierIds));
+
+      await writeAudit(
+        actorFromUser(request.user),
+        `Tambahan dipasang ke ${product.name}: ${modifiers.map((modifier) => modifier.name).join(', ')}`,
+        'product',
+        product.id,
+        { modifierIds },
+      );
       return success(serializeProductForPlan(product, (await getEntitlements(store.tenantId)).features));
     },
   );

@@ -80,14 +80,14 @@ async function validateEffectIngredients(
 }
 
 /** Grup harus milik outlet yang sama (id outlet/tenant lain = tidak ditemukan, tanpa bocoran). */
-async function assertGroupInStore(storeId: string, groupId: string | null | undefined): Promise<void> {
+export async function assertGroupInStore(storeId: string, groupId: string | null | undefined): Promise<void> {
   if (!groupId) return;
   const group = await prisma.modifierGroup.findFirst({ where: { id: groupId, storeId }, select: { id: true } });
   if (!group) throw badRequest('Grup pilihan tidak ditemukan.');
 }
 
 /** Nama tambahan unik per outlet (schema @@unique([storeId, name])); pesan jelas sebelum basis data menolak. */
-async function assertNameFree(storeId: string, name: string, exceptId?: string): Promise<void> {
+export async function assertNameFree(storeId: string, name: string, exceptId?: string): Promise<void> {
   const taken = await prisma.modifier.findFirst({
     where: { storeId, name, ...(exceptId ? { id: { not: exceptId } } : {}) },
     select: { id: true },
