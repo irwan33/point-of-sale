@@ -164,4 +164,12 @@ describe('Produk & HPP (Basic): QTY, edit, hapus', () => {
     await user.click(screen.getByRole('button', { name: 'Hapus produk' }));
     await waitFor(() => expect(apiFetch).toHaveBeenCalledWith('/products/p1', { method: 'DELETE' }));
   });
+
+  it('produk dengan modifiersIncomplete ditandai "Pilihan menu belum lengkap"', async () => {
+    mockApi([product(), product({ id: 'p2', name: 'Steak Crispy', modifiersIncomplete: true })]);
+    renderPage();
+    const badge = await screen.findByText('Pilihan menu belum lengkap');
+    expect(badge.closest('tr')).toHaveTextContent('Steak Crispy');
+    expect(screen.getAllByText('Pilihan menu belum lengkap')).toHaveLength(1);
+  });
 });

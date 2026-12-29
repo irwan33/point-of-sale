@@ -26,7 +26,6 @@ import {
   LoadingState,
   Modal,
   Select,
-  Switch,
   cn,
   useToast,
 } from '@pos/ui';
@@ -34,11 +33,13 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
 import { FeatureNotice } from '@/components/staff/feature-notice';
+import { ModifierPicker } from '@/components/modifier-picker';
 import { CartLineNote } from './cart-line-note';
 import { useEffect, useMemo, useState } from 'react';
 
 import { ApiError, apiFetch, getApiErrorMessage } from '@/lib/api';
 import { useIsPhone } from '@/lib/use-phone';
+import { groupErrors, modifierLabels, selectedWithGroups, unitPrice as pickerUnitPrice } from '@/lib/modifier-picker';
 import { hasFeature, isFeatureNotInPlanError, useEntitlements } from '@/lib/entitlements';
 import type { OrderDto, OrderSummaryDto, ProductDto, StoreDto, TableDto } from '@/lib/types';
 
@@ -50,6 +51,7 @@ interface CartLine {
   unitPrice: number;
   quantity: number;
   modifierIds: string[];
+  /** Label pilihan per grup: "Saus steak: Black pepper", "Sambal: SP, P", "Keju". */
   modifierNames: string[];
   note: string;
 }
@@ -167,7 +169,10 @@ export default function PosPage() {
     () =>
       products.filter(
         (product) =>
-          product.isActive && product.publishedChannels.POS && product.stockStatus !== 'SETUP',
+          product.isActive &&
+          product.publishedChannels.POS &&
+          product.stockStatus !== 'SETUP' &&
+          !product.modifiersIncomplete,
       ),
     [products],
   );
@@ -295,9 +300,7 @@ export default function PosPage() {
   });
 
   function addLine(product: ProductDto, modifierIds: string[], quantity: number, lineNote: string) {
-    const modifiers = product.modifiers.filter((modifier) => modifierIds.includes(modifier.id));
-    const unitPrice =
-      product.price + modifiers.reduce((total, modifier) => total + modifier.price, 0);
+    const unitPrice = pickerUnitPrice(product, modifierIds);
     const key = lineKey(product.id, modifierIds, lineNote);
 
     setCart((current) => {
@@ -318,7 +321,7 @@ export default function PosPage() {
           unitPrice,
           quantity,
           modifierIds,
-          modifierNames: modifiers.map((modifier) => modifier.name),
+          modifierNames: modifierLabels(selectedWithGroups(product, modifierIds)),
           note: lineNote,
         },
       ];
@@ -331,6 +334,10 @@ export default function PosPage() {
         product.stockStatus === 'OUT' ? 'Produk sedang habis.' : 'Resep produk belum lengkap.',
         'error',
       );
+      return;
+    }
+    if (product.modifiersIncomplete) {
+      toast('Pilihan menu belum lengkap.', 'error');
       return;
     }
 
@@ -346,8 +353,10 @@ export default function PosPage() {
     setItemQuantity(1);
   }
 
+  const selectedErrors = selectedProduct ? groupErrors(selectedProduct, selectedModifiers) : [];
+
   function addSelectedProduct() {
-    if (!selectedProduct) {
+    if (!selectedProduct || groupErrors(selectedProduct, selectedModifiers).length > 0) {
       return;
     }
 
@@ -1177,7 +1186,12 @@ export default function PosPage() {
             <Button variant="ghost" onClick={() => setSelectedProduct(null)} className="flex-1">
               Batal
             </Button>
-            <Button variant="dark" onClick={addSelectedProduct} className="flex-1">
+            <Button
+              variant="dark"
+              onClick={addSelectedProduct}
+              disabled={selectedErrors.length > 0}
+              className="flex-1"
+            >
               Tambah ke order
             </Button>
           </>
@@ -1185,28 +1199,22 @@ export default function PosPage() {
       >
         {selectedProduct && (
           <div className="space-y-3">
-            {selectedProduct.modifiers.map((modifier) => (
-              <div
-                key={modifier.id}
-                className="flex items-center justify-between border-b border-line py-2 text-[11px]"
-              >
-                <span>
-                  {modifier.name}
-                  <span className="ml-1 text-[10px] text-muted">+{formatIDR(modifier.price)}</span>
-                </span>
-                <Switch
-                  checked={selectedModifiers.includes(modifier.id)}
-                  onChange={(event) =>
-                    setSelectedModifiers((current) =>
-                      event.target.checked
-                        ? [...current, modifier.id]
-                        : current.filter((id) => id !== modifier.id),
-                    )
-                  }
-                  label={modifier.name}
-                />
-              </div>
-            ))}
+            <ModifierPicker
+              product={selectedProduct}
+              selected={selectedModifiers}
+              onChange={setSelectedModifiers}
+            />
+            {selectedErrors.length > 0 && (
+              <p className="text-[11px] text-out" role="status">
+                Lengkapi pilihan: {selectedErrors.join(' · ')}
+              </p>
+            )}
+            <p className="flex justify-between text-[12px] font-semibold text-ink">
+              <span>Harga</span>
+              <span className="font-mono" aria-label="Harga item">
+                {formatIDR(pickerUnitPrice(selectedProduct, selectedModifiers) * itemQuantity)}
+              </span>
+            </p>
 
             <Field label="Catatan item">
               <Input

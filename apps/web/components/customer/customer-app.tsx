@@ -18,7 +18,9 @@ import {
 import Link from 'next/link';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 
+import { ModifierPicker } from '@/components/modifier-picker';
 import { apiFetch, buildQuery, getApiErrorMessage } from '@/lib/api';
+import { groupErrors, modifierLabels, selectedWithGroups, unitPrice as pickerUnitPrice } from '@/lib/modifier-picker';
 import { formatDateTime, orderStatusTone, paymentStatusTone } from '@/lib/format';
 import type {
   PublicMenuResponse,
@@ -177,9 +179,7 @@ export function CustomerApp({ mode, token }: { mode: CustomerMode; token?: strin
     quantity: number,
     note: string,
   ) {
-    const modifiers = product.modifiers.filter((modifier) => modifierIds.includes(modifier.id));
-    const unitPrice =
-      product.price + modifiers.reduce((total, modifier) => total + modifier.price, 0);
+    const unitPrice = pickerUnitPrice(product, modifierIds);
     const key = `${product.id}|${[...modifierIds].sort().join(',')}|${note}`;
 
     setCart((current) => {
@@ -200,7 +200,7 @@ export function CustomerApp({ mode, token }: { mode: CustomerMode; token?: strin
           unitPrice,
           quantity,
           modifierIds,
-          modifierNames: modifiers.map((modifier) => modifier.name),
+          modifierNames: modifierLabels(selectedWithGroups(product, modifierIds)),
           note,
         },
       ];
@@ -210,6 +210,10 @@ export function CustomerApp({ mode, token }: { mode: CustomerMode; token?: strin
   function openProduct(product: PublicProductDto) {
     if (!product.available) {
       toast('Produk sedang habis.', 'error');
+      return;
+    }
+    if (product.modifiersIncomplete) {
+      toast('Pilihan menu belum lengkap.', 'error');
       return;
     }
 
@@ -225,8 +229,10 @@ export function CustomerApp({ mode, token }: { mode: CustomerMode; token?: strin
     setItemQuantity(1);
   }
 
+  const selectedErrors = selectedProduct ? groupErrors(selectedProduct, selectedModifiers) : [];
+
   function addSelectedProduct() {
-    if (!selectedProduct) {
+    if (!selectedProduct || selectedErrors.length > 0) {
       return;
     }
 
@@ -783,7 +789,7 @@ export function CustomerApp({ mode, token }: { mode: CustomerMode; token?: strin
                           {item.quantity}× {item.name}
                           {(item.modifiers.length > 0 || item.note) && (
                             <span className="block text-[9px] text-muted">
-                              {[...item.modifiers.map((modifier) => modifier.name), item.note]
+                              {[...modifierLabels(item.modifiers), item.note]
                                 .filter(Boolean)
                                 .join(' · ')}
                             </span>
@@ -895,7 +901,12 @@ export function CustomerApp({ mode, token }: { mode: CustomerMode; token?: strin
             <Button variant="ghost" onClick={() => setSelectedProduct(null)} className="flex-1">
               Batal
             </Button>
-            <Button variant="dark" onClick={addSelectedProduct} className="flex-1">
+            <Button
+              variant="dark"
+              onClick={addSelectedProduct}
+              disabled={selectedErrors.length > 0}
+              className="flex-1"
+            >
               Tambah ke keranjang
             </Button>
           </>
@@ -903,28 +914,22 @@ export function CustomerApp({ mode, token }: { mode: CustomerMode; token?: strin
       >
         {selectedProduct && (
           <div className="space-y-3">
-            {selectedProduct.modifiers.map((modifier) => (
-              <label
-                key={modifier.id}
-                className="flex items-center justify-between border-b border-line py-2 text-[11px]"
-              >
-                <span>
-                  {modifier.name}{' '}
-                  <span className="text-[10px] text-muted">+{formatIDR(modifier.price)}</span>
-                </span>
-                <input
-                  type="checkbox"
-                  checked={selectedModifiers.includes(modifier.id)}
-                  onChange={(event) =>
-                    setSelectedModifiers((current) =>
-                      event.target.checked
-                        ? [...current, modifier.id]
-                        : current.filter((id) => id !== modifier.id),
-                    )
-                  }
-                />
-              </label>
-            ))}
+            <ModifierPicker
+              product={selectedProduct}
+              selected={selectedModifiers}
+              onChange={setSelectedModifiers}
+            />
+            {selectedErrors.length > 0 && (
+              <p className="text-[11px] text-out" role="status">
+                Lengkapi pilihan: {selectedErrors.join(' · ')}
+              </p>
+            )}
+            <p className="flex justify-between text-[12px] font-semibold text-ink">
+              <span>Harga</span>
+              <span className="font-mono" aria-label="Harga item">
+                {formatIDR(pickerUnitPrice(selectedProduct, selectedModifiers) * itemQuantity)}
+              </span>
+            </p>
             <Field label="Catatan">
               <Input
                 value={itemNote}

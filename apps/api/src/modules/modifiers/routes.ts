@@ -33,6 +33,8 @@ function serializeModifier(modifier: ModifierWithEffects) {
     name: modifier.name,
     price: numberValue(modifier.price),
     isActive: modifier.isActive,
+    groupId: modifier.groupId,
+    sortOrder: modifier.sortOrder,
     effects: modifier.effects.map((effect) => ({
       id: effect.id,
       mode: effect.mode,
@@ -75,6 +77,13 @@ async function validateEffectIngredients(
   if (count !== ingredientIds.length) {
     throw badRequest('Sebagian bahan untuk modifier tidak ditemukan.');
   }
+}
+
+/** Grup harus milik outlet yang sama (id outlet/tenant lain = tidak ditemukan, tanpa bocoran). */
+async function assertGroupInStore(storeId: string, groupId: string | null | undefined): Promise<void> {
+  if (!groupId) return;
+  const group = await prisma.modifierGroup.findFirst({ where: { id: groupId, storeId }, select: { id: true } });
+  if (!group) throw badRequest('Grup pilihan tidak ditemukan.');
 }
 
 /** Nama tambahan unik per outlet (schema @@unique([storeId, name])); pesan jelas sebelum basis data menolak. */
@@ -177,6 +186,7 @@ export async function modifierRoutes(app: AppInstance): Promise<void> {
       const store = await getStoreContext();
       await validateEffectIngredients(store.id, request.body.effects);
       await assertNameFree(store.id, request.body.name);
+      await assertGroupInStore(store.id, request.body.groupId);
 
       const modifier = await prisma.modifier.create({
         data: {
@@ -185,6 +195,8 @@ export async function modifierRoutes(app: AppInstance): Promise<void> {
           name: request.body.name,
           price: request.body.price,
           isActive: request.body.isActive,
+          groupId: request.body.groupId ?? null,
+          sortOrder: request.body.sortOrder,
           ...(request.body.effects.length > 0
             ? {
                 effects: {
@@ -246,6 +258,7 @@ export async function modifierRoutes(app: AppInstance): Promise<void> {
       if (request.body.effects) {
         await validateEffectIngredients(store.id, request.body.effects);
       }
+      await assertGroupInStore(store.id, request.body.groupId);
 
       const modifier = await prisma.$transaction(async (tx) => {
         if (request.body.effects) {
@@ -258,6 +271,8 @@ export async function modifierRoutes(app: AppInstance): Promise<void> {
             ...(request.body.name !== undefined ? { name: request.body.name } : {}),
             ...(request.body.price !== undefined ? { price: request.body.price } : {}),
             ...(request.body.isActive !== undefined ? { isActive: request.body.isActive } : {}),
+            ...(request.body.groupId !== undefined ? { groupId: request.body.groupId } : {}),
+            ...(request.body.sortOrder !== undefined ? { sortOrder: request.body.sortOrder } : {}),
             ...(request.body.effects
               ? {
                   effects: {
@@ -286,13 +301,22 @@ export async function modifierRoutes(app: AppInstance): Promise<void> {
         existing.name !== modifier.name ? `nama ${existing.name} menjadi ${modifier.name}` : null,
         oldPrice !== newPrice ? `harga ${oldPrice} menjadi ${newPrice}` : null,
         existing.isActive !== modifier.isActive ? (modifier.isActive ? 'diaktifkan' : 'dinonaktifkan') : null,
+        existing.groupId !== modifier.groupId ? (modifier.groupId ? 'dipindah ke grup lain' : 'dilepas dari grup') : null,
+        existing.sortOrder !== modifier.sortOrder ? `urutan ${existing.sortOrder} menjadi ${modifier.sortOrder}` : null,
       ].filter(Boolean);
       await writeAudit(
         actorFromUser(request.user),
         `Modifier ${modifier.name} diubah${changes.length > 0 ? `: ${changes.join(', ')}` : ''}`,
         'modifier',
         modifier.id,
-        { nameOld: existing.name, nameNew: modifier.name, priceOld: oldPrice, priceNew: newPrice },
+        {
+          nameOld: existing.name,
+          nameNew: modifier.name,
+          priceOld: oldPrice,
+          priceNew: newPrice,
+          groupIdOld: existing.groupId,
+          groupIdNew: modifier.groupId,
+        },
       );
 
       return success(serializeModifier(modifier));

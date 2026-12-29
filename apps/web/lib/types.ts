@@ -5,6 +5,7 @@ import type {
   OrderType,
   PaymentMethod,
   PaymentStatus,
+  ProductModifierGroup,
   StaffRole,
   TableArea,
 } from '@pos/shared';
@@ -204,6 +205,9 @@ export interface ModifierDto {
   price: number;
   isActive: boolean;
   effects: ModifierEffectDto[];
+  /** Grup pilihan (P-010); null/kosong = tanpa grup. */
+  groupId?: string | null;
+  sortOrder?: number;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -244,6 +248,9 @@ export interface ProductDto {
   publishedChannels: Record<ProductChannel, boolean>;
   recipe: ProductRecipeLine[];
   modifiers: ModifierDto[];
+  modifierGroups?: ProductModifierGroup[];
+  /** Minimal grup lebih besar dari pilihan aktif terpasang: produk tidak bisa dijual. */
+  modifiersIncomplete?: boolean;
   hpp: number | null;
   marginPercent: number | null;
   capacity: number | null;
@@ -267,6 +274,8 @@ export interface PublicProductDto {
   available: boolean;
   capacity: number | null;
   modifiers: ModifierDto[];
+  modifierGroups?: ProductModifierGroup[];
+  modifiersIncomplete?: boolean;
 }
 
 export interface PublicMenuResponse {
@@ -290,6 +299,8 @@ export interface OrderItemModifierDto {
   modifierId: string | null;
   name: string;
   price: number;
+  /** Salinan nama grup saat dipesan; null untuk baris lama atau pilihan tanpa grup. */
+  groupName?: string | null;
 }
 
 export interface OrderItemDto {

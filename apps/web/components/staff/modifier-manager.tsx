@@ -1,7 +1,7 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { MAX_MONEY_VALUE, formatIDR } from '@pos/shared';
+import { MAX_MODIFIER_GROUP_SELECT, MAX_MONEY_VALUE, formatIDR, type ModifierGroupResponse } from '@pos/shared';
 import {
   Badge,
   Button,
@@ -11,6 +11,8 @@ import {
   Input,
   LoadingState,
   Modal,
+  Select,
+  Switch,
   useToast,
 } from '@pos/ui';
 import { useState } from 'react';
@@ -44,9 +46,21 @@ async function fetchAllPages<T>(path: string): Promise<T[]> {
   }
 }
 
+/** Label aturan grup untuk pemilik: "Wajib, tepat 1", "Wajib, pilih 1 sampai 3", "Opsional, maks 2". */
+export function groupRuleLabel({ minSelect, maxSelect }: { minSelect: number; maxSelect: number }): string {
+  if (minSelect === 0) return `Opsional, maks ${maxSelect}`;
+  if (minSelect === maxSelect) return `Wajib, tepat ${minSelect}`;
+  return `Wajib, pilih ${minSelect} sampai ${maxSelect}`;
+}
+
+const wholeNumber = (text: string) => (/^\d+$/.test(text.trim()) ? Number(text.trim()) : null);
+
+type GroupForm = { name: string; min: string; max: string; order: string; active: boolean };
+
 type View =
   | { kind: 'list' }
   | { kind: 'form'; modifier: ModifierDto | null }
+  | { kind: 'group'; group: ModifierGroupResponse | null }
   | { kind: 'attach'; modifier: ModifierDto };
 
 type AttachStatus = 'saving' | 'ok' | { error: string };
@@ -65,6 +79,10 @@ export function ModifierManager({ open, onClose }: { open: boolean; onClose: () 
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [attachStatus, setAttachStatus] = useState<Record<string, AttachStatus>>({});
   const [attaching, setAttaching] = useState(false);
+  const [groupForm, setGroupForm] = useState<GroupForm>({ name: '', min: '0', max: '1', order: '0', active: true });
+  const [groupError, setGroupError] = useState<{ name?: string; min?: string; max?: string; order?: string; server?: string }>({});
+  // Tawaran memasang pilihan baru ke produk yang sudah memakai grupnya.
+  const [offer, setOffer] = useState<{ modifier: ModifierDto; productIds: string[] } | null>(null);
 
   // Kunci memuat tenantId agar cache tenant lain tidak pernah tampil.
   const modifiersQuery = useQuery({
@@ -78,7 +96,18 @@ export function ModifierManager({ open, onClose }: { open: boolean; onClose: () 
     enabled: open && Boolean(tenantId),
   });
 
+  const groupsQuery = useQuery({
+    queryKey: [...queryKeys.modifiers, 'groups', tenantId],
+    queryFn: () => fetchAllPages<ModifierGroupResponse>('/modifier-groups'),
+    enabled: open && Boolean(tenantId),
+  });
+
   const modifiers = [...(modifiersQuery.data ?? [])].sort((a, b) => a.name.localeCompare(b.name, 'id'));
+  const groups = [...(groupsQuery.data ?? [])].sort(
+    (a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name, 'id'),
+  );
+  const groupOf = (modifierId: string) => groups.find((g) => g.modifiers.some((m) => m.id === modifierId));
+  const incomplete = (productsQuery.data ?? []).filter((p) => p.isActive && p.modifiersIncomplete);
   const products = [...(productsQuery.data ?? [])]
     .filter((product) => product.isActive)
     .sort((a, b) => a.name.localeCompare(b.name, 'id'));
@@ -101,13 +130,109 @@ export function ModifierManager({ open, onClose }: { open: boolean; onClose: () 
     setView({ kind: 'form', modifier });
   }
 
-  function openAttach(modifier: ModifierDto) {
+  function openAttach(modifier: ModifierDto, extraProductIds: string[] = []) {
     setSearch('');
     setAttachStatus({});
+    setOffer(null);
     setSelected(
-      new Set(products.filter((p) => p.modifiers.some((m) => m.id === modifier.id)).map((p) => p.id)),
+      new Set([
+        ...products.filter((p) => p.modifiers.some((m) => m.id === modifier.id)).map((p) => p.id),
+        ...extraProductIds,
+      ]),
     );
     setView({ kind: 'attach', modifier });
+  }
+
+  function openGroupForm(group: ModifierGroupResponse | null) {
+    setGroupForm({
+      name: group?.name ?? '',
+      min: String(group?.minSelect ?? 0),
+      max: String(group?.maxSelect ?? 1),
+      order: String(group?.sortOrder ?? groups.length),
+      active: group?.isActive ?? true,
+    });
+    setGroupError({});
+    setView({ kind: 'group', group });
+  }
+
+  const groupMutation = useMutation({
+    mutationFn: (payload: { id: string | null; body: object }) =>
+      payload.id
+        ? apiFetch(`/modifier-groups/${payload.id}`, { method: 'PATCH', body: payload.body })
+        : apiFetch('/modifier-groups', { method: 'POST', body: payload.body }),
+    onSuccess: (_data, payload) => {
+      toast(payload.id ? 'Grup diperbarui.' : 'Grup dibuat.', 'success');
+      refresh();
+      setView({ kind: 'list' });
+    },
+    onError: (error) => setGroupError({ server: getApiErrorMessage(error) }),
+  });
+
+  const deleteGroupMutation = useMutation({
+    mutationFn: (id: string) => apiFetch(`/modifier-groups/${id}`, { method: 'DELETE' }),
+    onSuccess: () => {
+      toast('Grup dihapus.', 'success');
+      refresh();
+    },
+    // Server menolak grup yang masih berisi: "Pindahkan pilihan dulu".
+    onError: (error) => toast(getApiErrorMessage(error), 'error'),
+  });
+
+  // Pindah grup: PATCH /modifiers/:id { groupId, sortOrder }. Urutan: PUT isi grup sekaligus (urutan = posisi).
+  const placeMutation = useMutation({
+    mutationFn: (change: { id: string; groupId: string | null; sortOrder: number } | { groupId: string; modifierIds: string[] }) =>
+      'modifierIds' in change
+        ? apiFetch(`/modifier-groups/${change.groupId}/modifiers`, { method: 'PUT', body: { modifierIds: change.modifierIds } })
+        : apiFetch(`/modifiers/${change.id}`, { method: 'PATCH', body: { groupId: change.groupId, sortOrder: change.sortOrder } }),
+    onSettled: refresh,
+    onError: (error) => toast(getApiErrorMessage(error), 'error'),
+  });
+
+  function submitGroup(group: ModifierGroupResponse | null) {
+    const name = groupForm.name.trim();
+    const min = wholeNumber(groupForm.min);
+    const max = wholeNumber(groupForm.max);
+    const order = wholeNumber(groupForm.order);
+    const errors = {
+      ...(name === '' ? { name: 'Nama grup wajib diisi.' } : {}),
+      ...(min === null || min > MAX_MODIFIER_GROUP_SELECT
+        ? { min: `Minimal harus angka bulat 0 sampai ${MAX_MODIFIER_GROUP_SELECT}.` }
+        : {}),
+      ...(max === null || max < 1 || max > MAX_MODIFIER_GROUP_SELECT
+        ? { max: `Maksimal harus angka bulat 1 sampai ${MAX_MODIFIER_GROUP_SELECT}.` }
+        : {}),
+      ...(min !== null && max !== null && min > max ? { min: 'Minimal tidak boleh lebih besar dari maksimal' } : {}),
+      ...(order === null || order > 9999 ? { order: 'Urutan harus angka bulat 0 sampai 9999.' } : {}),
+    };
+    setGroupError(errors);
+    if (Object.keys(errors).length > 0 || min === null || max === null || order === null) return;
+    groupMutation.mutate({
+      id: group?.id ?? null,
+      body: { name, minSelect: min, maxSelect: max, sortOrder: order, isActive: groupForm.active },
+    });
+  }
+
+  function moveInGroup(group: ModifierGroupResponse, index: number, delta: number) {
+    const ids = group.modifiers.map((m) => m.id);
+    const [moved] = ids.splice(index, 1);
+    if (!moved) return;
+    ids.splice(index + delta, 0, moved);
+    placeMutation.mutate({ groupId: group.id, modifierIds: ids });
+  }
+
+  function assignGroup(modifier: ModifierDto, groupId: string | null) {
+    const target = groups.find((g) => g.id === groupId);
+    const sortOrder = target ? Math.max(-1, ...target.modifiers.map((m) => m.sortOrder)) + 1 : 0;
+    placeMutation.mutate({ id: modifier.id, groupId, sortOrder }, {
+      onSuccess: () => {
+        if (!target) return;
+        const memberIds = new Set(target.modifiers.map((m) => m.id));
+        const productIds = products
+          .filter((p) => p.modifiers.some((m) => memberIds.has(m.id)) && !p.modifiers.some((m) => m.id === modifier.id))
+          .map((p) => p.id);
+        setOffer(productIds.length > 0 ? { modifier, productIds } : null);
+      },
+    });
   }
 
   const saveMutation = useMutation({
@@ -189,6 +314,106 @@ export function ModifierManager({ open, onClose }: { open: boolean; onClose: () 
 
   const listView = (
     <div className="space-y-2">
+      {incomplete.length > 0 && (
+        <p className="rounded-lg bg-[#fbe4e9] p-2 text-[11px] text-out" role="alert">
+          Pilihan menu belum lengkap: {incomplete.map((p) => p.name).join(', ')}. Produk ini tidak bisa dijual sampai
+          pilihan aktif yang terpasang memenuhi minimal grup.
+        </p>
+      )}
+      {offer && (
+        <div className="flex flex-wrap items-center gap-2 rounded-lg bg-soft p-2 text-[11px]">
+          <span className="flex-1">
+            {offer.modifier.name} belum terpasang di {offer.productIds.length} produk yang memakai grup ini.
+          </span>
+          <Button size="sm" className={TAP} onClick={() => openAttach(offer.modifier, offer.productIds)}>
+            Pasang ke produk yang memakai grup ini
+          </Button>
+          <Button size="sm" variant="ghost" className={TAP} onClick={() => setOffer(null)}>
+            Nanti
+          </Button>
+        </div>
+      )}
+      <div className="flex items-center justify-between">
+        <h3 className="text-[12px] font-semibold text-ink">Grup pilihan</h3>
+        <Button size="sm" className={TAP} onClick={() => openGroupForm(null)}>
+          + Grup baru
+        </Button>
+      </div>
+      {groupsQuery.isLoading && <LoadingState label="Memuat grup..." />}
+      {groupsQuery.isError && (
+        <ErrorState
+          description={getApiErrorMessage(groupsQuery.error)}
+          action={
+            <Button size="sm" className={TAP} onClick={() => void groupsQuery.refetch()}>
+              Coba lagi
+            </Button>
+          }
+        />
+      )}
+      {groupsQuery.isSuccess && groups.length === 0 && (
+        <p className="text-[11px] text-muted">Belum ada grup. Contoh: Saus steak (wajib, tepat 1), Sambal (pilih 1 sampai 2).</p>
+      )}
+      {groups.length > 0 && (
+        <ul className="space-y-2" aria-label="Daftar grup">
+          {groups.map((group) => (
+            <li key={group.id} className="rounded-xl border border-line p-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="min-w-0 flex-1 text-[12px] font-semibold text-ink">
+                  {group.name} <Badge tone={group.minSelect > 0 ? 'low' : 'default'}>{groupRuleLabel(group)}</Badge>{' '}
+                  {!group.isActive && <Badge tone="muted">Nonaktif</Badge>}
+                </p>
+                <Button size="sm" className={TAP} aria-label={`Ubah grup ${group.name}`} onClick={() => openGroupForm(group)}>
+                  Ubah
+                </Button>
+                <Button
+                  size="sm"
+                  variant="danger"
+                  className={TAP}
+                  aria-label={`Hapus grup ${group.name}`}
+                  disabled={deleteGroupMutation.isPending}
+                  onClick={() => deleteGroupMutation.mutate(group.id)}
+                >
+                  Hapus
+                </Button>
+              </div>
+              {group.modifiers.length === 0 ? (
+                <p className="text-[11px] text-muted">Belum ada pilihan. Pilih grup ini pada tambahan di bawah.</p>
+              ) : (
+                <ol className="mt-1" aria-label={`Pilihan ${group.name}`}>
+                  {group.modifiers.map((m, index) => (
+                    <li key={m.id} className="flex items-center gap-2 py-0.5 text-[12px]">
+                      <span className="flex-1">
+                        {m.name} <span className="text-[11px] text-muted">{m.price > 0 ? `+${formatIDR(m.price)}` : ''}</span>
+                      </span>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className={TAP}
+                        aria-label={`Naikkan ${m.name}`}
+                        disabled={index === 0 || placeMutation.isPending}
+                        onClick={() => moveInGroup(group, index, -1)}
+                      >
+                        ↑
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className={TAP}
+                        aria-label={`Turunkan ${m.name}`}
+                        disabled={index === group.modifiers.length - 1 || placeMutation.isPending}
+                        onClick={() => moveInGroup(group, index, 1)}
+                      >
+                        ↓
+                      </Button>
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      <h3 className="pt-2 text-[12px] font-semibold text-ink">Tambahan</h3>
       {modifiersQuery.isLoading && <LoadingState label="Memuat tambahan..." />}
       {modifiersQuery.isError && (
         <ErrorState
@@ -214,6 +439,22 @@ export function ModifierManager({ open, onClose }: { open: boolean; onClose: () 
                 </p>
                 <p className="text-[11px] text-muted">{formatIDR(modifier.price)}</p>
               </div>
+              {groups.length > 0 && (
+                <Select
+                  aria-label={`Grup ${modifier.name}`}
+                  className={TAP}
+                  value={groupOf(modifier.id)?.id ?? ''}
+                  disabled={placeMutation.isPending}
+                  onChange={(e) => assignGroup(modifier, e.target.value || null)}
+                >
+                  <option value="">Tanpa grup</option>
+                  {groups.map((g) => (
+                    <option key={g.id} value={g.id}>
+                      {g.name}
+                    </option>
+                  ))}
+                </Select>
+              )}
               <Button size="sm" className={TAP} aria-label={`Ubah ${modifier.name}`} onClick={() => openForm(modifier)}>
                 Ubah
               </Button>
@@ -303,6 +544,58 @@ export function ModifierManager({ open, onClose }: { open: boolean; onClose: () 
     );
   }
 
+  if (view.kind === 'group') {
+    const group = view.group;
+    const set = (patch: Partial<GroupForm>) => setGroupForm((current) => ({ ...current, ...patch }));
+    const min = wholeNumber(groupForm.min);
+    const max = wholeNumber(groupForm.max);
+    body = (
+      <form
+        className="space-y-2"
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault();
+          submitGroup(group);
+        }}
+      >
+        <Field label="Nama grup" error={groupError.name}>
+          <Input value={groupForm.name} maxLength={60} onChange={(e) => set({ name: e.target.value })} placeholder="Contoh: Saus steak" />
+        </Field>
+        <div className="grid grid-cols-3 gap-2">
+          <Field label="Minimal" error={groupError.min}>
+            <Input value={groupForm.min} inputMode="numeric" onChange={(e) => set({ min: e.target.value })} />
+          </Field>
+          <Field label="Maksimal" error={groupError.max}>
+            <Input value={groupForm.max} inputMode="numeric" onChange={(e) => set({ max: e.target.value })} />
+          </Field>
+          <Field label="Urutan" error={groupError.order}>
+            <Input value={groupForm.order} inputMode="numeric" onChange={(e) => set({ order: e.target.value })} />
+          </Field>
+        </div>
+        {min !== null && max !== null && min <= max && max >= 1 && (
+          <p className="text-[11px] text-muted">Aturan: {groupRuleLabel({ minSelect: min, maxSelect: max })}</p>
+        )}
+        <Switch label="Aktif" checked={groupForm.active} onChange={(e) => set({ active: e.target.checked })} />
+        {groupError.server && (
+          <p className="text-[11px] text-out" role="alert">
+            {groupError.server}
+          </p>
+        )}
+        <button type="submit" hidden aria-hidden tabIndex={-1} />
+      </form>
+    );
+    footer = (
+      <>
+        <Button variant="ghost" className={`flex-1 ${TAP}`} onClick={() => setView({ kind: 'list' })}>
+          Batal
+        </Button>
+        <Button variant="dark" className={`flex-1 ${TAP}`} disabled={groupMutation.isPending} onClick={() => submitGroup(group)}>
+          {groupMutation.isPending ? 'Menyimpan...' : 'Simpan grup'}
+        </Button>
+      </>
+    );
+  }
+
   if (view.kind === 'attach') {
     const modifier = view.modifier;
     const keyword = search.trim().toLowerCase();
@@ -374,9 +667,13 @@ export function ModifierManager({ open, onClose }: { open: boolean; onClose: () 
       ? view.modifier
         ? 'Ubah tambahan'
         : 'Tambahan baru'
-      : view.kind === 'attach'
-        ? `Pasang ${view.modifier.name} ke produk`
-        : 'Pilihan menu';
+      : view.kind === 'group'
+        ? view.group
+          ? 'Ubah grup'
+          : 'Grup baru'
+        : view.kind === 'attach'
+          ? `Pasang ${view.modifier.name} ke produk`
+          : 'Pilihan menu';
 
   return (
     <Modal

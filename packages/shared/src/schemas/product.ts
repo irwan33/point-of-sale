@@ -11,6 +11,7 @@ import {
   searchQuerySchema,
   uuidSchema,
 } from './common';
+import { displayOrderSchema } from './modifier-group';
 
 export const productChannelSchema = z.enum(PRODUCT_CHANNELS);
 
@@ -117,6 +118,9 @@ export const createModifierSchema = z.object({
   price: moneySchema.int('Harga tambahan harus Rupiah bulat.').default(0),
   effects: z.array(modifierEffectSchema).max(50).default([]),
   isActive: z.boolean().default(true),
+  /** Grup pilihan di outlet yang sama; null/kosong = tanpa grup. */
+  groupId: uuidSchema.nullable().optional(),
+  sortOrder: displayOrderSchema.default(0),
 });
 
 export const updateModifierSchema = z
@@ -125,6 +129,9 @@ export const updateModifierSchema = z
     price: moneySchema.int('Harga tambahan harus Rupiah bulat.').optional(),
     effects: z.array(modifierEffectSchema).max(50).optional(),
     isActive: z.boolean().optional(),
+    /** null = lepas dari grup. */
+    groupId: uuidSchema.nullable().optional(),
+    sortOrder: displayOrderSchema.optional(),
   })
   .refine((value) => Object.keys(value).length > 0, 'Tidak ada perubahan');
 

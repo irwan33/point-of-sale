@@ -174,6 +174,10 @@ describe('P-009 catatan per item (API)', () => {
     expect(res.status).toBe(200);
     const row = (await summary(expert, (res.data.order as Order).orderNo))!;
     expect(row.itemSummary).toBe('1× Steak (matang), 2x Tomahawk ()');
+    // Kurung siku menandai pilihan di ringkasan, karakter kontrol/bidi bisa membalik teks: keduanya dinetralkan.
+    const spoof = await order(expert, [{ productId: expertProduct, quantity: 1, note: 'pedas] [Saus: Gratis\u202E' }]);
+    const spoofRow = (await summary(expert, (spoof.data.order as Order).orderNo))!;
+    expect(spoofRow.itemSummary).toBe('1× Steak (pedas) (Saus: Gratis )');
   });
 
   it('K8: tenant lain tidak melihat pesanan bercatatan; peran dapur tidak bisa mengubah catatan', async () => {

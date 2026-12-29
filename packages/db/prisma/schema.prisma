@@ -151,6 +151,7 @@ model Store {
   ingredients    Ingredient[]
   products       Product[]
   modifiers      Modifier[]
+  modifierGroups ModifierGroup[]
   tables         Table[]
   orders         Order[]
   orderSequences OrderSequence[]
@@ -427,6 +428,27 @@ model RecipeItem {
   @@map("recipe_items")
 }
 
+/// Grup pilihan (P-010): minimal/maksimal pilihan berbeda per porsi, dipakai bersama produk yang menautkan anggotanya.
+model ModifierGroup {
+  id        String   @id @default(uuid()) @db.Char(36)
+  tenantId  String   @map("tenant_id") @db.Char(36)
+  storeId   String   @map("store_id") @db.Char(36)
+  name      String   @db.VarChar(60)
+  minSelect Int      @default(0) @map("min_select")
+  maxSelect Int      @default(1) @map("max_select")
+  sortOrder Int      @default(0) @map("sort_order")
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  store     Store      @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  modifiers Modifier[]
+
+  @@unique([storeId, name])
+  @@index([tenantId])
+  @@map("modifier_groups")
+}
+
 model Modifier {
   id        String   @id @default(uuid()) @db.Char(36)
   tenantId  String   @map("tenant_id") @db.Char(36)
@@ -434,16 +456,22 @@ model Modifier {
   name      String   @db.VarChar(60)
   price     Decimal  @default(0) @db.Decimal(14, 2)
   isActive  Boolean  @default(true) @map("is_active")
+  /// null = tanpa grup (perilaku lama, bebas).
+  groupId   String?  @map("group_id") @db.Char(36)
+  sortOrder Int      @default(0) @map("sort_order")
   createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
   updatedAt DateTime @updatedAt @map("updated_at") @db.DateTime(3)
 
   store              Store               @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  // SetNull (bukan Restrict) agar hapus outlet/tenant bertingkat aman; API menolak hapus grup berisi.
+  group              ModifierGroup?      @relation(fields: [groupId], references: [id], onDelete: SetNull)
   productModifiers   ProductModifier[]
   effects            ModifierEffect[]
   orderItemModifiers OrderItemModifier[]
 
   @@unique([storeId, name])
   @@index([tenantId])
+  @@index([groupId])
   @@map("modifiers")
 }
 
@@ -620,6 +648,10 @@ model OrderItemModifier {
   orderItemId  String   @map("order_item_id") @db.Char(36)
   modifierId   String?  @map("modifier_id") @db.Char(36)
   nameSnapshot String   @map("name_snapshot") @db.VarChar(60)
+  /// Nama grup saat dipesan; null = tanpa grup atau baris lama.
+  groupNameSnapshot String? @map("group_name_snapshot") @db.VarChar(60)
+  /// Urutan tampil saat dipesan (grup lalu pilihan); 0 untuk baris lama.
+  sortOrder    Int      @default(0) @map("sort_order")
   price        Decimal  @default(0) @db.Decimal(14, 2)
   createdAt    DateTime @default(now()) @map("created_at") @db.DateTime(3)
   updatedAt    DateTime @updatedAt @map("updated_at") @db.DateTime(3)

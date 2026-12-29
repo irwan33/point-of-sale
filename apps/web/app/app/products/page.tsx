@@ -422,6 +422,11 @@ export default function ProductsPage() {
                           ? 'Habis'
                           : 'Setup belum lengkap'}
                   </Badge>
+                  {product.modifiersIncomplete && (
+                    <Badge tone="out" className="ml-1">
+                      Pilihan menu belum lengkap
+                    </Badge>
+                  )}
                 </Td>
                 <Td align="right">
                   <div className="flex justify-end gap-1.5">

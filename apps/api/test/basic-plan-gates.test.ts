@@ -17,6 +17,7 @@ const GATED: ReadonlyArray<readonly ['GET' | 'PUT', string]> = [
   ['GET', '/reports/ingredient-cost-audit'],
   ['GET', '/reports/hpp-backfill/dry-run'],
   ['GET', '/modifiers'],
+  ['GET', '/modifier-groups'],
   ['PUT', `/products/${ID}/modifiers`],
   ['GET', '/service-requests'],
   ['GET', '/suppliers'],
