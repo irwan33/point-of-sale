@@ -1286,3 +1286,13 @@ Menjawab K1-K7 (catatan 07b423c); keputusan lengkap dan daftar endpoint terbatas
 - Gate: lint OK, typecheck OK, shared 131, ui 5, admin-web 10, web 190, api 413, build 6/6.
 - Deploy: backup `~/backups-pos/pos-20261229T080426Z-pre-deploy.sql.gz` (213.588 byte, 68 tabel), salinan versi lama `app-b2540bd-pre-aa0a6a8.tgz` (40.180.853 byte), paket 35.808.078 byte, restart 15:04 WIB, tanpa migrasi. Smoke 200: /, /masuk, /daftar, /admin/login, kopisore /login, /api/v1/public/store. Dua restart terkendali: admin 200 dalam 1-2 percobaan, 0 baris baru di stderr.log, tidak ada next-server yatim.
 - Menunggu pemilik: cek cPanel Resource Usage (faults NPROC/EP/PMEM) untuk penyebab kedua.
+
+## P-009 Catatan per item di Kasir (2026-12-29, branch feat/catatan-item, worktree ../POS-catatan)
+- Spesifikasi `produk/spesifikasi/P-009-catatan-per-item.md`, disetujui pemilik: produk tanpa modifier tetap satu ketukan; catatan lewat tombol di baris keranjang; struk pelanggan mencetak catatan. Tanpa migrasi (server sudah menerima `note`, maks 120, dipangkas).
+- Web: `pos/cart-line-note.tsx` (baru, "+ Catatan"/"Ubah catatan", Simpan/Hapus/Batal, maxLength 120); `pos/page.tsx` `lineKey()` + `changeNote()` (gabung bila kunci sama, jumlah dijumlah), dipasang di keranjang HP dan panel tablet/desktop; kolom catatan dialog modifier kini maxLength 120; `receipt-view.tsx` mencetak "Catatan: ...".
+- API: `serialization.ts` `itemLine()` membuat `itemSummary`/`pendingItemSummary` "1× Steak (matang)"; item tanpa catatan tidak berubah (order-add-items.test.ts:288 tetap). KDS web dan APK menampilkannya apa adanya; Beranda juga.
+- Keamanan (temuan security, rendah): catatan bisa dikirim pelanggan QR lewat API, jadi di ringkasan catatan dijadikan satu baris dan "×" diganti "x" agar tidak menyamar sebagai item lain. Sisa risiko: teks seperti "matang), 2x Tomahawk (" tetap tampil di KDS; solusi penuh = field catatan terpisah per item (perlu ubah KDS web + APK).
+- Tes: `order-item-notes.test.ts` 8 (K4, K5 120/121 Basic+Expert+tambah item, K5 spasi, K6 402 modifier Basic, K6 subtotal/total/HPP/stok identik, K7 format, K7 sanitasi, K8 lintas tenant daftar/detail/struk/PATCH + dapur 403); `pos-item-note.test.tsx` 5; `receipt-view.test.tsx` 1.
+- Penyimpangan: asersi urutan ringkasan K7 dibuat tidak bergantung urutan, karena item dari satu permintaan bisa punya createdAt sama (presisi ms) sehingga urutan item di daftar/KDS/struk tidak tetap. Ini perilaku lama, tidak diubah.
+- Gate: lint OK, typecheck OK, shared 131, ui 5, admin-web 10, web 196, api 421, build 6/6.
+- Menunggu pemilik: commit/push, merge, deploy; uji manual di browser belum dilakukan.

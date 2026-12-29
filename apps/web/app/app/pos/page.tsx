@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  MAX_ITEM_NOTE_LENGTH,
   MAX_MONEY_VALUE,
   ONLINE_PLATFORMS,
   ONLINE_PLATFORM_LABELS,
@@ -33,6 +34,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
 import { FeatureNotice } from '@/components/staff/feature-notice';
+import { CartLineNote } from './cart-line-note';
 import { useEffect, useMemo, useState } from 'react';
 
 import { ApiError, apiFetch, getApiErrorMessage } from '@/lib/api';
@@ -50,6 +52,11 @@ interface CartLine {
   modifierIds: string[];
   modifierNames: string[];
   note: string;
+}
+
+// Kunci penggabungan baris: produk + daftar modifier + catatan.
+function lineKey(productId: string, modifierIds: string[], note: string) {
+  return `${productId}|${[...modifierIds].sort().join(',')}|${note}`;
 }
 
 const PAYMENT_METHODS: PaymentMethod[] = ['CASH', 'QRIS', 'CARD', 'UNPAID', 'COMPLIMENT'];
@@ -291,7 +298,7 @@ export default function PosPage() {
     const modifiers = product.modifiers.filter((modifier) => modifierIds.includes(modifier.id));
     const unitPrice =
       product.price + modifiers.reduce((total, modifier) => total + modifier.price, 0);
-    const key = `${product.id}|${[...modifierIds].sort().join(',')}|${lineNote}`;
+    const key = lineKey(product.id, modifierIds, lineNote);
 
     setCart((current) => {
       const existing = current.find((line) => line.key === key);
@@ -356,6 +363,25 @@ export default function PosPage() {
         )
         .filter((line) => line.quantity > 0),
     );
+  }
+
+  // Catatan yang membuat kunci sama dengan baris lain menggabungkan keduanya; jumlah item tetap.
+  function changeNote(index: number, lineNote: string) {
+    setCart((current) => {
+      const line = current[index];
+      if (!line) return current;
+      const key = lineKey(line.productId, line.modifierIds, lineNote);
+      const target = current.findIndex((other) => other.key === key);
+      if (target === index) return current;
+      if (target === -1) {
+        return current.map((other, i) => (i === index ? { ...other, key, note: lineNote } : other));
+      }
+      return current
+        .map((other, i) =>
+          i === target ? { ...other, quantity: other.quantity + line.quantity } : other,
+        )
+        .filter((_, i) => i !== index);
+    });
   }
 
   function clearOrder() {
@@ -733,6 +759,11 @@ export default function PosPage() {
                         </p>
                       )}
                       <p className="font-mono text-[13px] text-ink">{formatIDR(line.unitPrice)}</p>
+                      <CartLineNote
+                        name={line.name}
+                        note={line.note}
+                        onSave={(value) => changeNote(index, value)}
+                      />
                     </div>
                     <div className="flex items-center gap-3">
                       <button
@@ -1081,6 +1112,11 @@ export default function PosPage() {
                           <p className="font-mono text-[12px] text-ink">
                             {formatIDR(line.unitPrice * line.quantity)}
                           </p>
+                          <CartLineNote
+                            name={line.name}
+                            note={line.note}
+                            onSave={(value) => changeNote(index, value)}
+                          />
                         </div>
                         <div className="flex items-center gap-2">
                           <button
@@ -1176,6 +1212,7 @@ export default function PosPage() {
               <Input
                 value={itemNote}
                 onChange={(event) => setItemNote(event.target.value)}
+                maxLength={MAX_ITEM_NOTE_LENGTH}
                 placeholder="Contoh: less ice"
               />
             </Field>
