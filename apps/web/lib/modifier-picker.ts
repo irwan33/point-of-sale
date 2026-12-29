@@ -36,7 +36,7 @@ export function pickerSections(product: PickerProduct): { sections: PickerSectio
       options: usable.filter((option) => option.groupId === group.id).sort(byOrder),
     }))
     .filter((section) => section.options.length > 0);
-  return { sections, extras: usable.filter((option) => !option.groupId) };
+  return { sections, extras: usable.filter((option) => !option.groupId).sort(byOrder) };
 }
 
 export function hasRequiredGroup(product: PickerProduct): boolean {
