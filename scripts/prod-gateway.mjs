@@ -42,8 +42,14 @@ Object.assign(process.env, {
 
 const children = [];
 
+// Anak berhenti sendiri bila gateway mati tanpa sempat mematikannya (mis. SIGKILL dari LiteSpeed);
+// tanpa ini anak yatim terus memegang port dan start berikutnya gagal EADDRINUSE (502).
+const EXIT_WITH_PARENT = `--import=data:text/javascript,${encodeURIComponent(
+  'const parent=process.ppid;setInterval(()=>{if(process.ppid!==parent)process.exit(0)},2000).unref();',
+)}`;
+
 function start(name, service) {
-  const child = spawn(process.execPath, [service.script], {
+  const child = spawn(process.execPath, [EXIT_WITH_PARENT, service.script], {
     cwd: path.dirname(service.script),
     env: { ...process.env, HOSTNAME: '127.0.0.1', PORT: String(service.port) },
     stdio: 'inherit',
@@ -148,6 +154,24 @@ function waitForPort(port, deadline) {
   });
 }
 
+// Tunggu proses lama melepas port (setelah idle-exit) sebelum layanan baru mendengarkan di sana.
+function waitForPortFree(port, deadline) {
+  return new Promise((resolve, reject) => {
+    const attempt = () => {
+      const socket = net.connect(port, '127.0.0.1', () => {
+        socket.destroy();
+        if (Date.now() > deadline) reject(new Error(`Port ${port} masih dipakai proses lama.`));
+        else setTimeout(attempt, 250);
+      });
+      socket.on('error', () => {
+        socket.destroy();
+        resolve();
+      });
+    };
+    attempt();
+  });
+}
+
 // Passenger mengambil alih listen() pertama, jadi gateway listen sebelum API (yang juga listen).
 // Selama layanan belum siap, proxy membalas 502.
 const server = createProxyServer(selectTarget, process.env.GATEWAY_FORWARDED_PROTO ?? 'https');
@@ -163,11 +187,13 @@ try {
   await waitForPort(services.api.port, Date.now() + 60_000);
   // Bergiliran: start serentak menabrak batas thread akun ("OS can't spawn worker thread").
   for (const name of ['web', 'admin']) {
+    await waitForPortFree(services[name].port, Date.now() + 20_000);
     start(name, services[name]);
     await waitForPort(services[name].port, Date.now() + 60_000);
   }
   // Port internal untuk scripts/tenant-proxy.mjs, dibuka setelah semua layanan siap: tenant-proxy
   // memakai port ini sebagai tanda gateway sudah bisa melayani.
+  await waitForPortFree(internalPort, Date.now() + 20_000);
   createProxyServer(selectTarget, 'https').listen(internalPort, '127.0.0.1');
   process.stdout.write(`Gateway siap untuk ${baseDomain}.\n`);
 } catch (error) {
