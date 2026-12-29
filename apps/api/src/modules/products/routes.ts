@@ -23,6 +23,7 @@ import { getStoreContext } from '../../lib/store';
 import { readProductImage, storeProductImage } from '../../lib/storage';
 import { withTenantLimitLock } from '../../lib/transaction';
 import type { AppInstance } from '../../types';
+import { productImportRoutes } from './import-routes';
 
 function withoutHpp<
   T extends {
@@ -90,6 +91,8 @@ async function assertIngredients(storeId: string, ingredientIds: readonly string
 }
 
 export async function productRoutes(app: AppInstance): Promise<void> {
+  await productImportRoutes(app);
+
   app.get(
     '/products',
     {
