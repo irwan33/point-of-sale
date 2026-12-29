@@ -23,7 +23,9 @@ import {
 import { useState } from 'react';
 
 import { apiFetch, apiUploadFile, getApiErrorMessage } from '@/lib/api';
+import { useAuth } from '@/components/providers/auth-provider';
 import { FeatureNotice } from '@/components/staff/feature-notice';
+import { ModifierManager } from '@/components/staff/modifier-manager';
 import { hasFeature, useEntitlements } from '@/lib/entitlements';
 import { productStatusTone } from '@/lib/format';
 import type { CategoryDto, IngredientDto, ProductDto } from '@/lib/types';
@@ -63,6 +65,8 @@ export default function ProductsPage() {
   const { toast } = useToast();
   const [newOpen, setNewOpen] = useState(false);
   const [categoryOpen, setCategoryOpen] = useState(false);
+  const [modifierOpen, setModifierOpen] = useState(false);
+  const { staff } = useAuth();
   const [categoryName, setCategoryName] = useState('');
   const [categorySortOrder, setCategorySortOrder] = useState('0');
   const [productForm, setProductForm] = useState<ProductForm>(emptyProductForm);
@@ -74,6 +78,8 @@ export default function ProductsPage() {
   const hppEnabled = hasFeature(entitlementsQuery.data, 'hpp');
   // Paket tanpa Inventori (BASIC): HPP manual per produk, tanpa resep, bahan, dan modifier.
   const manualHpp = entitlementsQuery.isSuccess && !hasFeature(entitlementsQuery.data, 'inv');
+  const canManageModifiers =
+    hasFeature(entitlementsQuery.data, 'mod') && Boolean(staff?.permissions.includes('manage_products'));
   const channels = PRODUCT_CHANNELS.filter((channel) => {
     const feature = CHANNEL_FEATURES[channel];
     return !feature || hasFeature(entitlementsQuery.data, feature);
@@ -300,6 +306,11 @@ export default function ProductsPage() {
             <Button size="sm" onClick={() => setCategoryOpen(true)}>
               + Kategori
             </Button>
+            {canManageModifiers && (
+              <Button size="sm" className="min-h-[44px] md:min-h-0" onClick={() => setModifierOpen(true)}>
+                Pilihan menu
+              </Button>
+            )}
             <Button size="sm" variant="dark" onClick={openNew}>
               + Produk
             </Button>
@@ -440,6 +451,10 @@ export default function ProductsPage() {
             ))}
           </tbody>
         </Table>
+      )}
+
+      {canManageModifiers && (
+        <ModifierManager open={modifierOpen} onClose={() => setModifierOpen(false)} />
       )}
 
       <Modal
