@@ -81,12 +81,13 @@ export async function dashboardRoutes(app: AppInstance): Promise<void> {
             const monthStart = startOfLocalMonth(shifted.getUTCFullYear(), shifted.getUTCMonth(), timezone);
             const paid = { storeId: store.id, paymentStatus: 'PAID', status: { not: 'CANCELLED' } } as const;
             const [day, month] = await Promise.all([
-              prismaAdmin.order.aggregate({ where: { ...paid, createdAt: today }, _sum: { total: true }, _count: true }),
-              prismaAdmin.order.aggregate({ where: { ...paid, createdAt: { gte: monthStart, lt: today.lt } }, _sum: { total: true } }),
+              prismaAdmin.order.aggregate({ where: { ...paid, createdAt: today }, _sum: { total: true, shippingAmount: true }, _count: true }),
+              prismaAdmin.order.aggregate({ where: { ...paid, createdAt: { gte: monthStart, lt: today.lt } }, _sum: { total: true, shippingAmount: true } }),
             ]);
-            revenueToday += Number(day._sum.total ?? 0);
+            // Ongkir titipan kurir bukan penjualan.
+            revenueToday += Number(day._sum.total ?? 0) - Number(day._sum.shippingAmount ?? 0);
             paidToday += day._count;
-            revenueMonth += Number(month._sum.total ?? 0);
+            revenueMonth += Number(month._sum.total ?? 0) - Number(month._sum.shippingAmount ?? 0);
           }
           return { slug: tenant.slug, name: tenant.name, current: tenant.id === tenantId, outlets: tenant.stores.length, revenueToday, revenueMonth, paidToday };
         }),
@@ -131,7 +132,7 @@ export async function dashboardRoutes(app: AppInstance): Promise<void> {
             status: { not: 'CANCELLED' },
             createdAt: range,
           },
-          select: { total: true, paymentMethod: true },
+          select: { total: true, shippingAmount: true, paymentMethod: true },
         }),
         prisma.ingredient.findMany({
           where: { storeId: store.id, isActive: true },
@@ -181,7 +182,7 @@ export async function dashboardRoutes(app: AppInstance): Promise<void> {
 
       const pendingOrders = activeOrders.filter((order) => order.status === 'PENDING_CONFIRMATION');
 
-      const revenueToday = paidToday.reduce((total, order) => total + Number(order.total), 0);
+      const revenueToday = paidToday.reduce((total, order) => total + Number(order.total) - Number(order.shippingAmount), 0);
       const methodCounts = new Map<string, number>();
       for (const order of paidToday) {
         const method = order.paymentMethod ?? 'UNPAID';
@@ -255,7 +256,7 @@ export async function dashboardRoutes(app: AppInstance): Promise<void> {
             status: { not: 'CANCELLED' },
             createdAt: { gte: dailyStart, lt: tomorrow },
           },
-          select: { total: true, createdAt: true },
+          select: { total: true, shippingAmount: true, createdAt: true },
         }),
         prisma.order.findMany({
           where: {
@@ -264,7 +265,7 @@ export async function dashboardRoutes(app: AppInstance): Promise<void> {
             status: { not: 'CANCELLED' },
             createdAt: { gte: monthlyStart, lt: monthlyEnd },
           },
-          select: { total: true, createdAt: true },
+          select: { total: true, shippingAmount: true, createdAt: true },
         }),
       ]);
 
@@ -277,7 +278,7 @@ export async function dashboardRoutes(app: AppInstance): Promise<void> {
         const key = localDateKey(order.createdAt, timezone);
         const bucket = dailyBuckets.get(key);
         if (bucket) {
-          bucket.revenue += Number(order.total);
+          bucket.revenue += Number(order.total) - Number(order.shippingAmount);
           bucket.orderCount += 1;
         }
       }
@@ -309,7 +310,7 @@ export async function dashboardRoutes(app: AppInstance): Promise<void> {
         const key = `${shifted.getUTCFullYear()}-${String(shifted.getUTCMonth() + 1).padStart(2, '0')}`;
         const bucket = monthlyBuckets.get(key);
         if (bucket) {
-          bucket.revenue += Number(order.total);
+          bucket.revenue += Number(order.total) - Number(order.shippingAmount);
           bucket.orderCount += 1;
         }
       }

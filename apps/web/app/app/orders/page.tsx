@@ -494,6 +494,12 @@ function OrderPanel({ orderNo, onChanged }: { orderNo: string; onChanged: () => 
             <span className="font-mono">{formatIDR(order.serviceAmount + order.taxAmount)}</span>
           </div>
         )}
+        {order.shippingAmount > 0 && (
+          <div className="mt-1.5 flex justify-between text-[12px] text-muted">
+            <span>Ongkir</span>
+            <span className="font-mono">{formatIDR(order.shippingAmount)}</span>
+          </div>
+        )}
         <div className="mt-1.5 flex items-center justify-between text-ink">
           <span className="text-[16px] font-semibold">Total</span>
           <span className="text-[24px] font-bold text-action">{formatIDR(order.total)}</span>

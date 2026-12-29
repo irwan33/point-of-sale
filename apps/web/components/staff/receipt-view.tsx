@@ -92,6 +92,12 @@ export function ReceiptView({ data }: { data: ReceiptResponse }) {
           <span>{formatIDR(order.taxAmount)}</span>
         </div>
       )}
+      {order.shippingAmount > 0 && (
+        <div className="flex justify-between gap-2">
+          <span>Ongkir</span>
+          <span>{formatIDR(order.shippingAmount)}</span>
+        </div>
+      )}
       {order.roundingAmount !== 0 && (
         <div className="flex justify-between gap-2">
           <span>Pembulatan</span>

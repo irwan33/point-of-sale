@@ -191,3 +191,57 @@ describe('computeOrderTotals discount edge cases', () => {
     expect(computeOrderTotals({ ...input, rounding: 100 })).toMatchObject({ roundingAmount: 14, total: 33_700 });
   });
 });
+
+describe('computeOrderTotals with shipping (P-011a kriteria 2)', () => {
+  it('(a) adds shipping after the discount, untouched by it', () => {
+    expect(
+      computeOrderTotals({
+        subtotal: 100_000, discountPercent: 10, serviceRate: 0, taxRate: 0, rounding: 0, shippingAmount: 12_000,
+      }),
+    ).toEqual({
+      subtotal: 100_000,
+      discountAmount: 10_000,
+      serviceAmount: 0,
+      taxAmount: 0,
+      roundingAmount: 0,
+      total: 102_000,
+    });
+  });
+
+  it('(b) keeps shipping out of service and tax, then rounds the whole total', () => {
+    expect(
+      computeOrderTotals({
+        subtotal: 100_000, discountPercent: 10, serviceRate: 5, taxRate: 10, rounding: 500, shippingAmount: 12_000,
+      }),
+    ).toEqual({
+      subtotal: 100_000,
+      discountAmount: 10_000,
+      serviceAmount: 4_500,
+      taxAmount: 9_450,
+      roundingAmount: 50,
+      total: 116_000,
+    });
+  });
+
+  it('(c) adds shipping to a plain subtotal', () => {
+    expect(
+      computeOrderTotals({
+        subtotal: 50_000, discountPercent: 0, serviceRate: 0, taxRate: 0, rounding: 0, shippingAmount: 12_500,
+      }).total,
+    ).toBe(62_500);
+  });
+
+  it('(d) zero or missing shipping leaves the result identical', () => {
+    const input = { subtotal: 100_000, discountPercent: 10, serviceRate: 5, taxRate: 10, rounding: 500 };
+    expect(computeOrderTotals({ ...input, shippingAmount: 0 })).toEqual(computeOrderTotals(input));
+    expect(computeOrderTotals({ ...input, shippingAmount: undefined })).toEqual(computeOrderTotals(input));
+  });
+
+  it('a 100% discount leaves only the shipping', () => {
+    expect(
+      computeOrderTotals({
+        subtotal: 50_000, discountPercent: 100, serviceRate: 5, taxRate: 10, rounding: 0, shippingAmount: 12_000,
+      }).total,
+    ).toBe(12_000);
+  });
+});

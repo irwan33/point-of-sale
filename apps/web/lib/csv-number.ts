@@ -79,6 +79,17 @@ export function parseCsvRupiah(raw: string): number {
   return amount;
 }
 
+/** Ongkir (P-011a): kosong/0 = 0, selain itu Rupiah bulat tegas seperti harga ("12.500" = 12500); null bila ditolak. */
+export function parseShippingInput(raw: string): number | null {
+  const value = raw.trim();
+  if (/^0*$/.test(value)) return 0;
+  try {
+    return parseCsvRupiah(value);
+  } catch {
+    return null;
+  }
+}
+
 /** Batas dan pesan per kolom bilangan bulat Basic (P-008a kriteria 2; sama dengan costPriceSchema/stockQtySchema). */
 const WHOLE_COLUMNS = {
   HPP: { max: 1_000_000_000, message: 'HPP harus Rupiah bulat 0 sampai 1.000.000.000.' },

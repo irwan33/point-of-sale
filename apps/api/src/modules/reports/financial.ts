@@ -5,6 +5,7 @@ import { assertFeature, getEntitlements } from '../../lib/entitlements';
 import { success } from '../../lib/http';
 import { prisma } from '../../lib/prisma';
 import { numberValue } from '../../lib/serialization';
+import { loadShippingFlows, sumHandovers, sumShippingFlows } from '../../lib/shipping';
 import { getStoreContext, getStoreTimezone } from '../../lib/store';
 import { endOfLocalDateExclusive, localDateString, startOfLocalDate } from '../../lib/time';
 import type { AppInstance } from '../../types';
@@ -152,6 +153,7 @@ export async function financialReportRoutes(app: AppInstance): Promise<void> {
           loans,
           loanPayments,
           otherIncomes,
+          handovers,
         ] = await Promise.all([
           prisma.payment.findMany({
             where: {
@@ -205,6 +207,10 @@ export async function financialReportRoutes(app: AppInstance): Promise<void> {
             where: { voidedAt: null, date: dateFilter },
             _sum: { amount: true },
           }),
+          sumHandovers(
+            store.id,
+            input.includeOnCutoff ? { lte: input.dateCutoff } : { lt: input.dateCutoff },
+          ),
         ]);
 
         const netPayments = payments.reduce(
@@ -236,7 +242,8 @@ export async function financialReportRoutes(app: AppInstance): Promise<void> {
           numberValue(fixedAssetPurchases._sum.cost) +
           numberValue(loans._sum.principal) -
           loanPaymentCash +
-          numberValue(otherIncomes._sum.amount)
+          numberValue(otherIncomes._sum.amount) -
+          handovers
         );
       }
 
@@ -270,6 +277,9 @@ export async function financialReportRoutes(app: AppInstance): Promise<void> {
         cumulativeOtherIncome,
         latestCashCount,
         activePeriodClose,
+        shippingFlows,
+        periodHandovers,
+        handoversToAsOf,
       ] = await Promise.all([
         prisma.payment.findMany({
           where: {
@@ -278,6 +288,7 @@ export async function financialReportRoutes(app: AppInstance): Promise<void> {
             createdAt: { gte: fromStart, lt: toEnd },
           },
           select: {
+            id: true,
             amount: true,
             status: true,
             order: {
@@ -441,7 +452,7 @@ export async function financialReportRoutes(app: AppInstance): Promise<void> {
             hppAmount: 0,
             createdAt: { gte: fromStart, lt: toEnd },
           },
-          select: { total: true },
+          select: { total: true, shippingAmount: true },
         }),
         prisma.otherIncome.aggregate({
           where: { voidedAt: null, date: { lte: dateOnly(asOf) } },
@@ -456,16 +467,23 @@ export async function financialReportRoutes(app: AppInstance): Promise<void> {
           where: { tenantId: store.tenantId, yearMonth: to.slice(0, 7), reopenedAt: null },
           select: { yearMonth: true, closedAt: true },
         }),
+        loadShippingFlows(store.id),
+        sumHandovers(store.id, { gte: from, lte: to }),
+        sumHandovers(store.id, { lte: asOf }),
       ]);
 
       let beverageRevenue = 0;
       let foodRevenue = 0;
       let periodRevenue = 0;
       let priorPeriodRefund = 0;
+      // Ongkir titipan kurir dikeluarkan dari penjualan per baris pembayaran (diterima saat lunas, kembali saat refund penuh).
+      const shippingByPayment = new Map(
+        shippingFlows.map((flow) => [flow.paymentId, flow.received + flow.returned]),
+      );
 
       for (const payment of periodPayments) {
-        const signedAmount =
-          payment.status === 'PAID' ? numberValue(payment.amount) : -numberValue(payment.amount);
+        const salesAmount = numberValue(payment.amount) - (shippingByPayment.get(payment.id) ?? 0);
+        const signedAmount = payment.status === 'PAID' ? salesAmount : -salesAmount;
 
         if (
           payment.status === 'REFUNDED' &&
@@ -473,7 +491,7 @@ export async function financialReportRoutes(app: AppInstance): Promise<void> {
             (history) => history.status === 'PAID' && history.createdAt < fromStart,
           )
         ) {
-          priorPeriodRefund += numberValue(payment.amount);
+          priorPeriodRefund += salesAmount;
           continue;
         }
 
@@ -665,7 +683,12 @@ export async function financialReportRoutes(app: AppInstance): Promise<void> {
       const bankLoan = shortTermLoan + longTermLoan + unclassifiedLoan;
       const interestPayable = accruedInterestAt(dateOnly(asOf));
 
-      const currentAssets = cashAtAsOf + inventory;
+      const shippingToAsOf = sumShippingFlows(shippingFlows, { to: asOfEnd });
+      // Titipan ongkir: kewajiban ke kurir. Saldo negatif (ongkir dikembalikan setelah diserahkan) tampil sebagai piutang.
+      const shippingDepositBalance = shippingToAsOf.received - shippingToAsOf.returned - handoversToAsOf;
+      const shippingDeposit = Math.max(0, shippingDepositBalance);
+      const shippingReceivable = Math.max(0, -shippingDepositBalance);
+      const currentAssets = cashAtAsOf + inventory + shippingReceivable;
       const totalAssets = currentAssets + netBookValue;
 
       const netPurchasePayments =
@@ -675,7 +698,7 @@ export async function financialReportRoutes(app: AppInstance): Promise<void> {
         0,
         numberValue(purchaseTotalToAsOf._sum.totalAmount) - netPurchasePayments,
       );
-      const totalLiabilities = tradePayable + bankLoan + interestPayable;
+      const totalLiabilities = tradePayable + bankLoan + interestPayable + shippingDeposit;
 
       const equitySetoranTunai = equityToAsOf
         .filter((entry) => entry.type === 'SETORAN_TUNAI')
@@ -692,12 +715,15 @@ export async function financialReportRoutes(app: AppInstance): Promise<void> {
       const ownerCapital =
         equitySetoranTunai + equitySetoranPersediaan + equitySetoranAset - equityPrive;
 
-      const cumulativeRevenue = cumulativeCustomerPayments.reduce(
-        (total, payment) =>
-          total +
-          (payment.status === 'PAID' ? numberValue(payment.amount) : -numberValue(payment.amount)),
-        0,
-      );
+      const cumulativeRevenue =
+        cumulativeCustomerPayments.reduce(
+          (total, payment) =>
+            total +
+            (payment.status === 'PAID' ? numberValue(payment.amount) : -numberValue(payment.amount)),
+          0,
+        ) -
+        (shippingToAsOf.received - shippingToAsOf.returned);
+
       const cumulativeCogs = cumulativePaidOrders.reduce(
         (total, order) => total + numberValue(order.hppAmount),
         0,
@@ -742,6 +768,9 @@ export async function financialReportRoutes(app: AppInstance): Promise<void> {
       const negativeCash = cashAtAsOf < 0;
       const causes: string[] = [];
 
+      if (shippingReceivable > 0) {
+        causes.push('Titipan ongkir negatif: ongkir dikembalikan setelah diserahkan ke kurir; tampil sebagai piutang titipan ongkir.');
+      }
       if (negativeCash) {
         causes.push('Saldo kas negatif; periksa setoran modal atau data pembayaran.');
       }
@@ -775,8 +804,18 @@ export async function financialReportRoutes(app: AppInstance): Promise<void> {
       const receivablesChange = 0;
       const receipts = periodRevenueWithOther - receivablesChange;
       const cashOtherOperating = rent + utilities + otherExpenses;
+      const periodShipping = sumShippingFlows(shippingFlows, { from: fromStart, to: toEnd });
+      // Titipan ongkir bersih (diterima - dikembalikan) dan serah ke kurir: baris kas terpisah, bukan penjualan atau biaya.
+      const shippingReceived = periodShipping.received - periodShipping.returned;
       const operatingTotal =
-        receipts - supplierPayments - rawMaterials - salaries - cashOtherOperating - interestExpense;
+        receipts +
+        shippingReceived -
+        periodHandovers -
+        supplierPayments -
+        rawMaterials -
+        salaries -
+        cashOtherOperating -
+        interestExpense;
       const investingTotal = -cashAssetsPeriod;
       const financingTotal =
         periodLoanDisbursement - periodLoanPrincipal + capitalContribution - drawings;
@@ -843,7 +882,7 @@ export async function financialReportRoutes(app: AppInstance): Promise<void> {
           legacyManualDepreciationCount: legacyDepreciationCount,
           zeroHppOrderCount: periodZeroHppOrders.length,
           zeroHppRevenue: periodZeroHppOrders.reduce(
-            (total, order) => total + numberValue(order.total),
+            (total, order) => total + numberValue(order.total) - numberValue(order.shippingAmount),
             0,
           ),
           netProfit,
@@ -854,7 +893,7 @@ export async function financialReportRoutes(app: AppInstance): Promise<void> {
         balance: !withBalance ? null : {
           asOf,
           assets: {
-            current: { cash: cashAtAsOf, inventory, total: currentAssets },
+            current: { cash: cashAtAsOf, inventory, shippingReceivable, total: currentAssets },
             fixed: {
               equipment: equipmentCost,
               accumulatedDepreciation: accumulatedDepreciationToAsOf,
@@ -870,6 +909,7 @@ export async function financialReportRoutes(app: AppInstance): Promise<void> {
             longTerm: longTermLoan,
             unclassified: unclassifiedLoan,
             interestPayable,
+            shippingDeposit,
             currentPortion: scheduleExists ? shortTermLoan : null,
             total: totalLiabilities,
           },
@@ -886,6 +926,8 @@ export async function financialReportRoutes(app: AppInstance): Promise<void> {
         cashflow: {
           operating: {
             receipts,
+            shippingReceived,
+            shippingHandedOver: periodHandovers,
             supplierPayments,
             rawMaterials,
             salaries,

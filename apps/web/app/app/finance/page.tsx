@@ -580,6 +580,7 @@ export default function FinancePage() {
                     value={balance.liabilities.interestPayable}
                     indent
                   />
+                  <StatementRow label="Titipan ongkir" value={balance.liabilities.shippingDeposit} indent />
                   <StatementRow label="Total kewajiban" value={balance.liabilities.total} strong />
                   <SectionRow label="Ekuitas" />
                   <StatementRow
@@ -635,6 +636,12 @@ export default function FinancePage() {
                 <tbody>
                   <SectionRow label="Aktivitas operasi" />
                   <StatementRow label="Penerimaan dari pelanggan" value={report.cashflow.operating.receipts} indent />
+                  {Boolean(report.cashflow.operating.shippingReceived) && (
+                    <StatementRow label="Titipan ongkir diterima" value={report.cashflow.operating.shippingReceived} indent />
+                  )}
+                  {Boolean(report.cashflow.operating.shippingHandedOver) && (
+                    <StatementRow label="Serah ongkir ke kurir" value={-report.cashflow.operating.shippingHandedOver} indent />
+                  )}
                   {withBalance && (
                   <StatementRow
                     label="Pembayaran ke pemasok (pembelian dibayar)"

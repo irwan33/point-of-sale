@@ -6,6 +6,8 @@ export interface OrderTotalsInput {
   rounding: number;
   /** Service fee online food yang diisi kasir; bila ada, menggantikan service toko dan tidak dikenai pajak. */
   serviceFee?: ServiceFee | null;
+  /** Ongkir (Rupiah bulat) pesanan Delivery; ditambahkan setelah pajak, sebelum pembulatan. */
+  shippingAmount?: number;
 }
 
 export interface ServiceFee {

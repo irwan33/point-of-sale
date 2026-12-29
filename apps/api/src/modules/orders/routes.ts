@@ -199,6 +199,7 @@ export async function orderRoutes(app: AppInstance): Promise<void> {
         paymentMethod: request.body.paymentMethod,
         complimentReason: request.body.complimentReason,
         serviceFee: request.body.serviceFee,
+        shippingAmount: request.body.shippingAmount,
         offline: request.body.offlineAt ? { at: await offlineSaleTime(request.body.offlineAt, store) } : undefined,
         idempotencyKey: request.body.idempotencyKey,
         lines: request.body.lines.map((line) => ({

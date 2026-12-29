@@ -11,6 +11,7 @@ import {
 import { success } from '../../lib/http';
 import { prisma } from '../../lib/prisma';
 import { numberValue } from '../../lib/serialization';
+import { salesValue } from '../../lib/shipping';
 import { getStoreContext, getStoreTimezone } from '../../lib/store';
 import { localDateRange, localDateString } from '../../lib/time';
 import type { AppInstance } from '../../types';
@@ -59,13 +60,15 @@ export async function reportRoutes(app: AppInstance): Promise<void> {
         },
         select: {
           total: true,
+          shippingAmount: true,
           hppAmount: true,
           confirmedAt: true,
         },
       });
 
       const confirmed = orders.filter((order) => order.confirmedAt !== null);
-      const revenue = confirmed.reduce((total, order) => total + numberValue(order.total), 0);
+      // Ongkir titipan kurir bukan penjualan.
+      const revenue = confirmed.reduce((total, order) => total + salesValue(order), 0);
       const hpp = confirmed.reduce((total, order) => total + numberValue(order.hppAmount), 0);
 
       return success({
@@ -102,6 +105,7 @@ export async function reportRoutes(app: AppInstance): Promise<void> {
         select: {
           channel: true,
           total: true,
+          shippingAmount: true,
           paymentStatus: true,
         },
       });
@@ -114,10 +118,10 @@ export async function reportRoutes(app: AppInstance): Promise<void> {
             channel,
             channelLabel: ORDER_CHANNEL_LABELS[channel],
             orderCount: channelOrders.length,
-            total: channelOrders.reduce((total, order) => total + numberValue(order.total), 0),
+            total: channelOrders.reduce((total, order) => total + salesValue(order), 0),
             paidTotal: channelOrders
               .filter((order) => order.paymentStatus === 'PAID')
-              .reduce((total, order) => total + numberValue(order.total), 0),
+              .reduce((total, order) => total + salesValue(order), 0),
           };
         }),
       );
@@ -149,6 +153,7 @@ export async function reportRoutes(app: AppInstance): Promise<void> {
         },
         select: {
           total: true,
+          shippingAmount: true,
           paymentMethod: true,
           items: {
             select: {
@@ -178,6 +183,7 @@ export async function reportRoutes(app: AppInstance): Promise<void> {
       const methods = Object.fromEntries(
         methodKeys.map((key) => [key, { amount: 0, items: 0, transactions: 0 }]),
       ) as Record<MethodKey, { amount: number; items: number; transactions: number }>;
+      let shippingAmount = 0;
       const items = new Map<
         string,
         { name: string; category: string; unitPrice: number; imageUrl: string; cells: ReturnType<typeof emptyCells> }
@@ -187,7 +193,9 @@ export async function reportRoutes(app: AppInstance): Promise<void> {
         // Pesanan lunas tanpa metode tercatat dihitung tunai, karena kasir menerimanya di laci.
         const method: MethodKey =
           order.paymentMethod && order.paymentMethod !== 'UNPAID' ? order.paymentMethod : 'CASH';
-        methods[method].amount += numberValue(order.total);
+        // amount = penjualan; ongkir (titipan kurir) dijumlah terpisah, bukan penjualan.
+        methods[method].amount += salesValue(order);
+        shippingAmount += numberValue(order.shippingAmount);
         methods[method].transactions += 1;
         for (const item of order.items) {
           const row = items.get(item.nameSnapshot) ?? {
@@ -219,6 +227,7 @@ export async function reportRoutes(app: AppInstance): Promise<void> {
       return success({
         date,
         totalAmount,
+        shippingAmount,
         transactions: orders.length,
         unpaidCount,
         firstOrderAt: firstOrder?.createdAt.toISOString() ?? null,

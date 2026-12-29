@@ -73,6 +73,8 @@ export interface CreateOrderParams {
   /** Pesanan kasir dari antrean offline: tetap diterima (stok boleh minus, outlet tutup, meja berisi); `at` = jam penjualan. */
   offline?: { at: Date | null };
   serviceFee?: ServiceFee;
+  /** Ongkir Rupiah bulat; hanya pesanan DELIVERY kanal POS, bukan komplimen. */
+  shippingAmount?: number;
   idempotencyKey: string;
   lines: CreateOrderLine[];
   actor: { id?: string; name: string };
@@ -533,6 +535,17 @@ export async function createOrder(params: CreateOrderParams): Promise<CreateOrde
   // Online food: service toko diganti fee yang diisi kasir (kosong = Rp0); gugur pada komplimen.
   const serviceFee: ServiceFee | null =
     params.type === 'ONLINE' && !isCompliment ? (params.serviceFee ?? { type: 'AMOUNT', value: 0 }) : null;
+  // Ongkir titipan kurir: dijaga lagi di sini karena createOrder juga dipanggil dari rute publik.
+  const shippingAmount = params.shippingAmount ?? 0;
+  if (!Number.isSafeInteger(shippingAmount) || shippingAmount < 0) {
+    throw badRequest('Ongkir harus Rupiah bulat');
+  }
+  if (shippingAmount > 0 && (params.type !== 'DELIVERY' || params.channel !== 'POS')) {
+    throw badRequest('Ongkir hanya untuk pesanan Delivery di kasir');
+  }
+  if (shippingAmount > 0 && isCompliment) {
+    throw badRequest('Komplimen tidak memakai ongkir');
+  }
   const entitlements = await getEntitlements(params.store.tenantId);
   const stockTracking = entitlements.features.inv;
   if (params.lines.some((line) => line.modifierIds.length > 0)) {
@@ -617,6 +630,7 @@ export async function createOrder(params: CreateOrderParams): Promise<CreateOrde
       taxRate: numberValue(settings.taxRate),
       rounding: settings.rounding,
       serviceFee,
+      shippingAmount,
     });
 
     const paymentStatus: PaymentStatus =
@@ -646,6 +660,7 @@ export async function createOrder(params: CreateOrderParams): Promise<CreateOrde
         serviceFeeValue: serviceFee?.value ?? null,
         taxAmount: totals.taxAmount,
         roundingAmount: totals.roundingAmount,
+        shippingAmount,
         hppAmount: 0,
         total: totals.total,
         status: 'PENDING_CONFIRMATION',
@@ -1009,7 +1024,16 @@ export async function recordPayment(
       throw conflict('Pesanan sudah lunas.');
     }
 
-    const amount = input.amount ?? numberValue(order.total);
+    // Bayar ulang setelah refund penuh membuat ongkir terhitung diterima dua kali.
+    if (order.paymentStatus === 'REFUNDED') {
+      throw invalidOrderState('Pesanan yang sudah di-refund tidak dapat dibayar lagi.');
+    }
+
+    const amount = numberValue(order.total);
+    // Pesanan ditandai lunas; jumlah lain membuat penjualan, kas, dan titipan ongkir tidak cocok.
+    if (input.amount !== undefined && input.amount !== amount) {
+      throw badRequest('Jumlah pembayaran harus sama dengan total pesanan.');
+    }
 
     await tx.payment.create({
       data: {
@@ -1273,6 +1297,7 @@ export async function addOrderItems(params: {
       taxRate: numberValue(settings.taxRate),
       rounding: settings.rounding,
       serviceFee: orderServiceFee(order),
+      shippingAmount: numberValue(order.shippingAmount),
     });
 
     // Pesanan yang sudah siap/diantar dibuka lagi sebagai pesanan baru di dapur untuk item tambahan.
@@ -1497,6 +1522,7 @@ export async function updateOrderItem(params: {
       taxRate: numberValue(settings.taxRate),
       rounding: settings.rounding,
       serviceFee: orderServiceFee(order),
+      shippingAmount: numberValue(order.shippingAmount),
     });
     const refundAmount = paid ? Math.max(0, numberValue(order.total) - totals.total) : 0;
     if (refundAmount > 0 && !params.canRefund) {

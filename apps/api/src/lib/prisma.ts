@@ -83,6 +83,7 @@ export const TENANT_TABLES = [
   'recipe_items',
   'scheduled_plan_changes',
   'service_requests',
+  'shipping_handovers',
   'staff',
   'staff_identities',
   'stock_movements',

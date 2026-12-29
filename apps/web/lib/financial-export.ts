@@ -81,6 +81,7 @@ export function buildFinancialExportRows(report: FinancialReport): FinancialExpo
     add('Neraca', 'Utang usaha', balance.liabilities.tradePayable);
     add('Neraca', 'Utang bank', balance.liabilities.bankLoan);
     add('Neraca', 'Bunga terutang', balance.liabilities.interestPayable);
+    if (balance.liabilities.shippingDeposit) add('Neraca', 'Titipan ongkir', balance.liabilities.shippingDeposit);
     add('Neraca', 'Total kewajiban', balance.liabilities.total);
     add('Neraca', 'Modal pemilik', balance.equity.ownerCapital);
     add('Neraca', 'Laba ditahan', balance.equity.retainedEarnings);
@@ -90,6 +91,8 @@ export function buildFinancialExportRows(report: FinancialReport): FinancialExpo
   }
 
   add('Arus Kas', 'Penerimaan pelanggan', report.cashflow.operating.receipts);
+  if (report.cashflow.operating.shippingReceived) add('Arus Kas', 'Titipan ongkir diterima', report.cashflow.operating.shippingReceived);
+  if (report.cashflow.operating.shippingHandedOver) add('Arus Kas', 'Serah ongkir ke kurir', -report.cashflow.operating.shippingHandedOver);
   add('Arus Kas', 'Pembayaran pemasok', -report.cashflow.operating.supplierPayments);
   if (report.cashflow.operating.rawMaterials) add('Arus Kas', 'Belanja bahan', -report.cashflow.operating.rawMaterials);
   add('Arus Kas', 'Gaji', -report.cashflow.operating.salaries);

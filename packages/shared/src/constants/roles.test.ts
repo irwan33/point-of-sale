@@ -42,6 +42,10 @@ describe('financial report permissions', () => {
     expect(roleCan(role, 'manage_cash_counts')).toBe(role === 'OWNER' || role === 'MANAGER');
   });
 
+  it.each(STAFF_ROLES)('record_shipping_handover untuk OWNER, MANAGER, CASHIER (%s)', (role) => {
+    expect(roleCan(role, 'record_shipping_handover')).toBe(role !== 'KITCHEN');
+  });
+
   it.each(STAFF_ROLES)('manage_period_close hanya untuk OWNER (%s)', (role) => {
     expect(roleCan(role, 'manage_period_close')).toBe(role === 'OWNER');
   });

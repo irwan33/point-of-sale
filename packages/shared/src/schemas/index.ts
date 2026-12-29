@@ -18,4 +18,5 @@ export * from './staff';
 export * from './store';
 export * from './table';
 export * from './saas';
+export * from './shipping';
 export * from './newsletter';

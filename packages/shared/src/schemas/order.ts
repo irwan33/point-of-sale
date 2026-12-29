@@ -38,6 +38,15 @@ export const orderLineSchema = z.object({
   note: z.string().trim().max(MAX_ITEM_NOTE_LENGTH).default(''),
 });
 
+export const SHIPPING_AMOUNT_MESSAGE = 'Ongkir harus Rupiah bulat';
+
+// Ongkir titipan kurir: Rupiah bulat, tidak dibulatkan diam-diam.
+export const shippingAmountSchema = z
+  .number({ invalid_type_error: SHIPPING_AMOUNT_MESSAGE, required_error: SHIPPING_AMOUNT_MESSAGE })
+  .int(SHIPPING_AMOUNT_MESSAGE)
+  .min(0, SHIPPING_AMOUNT_MESSAGE)
+  .max(MAX_MONEY_VALUE, SHIPPING_AMOUNT_MESSAGE);
+
 export const orderCustomerSchema = z.object({
   name: z.string().trim().min(2, 'Nama minimal 2 karakter').max(80),
   phone: customerPhoneSchema,
@@ -60,6 +69,7 @@ export const createOrderSchema = z
     serviceFee: z
       .object({ type: z.enum(['AMOUNT', 'PERCENT']), value: z.number().finite().min(0).max(MAX_MONEY_VALUE) })
       .optional(),
+    shippingAmount: shippingAmountSchema.default(0),
     // Jam penjualan di perangkat untuk pesanan kasir dari antrean offline (aplikasi mobile).
     offlineAt: z.string().datetime({ offset: true }).optional(),
     lines: z.array(orderLineSchema).min(1, 'Keranjang tidak boleh kosong').max(100),
@@ -94,6 +104,30 @@ export const createOrderSchema = z
         code: z.ZodIssueCode.custom,
         message: 'Service fee hanya untuk pesanan online food',
         path: ['serviceFee'],
+      });
+    }
+
+    if (value.type === 'DELIVERY' && value.channel !== 'POS') {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Pesanan Delivery hanya dibuat dari kasir',
+        path: ['type'],
+      });
+    }
+
+    if (value.shippingAmount > 0 && (value.type !== 'DELIVERY' || value.channel !== 'POS')) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Ongkir hanya untuk pesanan Delivery di kasir',
+        path: ['shippingAmount'],
+      });
+    }
+
+    if (value.shippingAmount > 0 && value.paymentMethod === 'COMPLIMENT') {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Komplimen tidak memakai ongkir',
+        path: ['shippingAmount'],
       });
     }
 
@@ -147,9 +181,19 @@ export const publicCreateOrderSchema = z
     customer: orderCustomerSchema.optional(),
     note: z.string().trim().max(MAX_ORDER_NOTE_LENGTH).default(''),
     paymentMode: publicPaymentModeSchema.default('CASHIER'),
+    // Dipetakan hanya agar ongkir dari QR/website ditolak, bukan dibuang diam-diam.
+    shippingAmount: z.unknown().optional(),
     lines: z.array(orderLineSchema).min(1, 'Keranjang tidak boleh kosong').max(100),
   })
   .superRefine((value, context) => {
+    if (value.shippingAmount !== undefined && value.shippingAmount !== 0) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Ongkir hanya untuk pesanan Delivery di kasir',
+        path: ['shippingAmount'],
+      });
+    }
+
     if (value.channel === 'TABLE_QR' && !value.tableToken) {
       context.addIssue({
         code: z.ZodIssueCode.custom,

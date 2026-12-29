@@ -8,6 +8,7 @@ import {
   ONLINE_PLATFORM_LABELS,
   ORDER_TYPE_LABELS,
   PAYMENT_METHOD_LABELS,
+  SHIPPING_AMOUNT_MESSAGE,
   computeOrderTotals,
   createIdempotencyKey,
   formatIDR,
@@ -38,6 +39,7 @@ import { CartLineNote } from './cart-line-note';
 import { useEffect, useMemo, useState } from 'react';
 
 import { ApiError, apiFetch, getApiErrorMessage } from '@/lib/api';
+import { parseShippingInput } from '@/lib/csv-number';
 import { useIsPhone } from '@/lib/use-phone';
 import { groupErrors, modifierLabels, selectedWithGroups, unitPrice as pickerUnitPrice } from '@/lib/modifier-picker';
 import { hasFeature, isFeatureNotInPlanError, useEntitlements } from '@/lib/entitlements';
@@ -80,6 +82,7 @@ export default function PosPage() {
   const [discountInput, setDiscountInput] = useState('0');
   const [serviceFeeType, setServiceFeeType] = useState<ServiceFee['type']>('PERCENT');
   const [serviceFeeInput, setServiceFeeInput] = useState('');
+  const [shippingInput, setShippingInput] = useState('');
   const [paymentOpen, setPaymentOpen] = useState(false);
   const [orderOpen, setOrderOpen] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('CASH');
@@ -209,6 +212,14 @@ export default function PosPage() {
           value: Math.max(0, Math.min(serviceFeeType === 'PERCENT' ? 100 : MAX_MONEY_VALUE, Number(serviceFeeInput) || 0)),
         }
       : null;
+  // Ongkir hanya untuk Delivery; isian tidak sah atau komplimen memblokir konfirmasi, bukan dibulatkan diam-diam.
+  const shippingAmount = !addTo && orderType === 'DELIVERY' ? parseShippingInput(shippingInput) : 0;
+  const shippingError =
+    shippingAmount === null
+      ? SHIPPING_AMOUNT_MESSAGE
+      : isCompliment && shippingAmount > 0
+        ? 'Komplimen tidak memakai ongkir'
+        : null;
   const totals = computeOrderTotals({
     subtotal,
     // Sama dengan server: komplimen = diskon 100%.
@@ -217,7 +228,13 @@ export default function PosPage() {
     taxRate: store?.settings.taxRate ?? 0,
     rounding: store?.settings.rounding ?? 0,
     serviceFee,
+    shippingAmount: shippingError ? 0 : (shippingAmount ?? 0),
   });
+
+  function changeOrderType(type: OrderType) {
+    setOrderType(type);
+    setShippingInput('');
+  }
 
   const createOrderMutation = useMutation({
     mutationFn: async () =>
@@ -232,6 +249,7 @@ export default function PosPage() {
           note,
           discountPercent,
           serviceFee: serviceFee ?? undefined,
+          shippingAmount: shippingAmount ?? 0,
           paymentMethod,
           complimentReason: isCompliment ? complimentReason.trim() : undefined,
           lines: cart.map((line) => ({
@@ -249,6 +267,7 @@ export default function PosPage() {
       setCart([]);
       setDiscountInput('0');
       setServiceFeeInput('');
+      setShippingInput('');
       setNote('');
       setTableId('');
       setOrderType('DINE_IN');
@@ -397,6 +416,7 @@ export default function PosPage() {
     setCart([]);
     setDiscountInput('0');
     setServiceFeeInput('');
+    setShippingInput('');
     setNote('');
     toast('Order dikosongkan.');
   }
@@ -684,13 +704,14 @@ export default function PosPage() {
                 <div className="mb-3 grid grid-cols-2 gap-2">
                   <Select
                     value={orderType}
-                    onChange={(event) => setOrderType(event.target.value as OrderType)}
+                    onChange={(event) => changeOrderType(event.target.value as OrderType)}
                     aria-label="Tipe pesanan"
                   >
                     {qrEnabled && <option value="DINE_IN">Dine-in</option>}
                     <option value="TAKEAWAY">Takeaway</option>
                     <option value="LANGSUNG">Langsung</option>
                     <option value="ONLINE">Online Food</option>
+                    <option value="DELIVERY">Delivery</option>
                   </Select>
                   {orderType === 'DINE_IN' ? (
                     <Select
@@ -1009,13 +1030,14 @@ export default function PosPage() {
                   <div className="mb-2 grid grid-cols-2 gap-2">
                     <Select
                       value={orderType}
-                      onChange={(event) => setOrderType(event.target.value as OrderType)}
+                      onChange={(event) => changeOrderType(event.target.value as OrderType)}
                       aria-label="Tipe pesanan"
                     >
                       {qrEnabled && <option value="DINE_IN">Dine-in</option>}
                       <option value="TAKEAWAY">Takeaway</option>
                       <option value="LANGSUNG">Langsung</option>
                       <option value="ONLINE">Online Food</option>
+                    <option value="DELIVERY">Delivery</option>
                     </Select>
                     {orderType === 'DINE_IN' ? (
                       <Select
@@ -1276,7 +1298,11 @@ export default function PosPage() {
             <Button
               variant="dark"
               onClick={() => createOrderMutation.mutate()}
-              disabled={createOrderMutation.isPending || (isCompliment && !complimentReason.trim())}
+              disabled={
+                createOrderMutation.isPending ||
+                (isCompliment && !complimentReason.trim()) ||
+                Boolean(shippingError)
+              }
               className="h-11 flex-1 rounded-full"
             >
               <PayIcon d={CHECK_CIRCLE} />
@@ -1308,6 +1334,9 @@ export default function PosPage() {
               label={`${store?.settings.taxName ?? 'Pajak'} (${store?.settings.taxRate}%)`}
               value={formatIDR(totals.taxAmount)}
             />
+          )}
+          {!shippingError && (shippingAmount ?? 0) > 0 && (
+            <SummaryRow label="Ongkir" value={formatIDR(shippingAmount ?? 0)} />
           )}
           {totals.roundingAmount !== 0 && (
             <SummaryRow label="Pembulatan" value={formatIDR(totals.roundingAmount)} />
@@ -1372,6 +1401,29 @@ export default function PosPage() {
                     </button>
                   ))}
                 </div>
+              </div>
+            )}
+
+            {orderType === 'DELIVERY' && (
+              <div className="mt-2 shrink-0">
+                <label className="flex min-w-0 items-center justify-between gap-2 rounded-lg bg-soft px-3">
+                  <span className="text-[13px] font-medium text-ink">Ongkir (Rp)</span>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    value={shippingInput}
+                    onChange={(event) => setShippingInput(event.target.value)}
+                    placeholder="0"
+                    aria-label="Ongkir (Rp)"
+                    aria-invalid={Boolean(shippingError)}
+                    className="h-10 w-28 bg-transparent text-right font-mono text-[14px] outline-none"
+                  />
+                </label>
+                {shippingError && (
+                  <p role="alert" className="mt-1 text-[12px] text-out">
+                    {shippingError}
+                  </p>
+                )}
               </div>
             )}
 
