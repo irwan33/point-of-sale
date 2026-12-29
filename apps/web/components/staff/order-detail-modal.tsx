@@ -19,6 +19,7 @@ import { useState } from 'react';
 
 import { apiFetch, getApiErrorMessage } from '@/lib/api';
 import { formatDateTime } from '@/lib/format';
+import { modifierLabels } from '@/lib/modifier-picker';
 import type { OrderDto, ReceiptResponse } from '@/lib/types';
 
 import { OrderStatusBadges } from './order-status';
@@ -227,7 +228,7 @@ export function OrderDetailModal({
                     </div>
                     {(item.modifiers.length > 0 || item.note) && (
                       <div className="mt-0.5 text-[10px] text-muted">
-                        {[...item.modifiers.map((modifier) => modifier.name), item.note]
+                        {[...modifierLabels(item.modifiers), item.note]
                           .filter(Boolean)
                           .join(' · ')}
                       </div>

@@ -73,3 +73,33 @@ describe('OrderDetailModal: batal pesanan', () => {
     expect(screen.queryByText(/kembalikan uang ke pelanggan/)).toBeNull();
   });
 });
+
+describe('OrderDetailModal: pilihan per grup', () => {
+  afterEach(() => {
+    cleanup();
+    apiFetch.mockReset();
+  });
+
+  it('pilihan bergrup dikelompokkan, Rp0 ikut; baris lama tanpa grup seperti dulu', async () => {
+    renderModal(
+      order({
+        items: [
+          {
+            id: 'i1',
+            name: 'Steak',
+            quantity: 1,
+            note: 'matang',
+            lineTotal: 87000,
+            modifiers: [
+              { id: 'a', modifierId: 'sp', name: 'SP', price: 0, groupName: 'Sambal' },
+              { id: 'b', modifierId: 'bp', name: 'Black pepper', price: 0, groupName: 'Saus steak' },
+              { id: 'c', modifierId: 'p', name: 'P', price: 0, groupName: 'Sambal' },
+              { id: 'd', modifierId: null, name: 'Keju', price: 7000 },
+            ],
+          },
+        ],
+      }),
+    );
+    expect(await screen.findByText('Sambal: SP, P · Saus steak: Black pepper · Keju · matang')).toBeInTheDocument();
+  });
+});

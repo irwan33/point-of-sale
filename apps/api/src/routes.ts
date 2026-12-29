@@ -30,6 +30,7 @@ import { cashCountRoutes } from './modules/cash-counts/routes';
 import { equityRoutes } from './modules/equity/routes';
 import { expenseRoutes } from './modules/expenses/routes';
 import { ingredientRoutes } from './modules/ingredients/routes';
+import { modifierGroupRoutes } from './modules/modifier-groups/routes';
 import { modifierRoutes } from './modules/modifiers/routes';
 import { orderRoutes } from './modules/orders/routes';
 import { productRoutes } from './modules/products/routes';
@@ -245,6 +246,7 @@ export async function registerRoutes(app: AppInstance): Promise<void> {
   await ingredientRoutes(app);
   await productRoutes(app);
   await modifierRoutes(app);
+  await modifierGroupRoutes(app);
   await app.register(async (scope) => {
     scope.addHook('preHandler', async (request, reply) => {
       await scope.authenticate(request, reply);

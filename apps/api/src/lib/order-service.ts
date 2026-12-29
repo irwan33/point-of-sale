@@ -17,6 +17,7 @@ import {
   type PaymentMethod,
   type PaymentStatus,
   type ServiceFee,
+  modifierGroupRuleError,
 } from '@pos/shared';
 import type { Prisma } from '@pos/db';
 
@@ -30,6 +31,7 @@ import {
   notFound,
   tableUnavailable,
 } from './errors';
+import { isModifierSelectable, resolveProductModifierGroups } from './catalog';
 import { assertFeature, getEntitlements } from './entitlements';
 import { prisma } from './prisma';
 import { numberValue } from './serialization';
@@ -79,11 +81,16 @@ export interface CreateOrderParams {
 export interface CreateOrderResult {
   order: OrderWithRelations;
   duplicate: boolean;
+  /** Pesanan offline yang tidak memenuhi grup wajib (diterima, dicatat di audit untuk ditinjau pemilik). */
+  groupShortfalls?: string[];
 }
 
 interface PreparedModifier {
   id: string;
   name: string;
+  groupName: string | null;
+  groupSortOrder: number;
+  sortOrder: number;
   price: number;
   effects: ModifierEffectValue[];
 }
@@ -97,6 +104,7 @@ interface PreparedLine {
   lineTotal: number;
   modifiers: PreparedModifier[];
   needs: IngredientNeeds;
+  groupShortfalls: string[];
 }
 
 async function loadOrderById(
@@ -123,12 +131,19 @@ function assertSettings(store: StoreWithConfig) {
   return store.settings;
 }
 
+type GroupMode = 'enforce' | 'offline' | 'skip';
+
 async function prepareLines(
   tx: Prisma.TransactionClient,
   store: StoreWithConfig,
   channel: OrderChannel,
   lines: CreateOrderLine[],
   stockTracking: boolean,
+  /**
+   * Aturan grup pilihan (P-010). enforce: online. offline: antrean APK, maksimal tetap ditegakkan, kekurangan minimal
+   * diterima dan dilaporkan. skip: tambah jumlah item lama (pilihan lama dipakai ulang) atau kasir tanpa fitur pilihan.
+   */
+  groupMode: GroupMode,
 ): Promise<PreparedLine[]> {
   const productIds = unique(lines.map((line) => line.productId));
   const products = await tx.product.findMany({
@@ -171,16 +186,33 @@ async function prepareLines(
       product.productModifiers.map(({ modifier }) => [modifier.id, modifier]),
     );
     const modifiers: PreparedModifier[] = [];
+    const selectedIds = unique(line.modifierIds);
+    // Produk dengan grup wajib yang tidak bisa dipenuhi ditolak lebih dulu, dengan nama grupnya.
+    const checkGroups = groupMode === 'enforce';
+    const groupShortfalls: string[] = [];
+    const resolved = groupMode === 'skip' ? null : resolveProductModifierGroups([...availableModifiers.values()]);
+    if (resolved?.incomplete && !checkGroups) {
+      groupShortfalls.push(`${product.name}: pilihan menu belum lengkap (${resolved.incomplete.name}).`);
+    } else if (resolved?.incomplete) {
+      throw conflict(`${product.name}: pilihan menu belum lengkap (${resolved.incomplete.name}).`, {
+        productId: product.id,
+        groupId: resolved.incomplete.id,
+      });
+    }
 
-    for (const modifierId of unique(line.modifierIds)) {
+    for (const modifierId of selectedIds) {
       const modifier = availableModifiers.get(modifierId);
-      if (!modifier || !modifier.isActive) {
+      // Pesan sama untuk id tak dikenal, milik produk/tenant lain, nonaktif, atau grupnya nonaktif (tanpa bocoran keberadaan).
+      if (!modifier || (checkGroups ? !isModifierSelectable(modifier) : !modifier.isActive)) {
         throw conflict(`Modifier untuk ${product.name} tidak tersedia.`);
       }
 
       modifiers.push({
         id: modifier.id,
         name: modifier.name,
+        groupName: modifier.group?.name ?? null,
+        groupSortOrder: modifier.group?.sortOrder ?? 0,
+        sortOrder: modifier.sortOrder,
         price: numberValue(modifier.price),
         effects: modifier.effects.map((effect) => ({
           mode: effect.mode,
@@ -191,6 +223,27 @@ async function prepareLines(
             : {}),
         })),
       });
+    }
+
+    // Urutan tampil yang disalin ke pesanan: grup (urutan, nama), lalu pilihan (urutan, nama); tanpa grup di akhir.
+    modifiers.sort(
+      (a, b) =>
+        Number(a.groupName === null) - Number(b.groupName === null) ||
+        a.groupSortOrder - b.groupSortOrder ||
+        (a.groupName ?? '').localeCompare(b.groupName ?? '') ||
+        a.sortOrder - b.sortOrder ||
+        a.name.localeCompare(b.name),
+    );
+
+    if (resolved) {
+      for (const group of resolved.groups) {
+        const count = selectedIds.filter((id) => group.activeIds.has(id)).length;
+        const error = modifierGroupRuleError(group, count);
+        if (!error) continue;
+        // Offline: penjualan sudah terjadi, kekurangan pilihan wajib diterima dan dicatat; kelebihan maksimal tetap ditolak.
+        if (!checkGroups && count < group.minSelect) groupShortfalls.push(`${product.name}: ${error}`);
+        else throw conflict(error, { productId: product.id, groupId: group.id });
+      }
     }
 
     const recipe = product.recipeItems.map((item) => ({
@@ -217,6 +270,7 @@ async function prepareLines(
       lineTotal: unitPrice * line.quantity,
       modifiers,
       needs,
+      groupShortfalls,
     });
   }
 
@@ -516,7 +570,15 @@ export async function createOrder(params: CreateOrderParams): Promise<CreateOrde
       }
     }
 
-    const prepared = await prepareLines(tx, params.store, params.channel, params.lines, stockTracking);
+    const prepared = await prepareLines(
+      tx,
+      params.store,
+      params.channel,
+      params.lines,
+      stockTracking,
+      // Kasir tanpa fitur modifier (atau tanpa inv: katalog staf tidak mengirim pilihan) tidak bisa memilih, jadi grup tidak ditegakkan.
+      !(entitlements.features.mod && entitlements.features.inv) ? 'skip' : offline ? 'offline' : 'enforce',
+    );
     if (!stockTracking) {
       await takeProductQty(tx, prepared, Boolean(offline));
     }
@@ -601,10 +663,12 @@ export async function createOrder(params: CreateOrderParams): Promise<CreateOrde
             ...(line.modifiers.length > 0
               ? {
                   modifiers: {
-                    create: line.modifiers.map((modifier) => ({
+                    create: line.modifiers.map((modifier, index) => ({
                       tenantId: params.store.tenantId,
                       modifierId: modifier.id,
                       nameSnapshot: modifier.name,
+                      groupNameSnapshot: modifier.groupName,
+                      sortOrder: index,
                       price: modifier.price,
                     })),
                   },
@@ -686,7 +750,8 @@ export async function createOrder(params: CreateOrderParams): Promise<CreateOrde
 
     const finalOrder = await loadOrderById(tx, order.id);
 
-    return { order: finalOrder, duplicate: false };
+    const groupShortfalls = prepared.flatMap((line) => line.groupShortfalls);
+    return { order: finalOrder, duplicate: false, ...(groupShortfalls.length ? { groupShortfalls } : {}) };
   });
 }
 
@@ -1142,7 +1207,7 @@ export async function addOrderItems(params: {
     }
 
     // Item tambahan dipesan lewat kasir, jadi publikasi produk dicek untuk kanal POS.
-    const prepared = await prepareLines(tx, params.store, 'POS', params.lines, stockTracking);
+    const prepared = await prepareLines(tx, params.store, 'POS', params.lines, stockTracking, entitlements.features.mod && entitlements.features.inv ? 'enforce' : 'skip');
     if (!stockTracking) {
       await takeProductQty(tx, prepared);
     }
@@ -1179,10 +1244,12 @@ export async function addOrderItems(params: {
           ...(line.modifiers.length > 0
             ? {
                 modifiers: {
-                  create: line.modifiers.map((modifier) => ({
+                  create: line.modifiers.map((modifier, index) => ({
                     tenantId: order.tenantId,
                     modifierId: modifier.id,
                     nameSnapshot: modifier.name,
+                    groupNameSnapshot: modifier.groupName,
+                    sortOrder: index,
                     price: modifier.price,
                   })),
                 },
@@ -1314,6 +1381,7 @@ export async function updateOrderItem(params: {
         'POS',
         [{ productId: item.productId, quantity: delta, modifierIds, note: item.note }],
         stockTracking,
+        'skip',
       );
       if (!line) {
         throw notFound('Produk tidak ditemukan.');

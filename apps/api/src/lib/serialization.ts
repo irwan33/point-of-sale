@@ -293,6 +293,7 @@ export function serializeOrder(
         id: modifier.id,
         modifierId: modifier.modifierId,
         name: modifier.nameSnapshot,
+        groupName: modifier.groupNameSnapshot,
         price: numberValue(modifier.price),
       })),
     })),
@@ -371,12 +372,35 @@ export function serializeOrderPublic(
   };
 }
 
-/** "2× Steak", ditambah catatan bila ada: "2× Steak (matang)". Dipakai KDS dan Beranda apa adanya. */
-function itemLine(item: { quantity: number; nameSnapshot: string; note: string | null }): string {
-  const base = `${item.quantity}× ${item.nameSnapshot}`;
-  if (!item.note) return base;
-  // Catatan bisa dari pelanggan QR: satu baris dan tanpa "×" supaya tidak bisa menyamar sebagai item lain di KDS.
-  return `${base} (${item.note.replace(/\s+/g, ' ').replaceAll('×', 'x')})`;
+// Teks bebas (catatan pelanggan QR, nama pilihan): satu baris dan tanpa "×" supaya tidak bisa menyamar sebagai item lain di KDS.
+const oneLine = (text: string) =>
+  text.replace(/[\p{Cc}\p{Cf}]/gu, ' ').replace(/\s+/g, ' ').replaceAll('×', 'x').replaceAll('[', '(').replaceAll(']', ')');
+
+/** "Saus steak: Black pepper · Sambal: SP, P · Tambahan: Keju" dari pilihan tersalin (sudah urut); tanpa grup = "Tambahan". */
+function modifierText(modifiers: ReadonlyArray<{ nameSnapshot: string; groupNameSnapshot: string | null }>): string {
+  const groups = new Map<string, string[]>();
+  for (const modifier of modifiers) {
+    const label = oneLine(modifier.groupNameSnapshot ?? 'Tambahan');
+    groups.set(label, [...(groups.get(label) ?? []), oneLine(modifier.nameSnapshot)]);
+  }
+  return [...groups].map(([label, names]) => `${label}: ${names.join(', ')}`).join(' · ');
+}
+
+/**
+ * "2× Steak", ditambah pilihan dan catatan bila ada: "2× Steak [Saus steak: Black pepper · Sambal: SP, P] (matang)".
+ * Dipakai KDS dan Beranda apa adanya.
+ */
+function itemLine(item: {
+  quantity: number;
+  nameSnapshot: string;
+  note: string | null;
+  modifiers: ReadonlyArray<{ nameSnapshot: string; groupNameSnapshot: string | null }>;
+}): string {
+  const withModifiers =
+    item.modifiers.length > 0
+      ? `${item.quantity}× ${item.nameSnapshot} [${modifierText(item.modifiers)}]`
+      : `${item.quantity}× ${item.nameSnapshot}`;
+  return item.note ? `${withModifiers} (${oneLine(item.note)})` : withModifiers;
 }
 
 /** Item yang belum diantar: dibuat setelah pesanan terakhir kali Siap/Selesai; null bila belum pernah diantar. */

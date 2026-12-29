@@ -5,6 +5,7 @@ import {
   computeIngredientNeeds,
   findLimitingIngredient,
   type ProductChannel,
+  type ProductModifierGroup,
 } from '@pos/shared';
 
 import type { ProductWithRelations } from './query-types';
@@ -26,6 +27,8 @@ export interface ProductModifierView {
   name: string;
   price: number;
   isActive: boolean;
+  groupId: string | null;
+  sortOrder: number;
   effects: Array<{
     id: string;
     mode: 'ADD' | 'REPLACE';
@@ -40,6 +43,9 @@ export interface ProductModifierView {
 export interface ProductMetrics {
   recipe: ProductRecipeLine[];
   modifiers: ProductModifierView[];
+  modifierGroups: ProductModifierGroup[];
+  /** Nama grup wajib pertama yang pilihan aktifnya kurang dari minimal (atau grupnya nonaktif); null = lengkap. */
+  incompleteModifierGroup: string | null;
   channels: Record<ProductChannel, boolean>;
   capacity: number | null;
   hpp: number | null;
@@ -53,6 +59,40 @@ export interface ProductMetrics {
     requiredPerUnit: number;
     capacity: number;
   } | null;
+}
+
+type LinkedModifier = ProductWithRelations['productModifiers'][number]['modifier'];
+type LinkedGroup = NonNullable<LinkedModifier['group']>;
+
+/**
+ * Grup yang berlaku untuk produk, dihitung dari modifier yang tertaut ke produk itu (P-010).
+ * `groups`: grup aktif yang punya minimal satu pilihan aktif tertaut; aturan min/maks hanya untuk grup ini.
+ * `incomplete`: grup wajib (minimal >= 1) yang nonaktif atau pilihan aktif tertautnya kurang dari minimal.
+ * Pilihan di grup nonaktif tidak bisa dipilih.
+ */
+export function resolveProductModifierGroups(modifiers: readonly LinkedModifier[]): {
+  groups: Array<LinkedGroup & { activeIds: Set<string> }>;
+  incomplete: LinkedGroup | null;
+} {
+  const byId = new Map<string, LinkedGroup & { activeIds: Set<string> }>();
+  for (const modifier of modifiers) {
+    if (!modifier.group) continue;
+    const entry = byId.get(modifier.group.id) ?? { ...modifier.group, activeIds: new Set<string>() };
+    if (modifier.isActive) entry.activeIds.add(modifier.id);
+    byId.set(entry.id, entry);
+  }
+  const all = [...byId.values()].sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name));
+  return {
+    groups: all.filter((group) => group.isActive && group.activeIds.size > 0),
+    incomplete:
+      all.find((group) => group.minSelect >= 1 && (!group.isActive || group.activeIds.size < group.minSelect)) ??
+      null,
+  };
+}
+
+/** Modifier yang boleh dipilih: aktif dan (tanpa grup atau grupnya aktif). */
+export function isModifierSelectable(modifier: LinkedModifier): boolean {
+  return modifier.isActive && (!modifier.group || modifier.group.isActive);
 }
 
 function toProductChannels(product: ProductWithRelations): Record<ProductChannel, boolean> {
@@ -117,13 +157,27 @@ export function computeProductMetrics(product: ProductWithRelations): ProductMet
     ? recipe.find((item) => item.ingredientId === limiting.ingredientId)
     : undefined;
 
+  const linked = product.productModifiers.map(({ modifier }) => modifier);
+  const resolved = resolveProductModifierGroups(linked);
+
   return {
     recipe,
-    modifiers: product.productModifiers.map(({ modifier }) => ({
+    modifierGroups: resolved.groups.map((group) => ({
+      id: group.id,
+      name: group.name,
+      minSelect: group.minSelect,
+      maxSelect: group.maxSelect,
+      sortOrder: group.sortOrder,
+    })),
+    incompleteModifierGroup: resolved.incomplete?.name ?? null,
+    // Urut sortOrder (sort stabil: data lama dengan sortOrder 0 tetap berurutan seperti sebelumnya).
+    modifiers: [...linked].sort((a, b) => a.sortOrder - b.sortOrder).map((modifier) => ({
       id: modifier.id,
       name: modifier.name,
       price: numberValue(modifier.price),
       isActive: modifier.isActive,
+      groupId: modifier.groupId,
+      sortOrder: modifier.sortOrder,
       effects: modifier.effects.map((effect) => ({
         id: effect.id,
         mode: effect.mode,
@@ -173,6 +227,9 @@ export function serializeProduct(product: ProductWithRelations) {
     publishedChannels: metrics.channels,
     recipe: metrics.recipe,
     modifiers: metrics.modifiers,
+    modifierGroups: metrics.modifierGroups,
+    modifiersIncomplete: metrics.incompleteModifierGroup !== null,
+    incompleteModifierGroup: metrics.incompleteModifierGroup,
     hpp: metrics.hpp,
     marginPercent: metrics.marginPercent,
     capacity: metrics.capacity,
@@ -193,6 +250,13 @@ export function qtyStockStatus(stockQty: number | null): ProductStockStatus {
   return stockQty <= LOW_STOCK_THRESHOLD ? 'LOW' : 'AVAILABLE';
 }
 
+const noModifiers = {
+  modifiers: [],
+  modifierGroups: [],
+  modifiersIncomplete: false,
+  incompleteModifierGroup: null,
+} as const;
+
 export function serializeProductForPlan(
   product: ProductWithRelations,
   features: { inv: boolean; mod: boolean },
@@ -207,7 +271,7 @@ export function serializeProductForPlan(
       ...base,
       isTracked: false,
       recipe: [],
-      modifiers: [],
+      ...noModifiers,
       capacity: product.stockQty ?? 0,
       stockStatus: qtyStockStatus(product.stockQty),
       limitingIngredient: null,
@@ -215,15 +279,22 @@ export function serializeProductForPlan(
     };
   }
   const withCost = base.recipe.length === 0 && product.costPrice !== null ? { ...base, ...manual(product.costPrice) } : base;
-  return features.mod ? withCost : { ...withCost, modifiers: [] };
+  return features.mod ? withCost : { ...withCost, ...noModifiers };
 }
 
-export function serializeProductPublic(product: ProductWithRelations, features: { inv: boolean }) {
-  const computed = computeProductMetrics(product);
+export function serializeProductPublic(product: ProductWithRelations, features: { inv: boolean; mod: boolean }) {
+  const full = computeProductMetrics(product);
+  // Tanpa fitur modifier (Basic): modifiers [] seperti katalog staf.
+  const computed = features.mod ? full : { ...full, modifiers: [], modifierGroups: [], incompleteModifierGroup: null };
   const metrics = features.inv
     ? computed
     : { ...computed, stockStatus: qtyStockStatus(product.stockQty), capacity: product.stockQty ?? 0 };
-  const available = features.inv ? !product.isTracked || metrics.stockStatus !== 'OUT' : metrics.stockStatus !== 'OUT';
+  const inStock = features.inv ? !product.isTracked || metrics.stockStatus !== 'OUT' : metrics.stockStatus !== 'OUT';
+  // Grup wajib belum lengkap = tidak bisa dijual (server menolak pesanannya).
+  const available = inStock && metrics.incompleteModifierGroup === null;
+  const activeGroupIds = new Set(
+    product.productModifiers.flatMap(({ modifier }) => (modifier.group?.isActive ? [modifier.group.id] : [])),
+  );
 
   return {
     id: product.id,
@@ -238,12 +309,15 @@ export function serializeProductPublic(product: ProductWithRelations, features: 
     stockStatus: metrics.stockStatus,
     available,
     capacity: metrics.capacity,
+    // Pilihan di grup nonaktif disembunyikan seperti modifier nonaktif.
     modifiers: metrics.modifiers
-      .filter((modifier) => modifier.isActive)
+      .filter((modifier) => modifier.isActive && (modifier.groupId === null || activeGroupIds.has(modifier.groupId)))
       .map((modifier) => ({
         id: modifier.id,
         name: modifier.name,
         price: modifier.price,
+        groupId: modifier.groupId,
+        sortOrder: modifier.sortOrder,
         effects: modifier.effects.map((effect) => ({
           mode: effect.mode,
           ingredientId: effect.ingredientId,
@@ -251,6 +325,9 @@ export function serializeProductPublic(product: ProductWithRelations, features: 
           replacesIngredientId: effect.replacesIngredientId,
         })),
       })),
+    modifierGroups: metrics.modifierGroups,
+    // Publik: cukup tanda; nama grup wajib yang nonaktif tidak perlu terlihat pelanggan.
+    modifiersIncomplete: metrics.incompleteModifierGroup !== null,
   };
 }
 

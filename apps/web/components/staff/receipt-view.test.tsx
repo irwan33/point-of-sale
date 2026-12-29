@@ -51,3 +51,31 @@ describe('ReceiptView: catatan item', () => {
     expect(plain).not.toHaveTextContent('Catatan');
   });
 });
+
+describe('ReceiptView: pilihan per grup', () => {
+  it('mencetak pilihan per grup termasuk Rp0; baris lama tanpa grup tampil "+ nama"', () => {
+    const grouped = {
+      ...data,
+      order: {
+        ...data.order,
+        items: [
+          {
+            ...item('a', 'Steak Sirloin', ''),
+            modifiers: [
+              { id: 'm1', modifierId: 'bp', name: 'Black pepper', price: 0, groupName: 'Saus steak' },
+              { id: 'm2', modifierId: 'sp', name: 'SP', price: 0, groupName: 'Sambal' },
+              { id: 'm3', modifierId: 'p', name: 'P', price: 0, groupName: 'Sambal' },
+              { id: 'm4', modifierId: 'up', name: 'Upgrade saus', price: 7000, groupName: null },
+            ],
+          },
+          { ...item('b', 'Es Teh', ''), modifiers: [{ id: 'm5', modifierId: 'x', name: 'Less sugar', price: 0 }] },
+        ],
+      },
+    } as unknown as ReceiptResponse;
+    render(<ReceiptView data={grouped} />);
+    expect(screen.getByText('Saus steak: Black pepper')).toBeInTheDocument();
+    expect(screen.getByText('Sambal: SP, P')).toBeInTheDocument();
+    expect(screen.getByText('+ Upgrade saus')).toBeInTheDocument();
+    expect(screen.getByText('+ Less sugar')).toBeInTheDocument();
+  });
+});

@@ -21,6 +21,7 @@ export const productInclude = {
     include: {
       modifier: {
         include: {
+          group: true,
           effects: {
             include: {
               ingredient: true,
@@ -42,7 +43,7 @@ export const orderInclude = {
   tableSession: true,
   items: {
     include: {
-      modifiers: true,
+      modifiers: { orderBy: { sortOrder: 'asc' } },
     },
     orderBy: { createdAt: 'asc' },
   },

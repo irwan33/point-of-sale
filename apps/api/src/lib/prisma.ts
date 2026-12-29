@@ -60,6 +60,7 @@ export const TENANT_TABLES = [
   'loan_payments',
   'loans',
   'modifier_effects',
+  'modifier_groups',
   'modifiers',
   'order_ingredients',
   'order_item_modifiers',

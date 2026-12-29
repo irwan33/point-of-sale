@@ -222,6 +222,15 @@ export async function orderRoutes(app: AppInstance): Promise<void> {
         } else {
           await writeAudit(actor, `Pesanan ${result.order.orderNo} dibuat`, 'order', result.order.id);
         }
+        if (result.groupShortfalls) {
+          await writeAudit(
+            actor,
+            `Pesanan offline ${result.order.orderNo} tidak memenuhi pilihan menu: ${result.groupShortfalls.join('; ')}`,
+            'order',
+            result.order.id,
+            { groupShortfalls: result.groupShortfalls },
+          );
+        }
       }
 
       return success({

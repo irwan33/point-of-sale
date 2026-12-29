@@ -1,6 +1,7 @@
 import { formatIDR } from '@pos/shared';
 
 import { formatDateTime } from '@/lib/format';
+import { modifierLabels } from '@/lib/modifier-picker';
 import type { ReceiptResponse } from '@/lib/types';
 
 export function ReceiptView({ data }: { data: ReceiptResponse }) {
@@ -58,6 +59,11 @@ export function ReceiptView({ data }: { data: ReceiptResponse }) {
             </span>
             <span>{formatIDR(item.lineTotal)}</span>
           </div>
+          {modifierLabels(item.modifiers ?? [], '+ ').map((label) => (
+            <div key={label} className="pl-3">
+              {label}
+            </div>
+          ))}
           {item.note && <div className="pl-3">Catatan: {item.note}</div>}
         </div>
       ))}
