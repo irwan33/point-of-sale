@@ -1,6 +1,6 @@
 'use client';
 
-import type { ProductChannel } from '@pos/shared';
+import { PRODUCT_IMPORT_BASIC_FILE_IN_EXPERT, type ProductChannel } from '@pos/shared';
 import { Badge, Button, SectionCard, useToast } from '@pos/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
@@ -99,7 +99,7 @@ const CHANNEL_BY_NAME: Record<string, ProductChannel> = {
   website: 'WEB',
 };
 
-const normalize = (value: string) => value.trim().replace(/\s+/g, ' ').toLowerCase();
+export const normalize = (value: string) => value.trim().replace(/\s+/g, ' ').toLowerCase();
 
 export type ParsedImportFile =
   | { ok: false; error: string }
@@ -111,8 +111,29 @@ export type ParsedImportFile =
       skippedExamples: number;
     };
 
-/** Baca isi berkas jadi baris kontrak. Galat tingkat berkas dikembalikan tanpa memanggil server. */
-export function readImportFile(text: string): ParsedImportFile {
+export interface CsvMenuRecord<K extends string> {
+  line: number;
+  menuName: string;
+  /** Galat baca baris ini; isi lewat read(). */
+  errors: string[];
+  cell: (key: K) => string;
+  text: (key: K) => string | null;
+  read: <T>(key: K, label: string, parse: (raw: string) => T) => T | null;
+}
+
+export type CsvMenuTable<K extends string> =
+  | { ok: false; error: string }
+  | { ok: true; records: CsvMenuRecord<K>[]; notes: string[]; skippedExamples: number };
+
+/**
+ * Pembaca bersama Expert dan Basic: header, pemisah, kolom ganda/tidak dikenal/hilang, baris CONTOH, batas baris.
+ * `checkHeader` menolak berkas paket lain sebelum kolom dicocokkan.
+ */
+export function readCsvMenuTable<K extends string>(
+  text: string,
+  columns: readonly { key: K; title: string; optional?: boolean }[],
+  checkHeader: (names: string[]) => string | null,
+): CsvMenuTable<K> {
   const { delimiter, records } = parseCsvText(text);
   const [header, ...data] = records;
   if (!header) {
@@ -123,13 +144,17 @@ export function readImportFile(text: string): ParsedImportFile {
   if (names.some((name) => OLD_FORMAT_HEADERS.has(name))) {
     return { ok: false, error: OLD_FORMAT_MESSAGE };
   }
+  const wrongPlan = checkHeader(names);
+  if (wrongPlan) {
+    return { ok: false, error: wrongPlan };
+  }
 
   const notes: string[] = [];
   if (delimiter !== ',') {
     notes.push(`Berkas memakai ${delimiter === ';' ? 'titik koma' : 'tab'}, sudah kami baca otomatis.`);
   }
 
-  const index = new Map<Column, number>();
+  const index = new Map<K, number>();
   const seen = new Set<string>();
   for (const [position, name] of names.entries()) {
     if (!name) continue;
@@ -137,44 +162,41 @@ export function readImportFile(text: string): ParsedImportFile {
       return { ok: false, error: `Kolom "${header.cells[position]?.trim()}" muncul dua kali. Hapus salah satunya.` };
     }
     seen.add(name);
-    const known = CSV_HEADERS.findIndex((title) => title.toLowerCase() === name);
-    if (known >= 0) {
-      index.set(COLUMN_KEYS[known]!, position);
+    const known = columns.find((column) => column.title.toLowerCase() === name);
+    if (known) {
+      index.set(known.key, position);
     } else {
       notes.push(`Kolom "${header.cells[position]?.trim()}" tidak dikenal dan diabaikan.`);
     }
   }
 
-  const missing = CSV_HEADERS.filter((_, i) => !OPTIONAL_COLUMNS.has(COLUMN_KEYS[i]!) && !index.has(COLUMN_KEYS[i]!));
+  const missing = columns.filter((column) => !column.optional && !index.has(column.key)).map((column) => column.title);
   if (missing.length > 0) {
     return { ok: false, error: `Kolom ${missing.join(', ')} tidak ada. Unduh template baru.` };
   }
 
-  const rows: ProductImportRow[] = [];
-  const rowErrors: ProductImportRowError[] = [];
+  const result: CsvMenuRecord<K>[] = [];
   let skippedExamples = 0;
-
   for (const record of data) {
-    const cell = (key: Column) => {
+    const cell = (key: K) => {
       const position = index.get(key);
       return position === undefined ? '' : (record.cells[position] ?? '').trim();
     };
-    const text = (key: Column) => {
+    const textOf = (key: K) => {
       const value = unguardCsvText(cell(key));
       return value === '' ? null : value;
     };
-
-    const menuName = text('menuName') ?? '';
+    const menuName = textOf('menuName' as K) ?? '';
     if (menuName.toUpperCase().startsWith('CONTOH')) {
       skippedExamples += 1;
       continue;
     }
-    if (rows.length + rowErrors.length >= MAX_DATA_ROWS) {
+    if (result.length >= MAX_DATA_ROWS) {
       return { ok: false, error: `Berkas berisi lebih dari ${MAX_DATA_ROWS} baris menu. Bagi menjadi beberapa berkas lalu impor satu per satu.` };
     }
 
     const errors: string[] = [];
-    const read = <T,>(key: Column, label: string, parse: (raw: string) => T): T | null => {
+    const read = <T,>(key: K, label: string, parse: (raw: string) => T): T | null => {
       const raw = cell(key);
       if (!raw) return null;
       try {
@@ -184,10 +206,37 @@ export function readImportFile(text: string): ParsedImportFile {
         return null;
       }
     };
-
     if (!menuName) errors.push('Nama menu kosong. Isi nama menu.');
     if (menuName.length > 80) errors.push('Nama menu lebih dari 80 huruf. Persingkat.');
+    result.push({ line: record.line, menuName, errors, cell, text: textOf, read });
+  }
 
+  if (result.length === 0) {
+    return { ok: false, error: 'Berkas ini belum berisi menu. Isi baris di bawah contoh.' };
+  }
+  return { ok: true, records: result, notes, skippedExamples };
+}
+
+export function readStatus(raw: string): 'ACTIVE' | 'INACTIVE' {
+  const value = normalize(raw);
+  if (value === 'aktif') return 'ACTIVE';
+  if (value === 'nonaktif' || value === 'non aktif' || value === 'tidak aktif') return 'INACTIVE';
+  throw new Error(`"${raw}" tidak dikenal. Tulis Aktif atau Nonaktif.`);
+}
+
+const COLUMNS = CSV_HEADERS.map((title, i) => ({ key: COLUMN_KEYS[i]!, title, optional: OPTIONAL_COLUMNS.has(COLUMN_KEYS[i]!) }));
+const BASIC_ONLY_HEADERS = ['hpp (modal bahan per porsi)', 'stok'];
+
+/** Baca isi berkas jadi baris kontrak. Galat tingkat berkas dikembalikan tanpa memanggil server. */
+export function readImportFile(text: string): ParsedImportFile {
+  const table = readCsvMenuTable(text, COLUMNS, (names) =>
+    !names.includes('nama bahan') && names.some((name) => BASIC_ONLY_HEADERS.includes(name)) ? PRODUCT_IMPORT_BASIC_FILE_IN_EXPERT : null,
+  );
+  if (!table.ok) return table;
+
+  const rows: ProductImportRow[] = [];
+  const rowErrors: ProductImportRowError[] = [];
+  for (const { line, menuName, errors, text: textOf, read } of table.records) {
     const unit = read('unit', 'Satuan', (raw) => {
       const value = raw.toLowerCase();
       if (value !== 'g' && value !== 'ml' && value !== 'pcs') {
@@ -203,22 +252,17 @@ export function readImportFile(text: string): ParsedImportFile {
       }
       return [...new Set(list.map((name) => CHANNEL_BY_NAME[name]!))];
     });
-    const status = read('status', 'Status', (raw) => {
-      const value = normalize(raw);
-      if (value === 'aktif') return 'ACTIVE' as const;
-      if (value === 'nonaktif' || value === 'non aktif' || value === 'tidak aktif') return 'INACTIVE' as const;
-      throw new Error(`"${raw}" tidak dikenal. Tulis Aktif atau Nonaktif.`);
-    });
+    const status = read('status', 'Status', readStatus);
 
     const row: ProductImportRow = {
-      row: record.line,
+      row: line,
       menuName,
-      category: text('category'),
+      category: textOf('category'),
       price: read('price', 'Harga jual', parseCsvRupiah),
-      description: text('description'),
+      description: textOf('description'),
       channels,
       status,
-      ingredientName: text('ingredientName'),
+      ingredientName: textOf('ingredientName'),
       quantity: read('quantity', 'Jumlah', (raw) => parseCsvDecimal(raw)),
       unit,
       ingredientCost: read('ingredientCost', 'Harga bahan per satuan', (raw) => parseCsvDecimal(raw, { allowZero: true })),
@@ -230,16 +274,12 @@ export function readImportFile(text: string): ParsedImportFile {
     if ((row.description?.length ?? 0) > 200) errors.push('Deskripsi lebih dari 200 huruf. Persingkat.');
 
     if (errors.length > 0) {
-      rowErrors.push({ row: record.line, menuName: menuName.slice(0, 200), message: errors.join(' ').slice(0, 500) });
+      rowErrors.push({ row: line, menuName: menuName.slice(0, 200), message: errors.join(' ').slice(0, 500) });
     } else {
       rows.push(row);
     }
   }
-
-  if (rows.length + rowErrors.length === 0) {
-    return { ok: false, error: 'Berkas ini belum berisi menu. Isi baris di bawah contoh.' };
-  }
-  return { ok: true, rows, rowErrors, notes, skippedExamples };
+  return { ok: true, rows, rowErrors, notes: table.notes, skippedExamples: table.skippedExamples };
 }
 
 export function exportRowsToCsv(rows: ProductExportRow[]): string {
@@ -270,7 +310,7 @@ export const TEMPLATE_CSV = buildCsvText([
 ]);
 
 const rupiah = (value: number) => `Rp ${value.toLocaleString('id-ID', { maximumFractionDigits: 4 })}`;
-const isNetworkError = (error: unknown) => error instanceof ApiError && error.code === 'NETWORK_ERROR';
+export const isNetworkError = (error: unknown) => error instanceof ApiError && error.code === 'NETWORK_ERROR';
 
 type Busy = 'export' | 'preview' | 'import' | null;
 type ReadyFile = Extract<ParsedImportFile, { ok: true }>;
@@ -456,16 +496,7 @@ export function ProductCsvCard() {
             </div>
           )}
 
-          {preview.issues.length > 0 && (
-            <ul aria-label="Daftar masalah" className="mt-3 max-h-72 space-y-1 overflow-y-auto rounded-lg bg-soft p-2">
-              {preview.issues.map((issue, i) => (
-                <li key={`${issue.row}-${i}`} className="text-[13px] text-ink">
-                  <Badge tone={issue.level === 'ERROR' ? 'out' : 'low'}>{issue.level === 'ERROR' ? 'Salah' : 'Perhatikan'}</Badge>{' '}
-                  Baris {issue.row}, {issue.menuName || '(tanpa nama)'}: {issue.message}
-                </li>
-              ))}
-            </ul>
-          )}
+          <IssueList issues={preview.issues} />
 
           <div className="mt-3 flex flex-wrap gap-2">
             <Button className="h-11 text-[13px]" variant="dark" onClick={() => void save()} disabled={busy !== null || savableMenus === 0}>
@@ -518,7 +549,7 @@ function ImportResult({ result, onRecheck, onClose }: { result: ProductImportRes
         <ul aria-label="Baris tidak disimpan" className="mt-3 max-h-72 space-y-1 overflow-y-auto rounded-lg bg-soft p-2">
           {notSaved.map((issue, i) => (
             <li key={`${issue.row}-${i}`} className="text-[13px] text-out">
-              Baris {issue.row}, {issue.menuName || '(tanpa nama)'}: {issue.message}
+              {issueText(issue)}
             </li>
           ))}
         </ul>
@@ -553,6 +584,27 @@ function localPreview(rowErrors: ProductImportRowError[]): ProductImportResponse
     issues: rowErrors.map((error) => ({ ...error, level: 'ERROR' as const })),
     ingredientChanges: [],
   };
+}
+
+/** Teks satu masalah; pesan dari server sudah berawalan "Baris N, menu:", pesan dari peramban belum. */
+export function issueText(issue: { row: number; menuName: string; message: string }): string {
+  const prefix = `Baris ${issue.row}, ${issue.menuName || '(tanpa nama)'}: `;
+  return issue.message.startsWith(`Baris ${issue.row},`) ? issue.message : prefix + issue.message;
+}
+
+/** Daftar galat dan peringatan "Periksa dulu", dipakai kartu Expert dan Basic. */
+export function IssueList({ issues }: { issues: ProductImportIssue[] }) {
+  if (issues.length === 0) return null;
+  return (
+    <ul aria-label="Daftar masalah" className="mt-3 max-h-72 space-y-1 overflow-y-auto rounded-lg bg-soft p-2">
+      {issues.map((issue, i) => (
+        <li key={`${issue.row}-${i}`} className="text-[13px] text-ink">
+          <Badge tone={issue.level === 'ERROR' ? 'out' : 'low'}>{issue.level === 'ERROR' ? 'Salah' : 'Perhatikan'}</Badge>{' '}
+          {issueText(issue)}
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 export function issuesToCsv(issues: ProductImportIssue[]): string {

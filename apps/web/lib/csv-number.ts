@@ -79,6 +79,28 @@ export function parseCsvRupiah(raw: string): number {
   return amount;
 }
 
+/** Batas dan pesan per kolom bilangan bulat Basic (P-008a kriteria 2; sama dengan costPriceSchema/stockQtySchema). */
+const WHOLE_COLUMNS = {
+  HPP: { max: 1_000_000_000, message: 'HPP harus Rupiah bulat 0 sampai 1.000.000.000.' },
+  Stok: { max: 1_000_000, message: 'Stok harus bilangan bulat 0 sampai 1.000.000.' },
+} as const;
+
+/** HPP atau Stok: bulat >= 0 dengan aturan baca Rupiah bulat P-007a ("5.000" = 5000), tetapi 0 sah. */
+export function parseCsvWholeNumber(raw: string, column: keyof typeof WHOLE_COLUMNS): number {
+  const { max, message } = WHOLE_COLUMNS[column];
+  const value = column === 'HPP' ? raw.trim().replace(/^rp\s*/i, '') : raw.trim();
+  const parts = splitNumber(value);
+  if (!parts) {
+    throw new Error(message);
+  }
+  const whole = parts.ambiguous ? `${parts.whole}${parts.fraction}` : parts.whole;
+  const amount = Number(whole);
+  if ((!parts.ambiguous && /[^0]/.test(parts.fraction)) || !Number.isSafeInteger(amount) || amount > max) {
+    throw new Error(message);
+  }
+  return amount;
+}
+
 /** Takaran atau harga per satuan: desimal titik atau koma, maksimal 4 angka di belakang. */
 export function parseCsvDecimal(raw: string, options: { allowZero?: boolean } = {}): number {
   const value = raw.trim();

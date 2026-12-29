@@ -44,6 +44,7 @@ import { BluetoothPrinterCard } from '@/components/staff/bluetooth-printer-card'
 import { AccountPasswordCard } from '@/components/staff/account-password-card';
 import { AddBusinessCard } from '@/components/staff/add-business-card';
 import { ProductCsvCard } from '@/components/staff/product-csv-card';
+import { ProductCsvBasicCard } from '@/components/staff/product-csv-basic-card';
 import { hasFeature, useEntitlements } from '@/lib/entitlements';
 import { apiFetch, getApiErrorMessage } from '@/lib/api';
 import { formatDateTime, initials } from '@/lib/format';
@@ -233,6 +234,7 @@ export default function SettingsPage() {
   const auditEnabled = hasFeature(entitlements, 'audit');
   const backupEnabled = hasFeature(entitlements, 'backup');
   const inventoryEnabled = hasFeature(entitlements, 'inv');
+  const canManageProducts = Boolean(staff?.permissions.includes('manage_products'));
 
   const auditQuery = useQuery({
     queryKey: ['audit'],
@@ -1580,7 +1582,8 @@ export default function SettingsPage() {
                 </p>
               </div>
             )}
-            {inventoryEnabled && <ProductCsvCard />}
+            {/* Kartu CSV hanya untuk peran ber-manage_products; tunggu paket termuat agar Expert tidak sempat melihat kartu Basic. */}
+            {entitlements && canManageProducts && (inventoryEnabled ? <ProductCsvCard /> : <ProductCsvBasicCard />)}
             <div className="rounded-xl border border-line p-3.5 text-[10px] text-muted">
               <p>Data transaksi tersimpan di database.</p>
             </div>

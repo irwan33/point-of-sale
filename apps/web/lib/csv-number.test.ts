@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { formatCsvDecimal, formatCsvRupiah, parseCsvDecimal, parseCsvRupiah } from './csv-number';
+import { formatCsvDecimal, formatCsvRupiah, parseCsvDecimal, parseCsvRupiah, parseCsvWholeNumber } from './csv-number';
 
 // Tabel uji mengikuti kriteria P-007a (produk/spesifikasi/P-007a-baca-angka.md).
 describe('parseCsvRupiah', () => {
@@ -78,5 +78,41 @@ describe('penulis angka ekspor (P-007d)', () => {
   it('Rupiah bulat tanpa ribuan', () => {
     expect(formatCsvRupiah(1250000)).toBe('1250000');
     expect(parseCsvRupiah(formatCsvRupiah(1250000))).toBe(1250000);
+  });
+});
+
+// Tabel kriteria 2 P-008a (produk/spesifikasi/P-008a-periksa-dulu.md): HPP dan Stok Basic.
+describe('parseCsvWholeNumber', () => {
+  it.each([
+    ['5.000', 5000],
+    ['5000', 5000],
+    ['5,000', 5000],
+    ['0', 0],
+    ['1500', 1500],
+    ['1.000.000', 1000000],
+  ])('Stok %s terbaca %d', (value, expected) => {
+    expect(parseCsvWholeNumber(value, 'Stok')).toBe(expected);
+  });
+
+  it.each([
+    ['5.000', 5000],
+    ['5000', 5000],
+    ['Rp 5.000', 5000],
+    ['0', 0],
+    ['1000000000', 1000000000],
+  ])('HPP %s terbaca %d', (value, expected) => {
+    expect(parseCsvWholeNumber(value, 'HPP')).toBe(expected);
+  });
+
+  it.each(['12,5', '25rb', '1e3', '-1', '1 500', '', '1000001'])('Stok %j ditolak dengan pesan Stok', (value) => {
+    expect(() => parseCsvWholeNumber(value, 'Stok')).toThrow('Stok harus bilangan bulat 0 sampai 1.000.000.');
+  });
+
+  it.each(['12,5', '25rb', '1e3', '-1', '1 500', '', '1000000001'])('HPP %j ditolak dengan pesan HPP', (value) => {
+    expect(() => parseCsvWholeNumber(value, 'HPP')).toThrow('HPP harus Rupiah bulat 0 sampai 1.000.000.000.');
+  });
+
+  it('Harga jual "0" tetap galat', () => {
+    expect(() => parseCsvRupiah('0')).toThrow('Harga harus Rupiah bulat lebih dari 0');
   });
 });

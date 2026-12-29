@@ -96,7 +96,7 @@ describe('impor/ekspor CSV menu + resep (P-007b/c/d)', () => {
     await app.close();
   });
 
-  it('akses: tanpa masuk 401, Basic 402, kasir/dapur 403, manajer boleh; /products lain di Basic tetap 200', async () => {
+  it('akses: tanpa masuk 401, Basic memakai mode Basic (berkas Expert ditolak), kasir/dapur 403, manajer boleh', async () => {
     const expert = await tenantOnPlan(app, 'USAHA', tenantIds);
     const basic = await tenantOnPlan(app, 'BASIC', tenantIds);
     const payload = body([row(2, 'Teh', { category: 'Minum', price: 5000 })]);
@@ -109,10 +109,26 @@ describe('impor/ekspor CSV menu + resep (P-007b/c/d)', () => {
     for (const [method, url] of routes) {
       const anon = await app.inject({ method, url: `/api/v1${url}`, headers: { host: `${expert.slug}.localhost` }, payload: method === 'POST' ? payload : undefined });
       expect(anon.statusCode, `${url} tanpa masuk`).toBe(401);
+      // P-008: Basic tidak lagi 402; muatan Expert (ada kolom bahan) ditolak seluruhnya tanpa menulis.
       const res = await basic.call(method, url, method === 'POST' ? payload : undefined);
-      expect([res.status, res.error?.code], `${url} Basic`).toEqual([402, 'fitur_tidak_tersedia']);
+      if (method === 'POST') {
+        expect([res.status, res.error?.message], `${url} Basic`).toEqual([400, 'Berkas ini untuk paket Expert (ada kolom bahan). Unduh template Basic.']);
+      } else {
+        expect(res.status, `${url} Basic`).toBe(200);
+      }
     }
     expect((await basic.call('GET', '/products')).status).toBe(200);
+    expect(await prismaAdmin.product.count({ where: { storeId: basic.storeId } })).toBe(0);
+
+    // P-008a kriteria 7: Expert menolak berkas Basic (kolom HPP/Stok) tanpa menulis.
+    const basicPayload = {
+      rows: [{ row: 2, menuName: 'Teh', category: 'Minum', price: 5000, costPrice: 1500, stockQty: 10, description: null, status: null }],
+      rowErrors: [],
+    };
+    for (const url of ['/products/import/preview', '/products/import']) {
+      const res = await expert.call('POST', url, basicPayload);
+      expect([res.status, res.error?.message], `${url} Expert + berkas Basic`).toEqual([400, 'Berkas ini untuk paket Basic. Unduh template Expert.']);
+    }
 
     for (const role of ['CASHIER', 'KITCHEN'] as const) {
       await prismaAdmin.staff.update({ where: { id: expert.ownerId }, data: { role } });

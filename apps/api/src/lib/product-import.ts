@@ -1,8 +1,12 @@
 import { Prisma, createIngredientWithCost, writeIngredientCost } from '@pos/db';
 import {
   PRODUCT_CHANNELS,
+  type ProductBasicExportRow,
   type ProductChannel,
   type ProductExportRow,
+  type ProductImportBasicParsed,
+  type ProductImportBasicResult,
+  type ProductImportBasicRow,
   type ProductImportAction,
   type ProductImportIssue,
   type ProductImportRequest,
@@ -407,7 +411,7 @@ export async function checkProductImport(
 }
 
 /** Titik suntik galat untuk uji "gagal di tengah". shortcut: hanya dipakai tes, hapus bila ada cara suntik lain. */
-export const productImportHooks: { beforeStep: (step: 'recipe' | 'channels', menuName: string) => Promise<void> } = {
+export const productImportHooks: { beforeStep: (step: 'recipe' | 'channels' | 'basic', menuName: string) => Promise<void> } = {
   beforeStep: async () => {},
 };
 
@@ -673,3 +677,367 @@ export async function exportProducts(storeId: string): Promise<ProductExportRow[
   });
 }
 
+// ---------------------------------------------------------------------------
+// Basic (P-008): satu baris per menu, HPP manual dan stok jual, tanpa bahan/resep/kanal.
+
+type BasicStoredProduct = Prisma.ProductGetPayload<{
+  select: {
+    id: true;
+    name: true;
+    categoryId: true;
+    price: true;
+    costPrice: true;
+    stockQty: true;
+    description: true;
+    isActive: true;
+    updatedAt: true;
+  };
+}>;
+
+interface BasicMenuPlan {
+  key: string;
+  row: ProductImportBasicRow;
+  action: ProductImportAction;
+  existing: BasicStoredProduct | null;
+  categoryKey: string;
+  categoryId: string | null;
+  /** Nilai yang ditulis; null = tidak diubah (menu lama) atau kosong (menu baru). */
+  costPrice: number | null;
+  stockQty: number | null;
+}
+
+export interface ProductImportBasicPlan {
+  result: ProductImportBasicResult;
+  menus: BasicMenuPlan[];
+}
+
+const qty = (value: number | null) => (value === null ? 'kosong' : value.toLocaleString('id-ID'));
+
+/** Satu-satunya pemeriksa impor Basic: dipakai pratinjau dan simpan. Hanya membaca data outlet aktif. */
+export async function checkProductImportBasic(
+  store: { id: string; tenantId: string },
+  input: ProductImportBasicParsed,
+): Promise<ProductImportBasicPlan> {
+  const [products, categories, entitlements, activeProducts] = await Promise.all([
+    prisma.product.findMany({
+      where: { storeId: store.id },
+      select: {
+        id: true,
+        name: true,
+        categoryId: true,
+        price: true,
+        costPrice: true,
+        stockQty: true,
+        description: true,
+        isActive: true,
+        updatedAt: true,
+      },
+    }),
+    prisma.category.findMany({ where: { storeId: store.id }, select: { id: true, name: true } }),
+    getEntitlements(store.tenantId),
+    prisma.product.count({ where: { tenantId: store.tenantId, isActive: true } }),
+  ]);
+  const productsByKey = groupBy(products, (product) => normalizeName(product.name));
+  const categoriesByKey = groupBy(categories, (category) => normalizeName(category.name));
+
+  const issues: ProductImportIssue[] = [];
+  const badMenus = new Set<string>();
+  const error = (menuKey: string, row: number, menuName: string, message: string) => {
+    badMenus.add(menuKey);
+    issues.push({ row, menuName, level: 'ERROR', message: `Baris ${row}, ${menuName}: ${message}` });
+  };
+  const warn = (row: number, menuName: string, message: string) =>
+    issues.push({ row, menuName, level: 'WARNING', message: `Baris ${row}, ${menuName}: ${message}` });
+
+  const groups = groupBy(input.rows, (row) => normalizeName(row.menuName));
+  const orphanMenus: ProductImportBasicResult['menus'] = [];
+  for (const rowError of input.rowErrors) {
+    const key = normalizeName(rowError.menuName);
+    badMenus.add(key);
+    issues.push({ row: rowError.row, menuName: rowError.menuName, level: 'ERROR', message: rowError.message });
+    if (key && !groups.has(key)) {
+      const orphan = orphanMenus.find((menu) => normalizeName(menu.name) === key);
+      if (orphan) orphan.rows.push(rowError.row);
+      else orphanMenus.push({ name: rowError.menuName, action: 'SKIPPED', rows: [rowError.row], price: null, costPrice: null, stockQty: null });
+    }
+  }
+
+  const menus: BasicMenuPlan[] = [];
+  const resultMenus: ProductImportBasicResult['menus'] = [];
+  for (const [key, rows] of groups) {
+    if (rows.length > 1) {
+      const list = rows.map((r) => r.row).join(', ');
+      for (const r of rows) error(key, r.row, r.menuName, `Nama menu sama dengan baris lain (baris ${list}). Satu menu cukup satu baris.`);
+    }
+    // Baris kedua dst. hanya dilaporkan sebagai ganda; menu memakai baris pertama dan tetap dilewati.
+    const row = rows[0]!;
+    const { menuName: name, row: r } = row;
+    if (row.category === null) error(key, r, name, 'Kategori wajib diisi.');
+    else if (row.category.length > 40) error(key, r, name, 'Kategori maksimal 40 huruf.');
+    if (row.price === null) error(key, r, name, 'Harga jual wajib diisi.');
+
+    const stored = productsByKey.get(key) ?? [];
+    if (stored.length > 1) error(key, r, name, `Ada dua menu tersimpan bernama ${name}. Ubah salah satu di Produk.`);
+    const existing = stored[0] ?? null;
+
+    let stockQty = row.stockQty;
+    if (!existing) {
+      if (stockQty === null) error(key, r, name, 'Stok wajib diisi untuk menu baru.');
+      else if (stockQty < 0) error(key, r, name, 'Stok tidak boleh negatif.');
+    } else if (stockQty !== null && stockQty === existing.stockQty) {
+      stockQty = null; // sama dengan tersimpan (termasuk minus) = tidak berubah
+    } else if (stockQty !== null && stockQty < 0) {
+      error(key, r, name, 'Stok tidak boleh negatif.');
+    }
+    const costPrice = existing && row.costPrice === existing.costPrice ? null : row.costPrice;
+
+    const categoryKey = normalizeName(row.category ?? '');
+    menus.push({
+      key,
+      row,
+      action: 'SKIPPED',
+      existing,
+      categoryKey,
+      categoryId: categoriesByKey.get(categoryKey)?.[0]?.id ?? null,
+      costPrice,
+      stockQty,
+    });
+  }
+
+  let activeCount = activeProducts;
+  const limit = entitlements.limits.products;
+  for (const menu of menus) {
+    const { row, existing } = menu;
+    const view: ProductImportBasicResult['menus'][number] = {
+      name: row.menuName,
+      action: 'SKIPPED',
+      rows: (groups.get(menu.key) ?? []).map((r) => r.row),
+      price: null,
+      costPrice: null,
+      stockQty: null,
+    };
+    resultMenus.push(view);
+    if (badMenus.has(menu.key)) continue;
+    const price = row.price!;
+    const warnCost = () => {
+      if (menu.costPrice === 0) warn(row.row, row.menuName, 'HPP Rp 0: laba menu ini sama dengan harga jual.');
+      else if (menu.costPrice !== null && menu.costPrice > price) warn(row.row, row.menuName, 'HPP lebih besar dari harga jual, menu ini merugi.');
+    };
+
+    if (!existing) {
+      menu.action = 'NEW';
+      if (menu.costPrice === null) warn(row.row, row.menuName, 'HPP kosong: laba menu ini dihitung sama dengan harga jual (modal Rp 0).');
+      warnCost();
+      if (menu.stockQty === 0) warn(row.row, row.menuName, 'Stok 0: menu tampil habis di kasir.');
+      if (row.status === 'INACTIVE') warn(row.row, row.menuName, 'Menu baru disimpan berstatus Nonaktif.');
+    } else {
+      const storedPrice = Number(existing.price);
+      const changed =
+        existing.name !== row.menuName ||
+        existing.categoryId !== menu.categoryId ||
+        storedPrice !== price ||
+        menu.costPrice !== null ||
+        menu.stockQty !== null ||
+        (row.description !== null && row.description !== existing.description) ||
+        (row.status !== null && (row.status === 'ACTIVE') !== existing.isActive);
+      menu.action = changed ? 'UPDATE' : 'UNCHANGED';
+      if (storedPrice !== price) view.price = { old: storedPrice, new: price };
+      if (menu.costPrice !== null) {
+        view.costPrice = { old: existing.costPrice, new: menu.costPrice };
+        warnCost();
+      }
+      if (menu.stockQty !== null) {
+        view.stockQty = { old: existing.stockQty, new: menu.stockQty };
+        warn(row.row, row.menuName, `Stok akan diganti: ${qty(existing.stockQty)} menjadi ${qty(menu.stockQty)}.`);
+        if (input.fileLastModified !== null && input.fileLastModified < existing.updatedAt.getTime()) {
+          warn(row.row, row.menuName, 'Berkas disimpan sebelum menu ini terakhir berubah; stok mungkin sudah berubah karena penjualan.');
+        }
+      }
+      if (row.status === 'INACTIVE' && existing.isActive) warn(row.row, row.menuName, 'Menu akan dinonaktifkan.');
+    }
+    const activates = existing ? row.status === 'ACTIVE' && !existing.isActive : row.status !== 'INACTIVE';
+    if (activates && limit !== null) {
+      if (activeCount + 1 > limit) {
+        error(menu.key, row.row, row.menuName, `Menu aktif melewati batas paket (${limit} menu). Nonaktifkan menu lain atau naikkan paket.`);
+        menu.action = 'SKIPPED';
+      } else {
+        activeCount += 1;
+      }
+    }
+    view.action = menu.action;
+  }
+
+  const count = (action: ProductImportAction) => menus.filter((menu) => menu.action === action).length;
+  const saving = menus.filter((menu) => menu.action === 'NEW' || menu.action === 'UPDATE');
+  issues.sort((a, b) => a.row - b.row);
+  return {
+    menus,
+    result: {
+      summary: {
+        newMenus: count('NEW'),
+        updatedMenus: count('UPDATE'),
+        unchangedMenus: count('UNCHANGED'),
+        skippedMenus: count('SKIPPED') + orphanMenus.length,
+        stockChanges: saving.filter((menu) => menu.existing && menu.stockQty !== null).length,
+        hppChanges: saving.filter((menu) => menu.existing && menu.costPrice !== null).length,
+        newMenusOutOfStock: saving.filter((menu) => !menu.existing && menu.stockQty === 0).length,
+      },
+      menus: [...resultMenus, ...orphanMenus],
+      issues,
+    },
+  };
+}
+
+/** Menyimpan hasil pemeriksaan Basic: per menu satu transaksi (kategori baru + menu + audit menu). */
+export async function saveProductImportBasic(
+  store: { id: string; tenantId: string },
+  plan: ProductImportBasicPlan,
+  actor: AuditActor,
+  log: { error: (obj: unknown, msg: string) => void },
+): Promise<NonNullable<ProductImportBasicResult['saved']>> {
+  const failed: NonNullable<ProductImportBasicResult['saved']>['failed'] = [];
+  const categoryIds = new Map<string, string>();
+  let newMenus = 0;
+  let updatedMenus = 0;
+  let stockChanges = 0;
+
+  for (const menu of plan.menus) {
+    if (menu.action !== 'NEW' && menu.action !== 'UPDATE') continue;
+    const { row, existing } = menu;
+    try {
+      const outcome = await withTenantLimitLock(store.tenantId, async (tx) => {
+        let categoryId = menu.categoryId ?? categoryIds.get(menu.categoryKey) ?? null;
+        let createdCategory: string | null = null;
+        if (!categoryId) {
+          const found = await tx.category.findFirst({ where: { storeId: store.id, name: row.category! }, select: { id: true } });
+          categoryId = found?.id ?? (await tx.category.create({ data: { tenantId: store.tenantId, storeId: store.id, name: row.category! } })).id;
+          createdCategory = categoryId;
+        }
+
+        let productId: string;
+        let action: string;
+        let stock: { old: number | null; new: number } | null = null;
+        if (!existing) {
+          if (row.status !== 'INACTIVE') await assertUsageLimitTx(tx, store.tenantId, 'products', 1, 'create');
+          const taken = await tx.product.findFirst({ where: { storeId: store.id, name: row.menuName }, select: { id: true } });
+          if (taken) throw conflict(`Menu ${row.menuName} baru saja dibuat pengguna lain. Pilih berkas yang sama untuk diperiksa lagi.`);
+          productId = (
+            await tx.product.create({
+              data: {
+                tenantId: store.tenantId,
+                storeId: store.id,
+                categoryId,
+                name: row.menuName,
+                description: row.description ?? '',
+                price: row.price!,
+                isTracked: false,
+                costPrice: menu.costPrice,
+                stockQty: menu.stockQty,
+                isActive: row.status !== 'INACTIVE',
+                channels: {
+                  create: PRODUCT_CHANNELS.map((channel) => ({ tenantId: store.tenantId, channel, isPublished: true })),
+                },
+              },
+            })
+          ).id;
+          action = `Produk ${row.menuName} ditambahkan, stok awal ${qty(menu.stockQty)}`;
+        } else {
+          const current = await tx.product.findFirst({ where: { id: existing.id, storeId: store.id }, select: { isActive: true, stockQty: true } });
+          if (!current) throw conflict(`Menu ${existing.name} baru saja dihapus pengguna lain. Pilih berkas yang sama untuk diperiksa lagi.`);
+          if (row.status === 'ACTIVE' && !current.isActive) {
+            await assertUsageLimitTx(tx, store.tenantId, 'products', 1, 'reactivate');
+          }
+          productId = existing.id;
+          await tx.product.update({
+            where: { id: existing.id },
+            data: {
+              name: row.menuName,
+              categoryId,
+              price: row.price!,
+              ...(menu.costPrice !== null ? { costPrice: menu.costPrice } : {}),
+              ...(menu.stockQty !== null ? { stockQty: menu.stockQty } : {}),
+              ...(row.description !== null ? { description: row.description } : {}),
+              ...(row.status !== null ? { isActive: row.status === 'ACTIVE' } : {}),
+            },
+          });
+          // Stok lama dibaca di dalam transaksi: Basic tidak punya riwayat gerakan stok, audit ini satu-satunya jejak.
+          if (menu.stockQty !== null) stock = { old: current.stockQty, new: menu.stockQty };
+          action = stock
+            ? `Produk ${row.menuName} diubah, stok ${qty(stock.old)} menjadi ${qty(stock.new)}`
+            : `Produk ${row.menuName} diubah`;
+        }
+
+        await productImportHooks.beforeStep('basic', row.menuName);
+        await tx.auditLog.create({
+          data: {
+            tenantId: store.tenantId,
+            storeId: store.id,
+            actorStaffId: actor.id ?? null,
+            actorName: actor.name,
+            action,
+            entityType: 'product',
+            entityId: productId,
+            metadata: existing
+              ? { source: SOURCE, ...(stock ? { stockOld: stock.old, stockNew: stock.new } : {}) }
+              : { source: SOURCE, stockInitial: menu.stockQty },
+          },
+        });
+        return { createdCategory, stockChanged: stock !== null };
+      });
+
+      // Dicatat setelah commit agar ulangan transaksi (P2034) atau rollback tidak meninggalkan id palsu.
+      if (outcome.createdCategory) categoryIds.set(menu.categoryKey, outcome.createdCategory);
+      if (outcome.stockChanged) stockChanges += 1;
+      if (existing) updatedMenus += 1;
+      else newMenus += 1;
+    } catch (error) {
+      if (!(error instanceof AppError) && !(error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002')) {
+        log.error({ err: error }, 'impor menu Basic: gagal menyimpan menu');
+      }
+      failed.push({ menuName: row.menuName, rows: [row.row], message: failureMessage(error) });
+    }
+  }
+
+  if (newMenus + updatedMenus > 0) {
+    await writeAudit(
+      { ...actor, storeId: store.id },
+      `Impor menu CSV: ${newMenus} menu baru, ${updatedMenus} diubah, ${stockChanges} stok berubah`,
+      'product_import',
+      undefined,
+      {
+        newMenus,
+        updatedMenus,
+        stockChanges,
+        skipped: plan.result.summary.skippedMenus,
+        failed: failed.length,
+      },
+    );
+  }
+  return { menus: newMenus + updatedMenus, failed };
+}
+
+/** Semua menu outlet aktif (termasuk nonaktif), satu baris per menu, tanpa batas halaman. */
+export async function exportProductsBasic(storeId: string): Promise<ProductBasicExportRow[]> {
+  const products = await prisma.product.findMany({
+    where: { storeId },
+    orderBy: [{ name: 'asc' }, { id: 'asc' }],
+    select: {
+      name: true,
+      price: true,
+      costPrice: true,
+      stockQty: true,
+      description: true,
+      isActive: true,
+      category: { select: { name: true } },
+    },
+  });
+  return products.map((product) => ({
+    menuName: product.name,
+    category: product.category.name,
+    price: Number(product.price),
+    costPrice: product.costPrice,
+    stockQty: product.stockQty,
+    description: product.description,
+    isActive: product.isActive,
+  }));
+}

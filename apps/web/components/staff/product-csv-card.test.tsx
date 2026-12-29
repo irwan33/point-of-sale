@@ -16,6 +16,7 @@ vi.mock('@/lib/api', async () => {
 import {
   CSV_HEADERS,
   exportRowsToCsv,
+  issueText,
   ProductCsvCard,
   readImportFile,
   TEMPLATE_CSV,
@@ -293,5 +294,16 @@ describe('ProductCsvCard', () => {
       reader.readAsText(blobs[0]!);
     });
     expect(text).toContain("'=Kopi;Minuman;18000;Gula;1,1250;g;18,5;;Kasir|Web;Nonaktif\r\n");
+  });
+});
+
+describe('issueText', () => {
+  it('menulis awalan "Baris N, menu:" sekali, baik pesan server (sudah berawalan) maupun pesan peramban', () => {
+    expect(issueText({ row: 2, menuName: 'Kopi', message: 'Baris 2, Kopi: Stok akan diganti: 87 menjadi 80.' })).toBe(
+      'Baris 2, Kopi: Stok akan diganti: 87 menjadi 80.',
+    );
+    expect(issueText({ row: 5, menuName: '', message: 'Harga jual: Harga harus Rupiah bulat lebih dari 0.' })).toBe(
+      'Baris 5, (tanpa nama): Harga jual: Harga harus Rupiah bulat lebih dari 0.',
+    );
   });
 });
