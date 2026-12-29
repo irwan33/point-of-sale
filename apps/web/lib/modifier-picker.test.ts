@@ -37,6 +37,15 @@ describe('modifier-picker', () => {
     expect(extras.map((o) => o.name)).toEqual(['Upgrade saus']);
   });
 
+  it('Tambahan urut sortOrder lalu nama, apa pun urutan dari server', () => {
+    const extrasProduct = { price: 10000, modifierGroups: [], modifiers: [
+      { id: 'k', name: 'Ekstra kentang', price: 6000, groupId: null, sortOrder: 0 },
+      { id: 'b', name: 'Basreng', price: 5000, groupId: null, sortOrder: 0 },
+      { id: 'm', name: 'Ekstra saus madura', price: 3000, groupId: null, sortOrder: 0 },
+    ] };
+    expect(pickerSections(extrasProduct).extras.map((o) => o.name)).toEqual(['Basreng', 'Ekstra kentang', 'Ekstra saus madura']);
+  });
+
   it('pesan grup kurang memakai teks server', () => {
     expect(groupErrors(product, [])).toEqual(['Saus steak: pilih tepat 1', 'Sambal: pilih 1 sampai 2']);
     expect(groupErrors(product, ['bp', 'sp'])).toEqual([]);
