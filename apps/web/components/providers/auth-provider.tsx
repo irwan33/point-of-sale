@@ -1,5 +1,6 @@
 'use client';
 
+import { useQueryClient } from '@tanstack/react-query';
 import {
   createContext,
   useCallback,
@@ -25,6 +26,7 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const queryClient = useQueryClient();
   const [staff, setStaff] = useState<StaffDto | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -60,7 +62,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     void apiFetch('/auth/logout', { method: 'POST' }).catch(() => undefined);
     clearStoredToken();
     setStaff(null);
-  }, []);
+    // Data akun sebelumnya (produk, tambahan, paket) tidak boleh tersisa di cache untuk akun berikutnya.
+    queryClient.clear();
+  }, [queryClient]);
 
   const value = useMemo(
     () => ({ staff, loading, login, logout, refresh }),

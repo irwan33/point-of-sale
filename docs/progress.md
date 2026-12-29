@@ -1286,3 +1286,13 @@ Menjawab K1-K7 (catatan 07b423c); keputusan lengkap dan daftar endpoint terbatas
 - Gate: lint OK, typecheck OK, shared 131, ui 5, admin-web 10, web 190, api 413, build 6/6.
 - Deploy: backup `~/backups-pos/pos-20261229T080426Z-pre-deploy.sql.gz` (213.588 byte, 68 tabel), salinan versi lama `app-b2540bd-pre-aa0a6a8.tgz` (40.180.853 byte), paket 35.808.078 byte, restart 15:04 WIB, tanpa migrasi. Smoke 200: /, /masuk, /daftar, /admin/login, kopisore /login, /api/v1/public/store. Dua restart terkendali: admin 200 dalam 1-2 percobaan, 0 baris baru di stderr.log, tidak ada next-server yatim.
 - Menunggu pemilik: cek cPanel Resource Usage (faults NPROC/EP/PMEM) untuk penyebab kedua.
+
+## P-010b tahap 1 Kelola tambahan (modifier) di web (2026-12-29, branch feat/kelola-tambahan dari main)
+- Keputusan pemilik: tahap 1 tanpa grup dan tanpa efek bahan; grup wajib/maks menyusul bersama P-010a dan P-010c.
+- Web: tombol "Pilihan menu" di Produk & HPP (hanya paket dengan `mod` dan peran `manage_products`), `components/staff/modifier-manager.tsx`: daftar termasuk nonaktif, buat/ubah nama dan harga (pembaca Rupiah tegas: "12.500" = 12500, "7.5"/"-1" ditolak), nonaktifkan/aktifkan lagi, pasang ke produk (PUT hanya untuk produk yang berubah). Kunci cache memuat tenantId; `logout` kini mengosongkan cache React Query (temuan security).
+- API: harga tambahan wajib Rupiah bulat (`moneySchema.int`), nama kembar per outlet ditolak 409 "Nama tambahan sudah dipakai.", audit ubah menyebut nama/harga/status lama dan baru (metadata priceOld/priceNew).
+- Tes: api modifier-manage.test.ts 4 (harga bulat, 409, harga 7000->8000 pesanan lama 57000 baru 58000 + audit, aktif/nonaktif, Basic 402, kasir 403, lintas tenant GET/PATCH/DELETE 404 dan PUT produk 400); web modifier-manager 10, products-modifier-button 3, auth-provider 1.
+- Gate: lint OK, typecheck OK, shared 131, ui 5, admin-web 10, web 204, api 417, build 6/6.
+- Uji manual lokal (kopisore, pemilik): "7.5" ditolak dengan pesan; "Saus Mushroom" 7.000 tersimpan Rp7.000; dipasang ke Americano; dialog kasir menampilkan "Saus Mushroom +Rp7.000" bersama Extra shot. Data uji ini masih ada di DB lokal.
+- Sisa temuan security rendah (tidak diubah): GET /modifiers bisa dibaca kasir/dapur Expert outlet sendiri; audit PUT /products/:id/modifiers tanpa daftar lama/baru; kunci cache lama (produk, kategori, paket) tanpa tenantId, tertutup oleh clear saat logout.
+- Belum diuji manual: ubah harga, nonaktifkan, lepas dari produk, tampilan ponsel. Menunggu pemilik: commit/push, merge, deploy.

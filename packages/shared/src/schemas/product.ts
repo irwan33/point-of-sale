@@ -114,7 +114,7 @@ export const modifierEffectSchema = z
 
 export const createModifierSchema = z.object({
   name: z.string().trim().min(1, 'Nama modifier wajib diisi').max(60),
-  price: moneySchema.default(0),
+  price: moneySchema.int('Harga tambahan harus Rupiah bulat.').default(0),
   effects: z.array(modifierEffectSchema).max(50).default([]),
   isActive: z.boolean().default(true),
 });
@@ -122,7 +122,7 @@ export const createModifierSchema = z.object({
 export const updateModifierSchema = z
   .object({
     name: z.string().trim().min(1).max(60).optional(),
-    price: moneySchema.optional(),
+    price: moneySchema.int('Harga tambahan harus Rupiah bulat.').optional(),
     effects: z.array(modifierEffectSchema).max(50).optional(),
     isActive: z.boolean().optional(),
   })

@@ -9,7 +9,7 @@ import {
 
 import { actorFromUser } from '../../lib/actor';
 import { writeAudit } from '../../lib/audit';
-import { badRequest, notFound } from '../../lib/errors';
+import { badRequest, conflict, notFound } from '../../lib/errors';
 import { success } from '../../lib/http';
 import { prisma } from '../../lib/prisma';
 import { numberValue } from '../../lib/serialization';
@@ -75,6 +75,15 @@ async function validateEffectIngredients(
   if (count !== ingredientIds.length) {
     throw badRequest('Sebagian bahan untuk modifier tidak ditemukan.');
   }
+}
+
+/** Nama tambahan unik per outlet (schema @@unique([storeId, name])); pesan jelas sebelum basis data menolak. */
+async function assertNameFree(storeId: string, name: string, exceptId?: string): Promise<void> {
+  const taken = await prisma.modifier.findFirst({
+    where: { storeId, name, ...(exceptId ? { id: { not: exceptId } } : {}) },
+    select: { id: true },
+  });
+  if (taken) throw conflict('Nama tambahan sudah dipakai.');
 }
 
 export async function modifierRoutes(app: AppInstance): Promise<void> {
@@ -167,6 +176,7 @@ export async function modifierRoutes(app: AppInstance): Promise<void> {
     async (request) => {
       const store = await getStoreContext();
       await validateEffectIngredients(store.id, request.body.effects);
+      await assertNameFree(store.id, request.body.name);
 
       const modifier = await prisma.modifier.create({
         data: {
@@ -229,6 +239,10 @@ export async function modifierRoutes(app: AppInstance): Promise<void> {
         throw notFound('Modifier tidak ditemukan.');
       }
 
+      if (request.body.name !== undefined && request.body.name !== existing.name) {
+        await assertNameFree(store.id, request.body.name, existing.id);
+      }
+
       if (request.body.effects) {
         await validateEffectIngredients(store.id, request.body.effects);
       }
@@ -266,11 +280,19 @@ export async function modifierRoutes(app: AppInstance): Promise<void> {
         });
       });
 
+      const oldPrice = numberValue(existing.price);
+      const newPrice = numberValue(modifier.price);
+      const changes = [
+        existing.name !== modifier.name ? `nama ${existing.name} menjadi ${modifier.name}` : null,
+        oldPrice !== newPrice ? `harga ${oldPrice} menjadi ${newPrice}` : null,
+        existing.isActive !== modifier.isActive ? (modifier.isActive ? 'diaktifkan' : 'dinonaktifkan') : null,
+      ].filter(Boolean);
       await writeAudit(
         actorFromUser(request.user),
-        `Modifier ${modifier.name} diubah`,
+        `Modifier ${modifier.name} diubah${changes.length > 0 ? `: ${changes.join(', ')}` : ''}`,
         'modifier',
         modifier.id,
+        { nameOld: existing.name, nameNew: modifier.name, priceOld: oldPrice, priceNew: newPrice },
       );
 
       return success(serializeModifier(modifier));
