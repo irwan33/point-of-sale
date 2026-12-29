@@ -371,6 +371,14 @@ export function serializeOrderPublic(
   };
 }
 
+/** "2× Steak", ditambah catatan bila ada: "2× Steak (matang)". Dipakai KDS dan Beranda apa adanya. */
+function itemLine(item: { quantity: number; nameSnapshot: string; note: string | null }): string {
+  const base = `${item.quantity}× ${item.nameSnapshot}`;
+  if (!item.note) return base;
+  // Catatan bisa dari pelanggan QR: satu baris dan tanpa "×" supaya tidak bisa menyamar sebagai item lain di KDS.
+  return `${base} (${item.note.replace(/\s+/g, ' ').replaceAll('×', 'x')})`;
+}
+
 /** Item yang belum diantar: dibuat setelah pesanan terakhir kali Siap/Selesai; null bila belum pernah diantar. */
 function pendingItemSummary(order: OrderWithRelations): string | null {
   const served = order.statusHistory
@@ -379,7 +387,7 @@ function pendingItemSummary(order: OrderWithRelations): string | null {
   if (!served) return null;
   const pending = order.items.filter((item) => item.createdAt > served);
   return pending.length > 0
-    ? pending.map((item) => `${item.quantity}× ${item.nameSnapshot}`).join(', ')
+    ? pending.map(itemLine).join(', ')
     : null;
 }
 
@@ -402,7 +410,7 @@ export function serializeOrderSummary(order: OrderWithRelations) {
     paymentStatusLabel: PAYMENT_STATUS_LABELS[order.paymentStatus],
     paymentMethod: order.paymentMethod,
     paymentMethodLabel: order.paymentMethod ? PAYMENT_METHOD_LABELS[order.paymentMethod] : null,
-    itemSummary: order.items.map((item) => `${item.quantity}× ${item.nameSnapshot}`).join(', '),
+    itemSummary: order.items.map(itemLine).join(', '),
     pendingItemSummary: pendingItemSummary(order),
     itemCount: order.items.reduce((total, item) => total + item.quantity, 0),
     lineCount: order.items.length,

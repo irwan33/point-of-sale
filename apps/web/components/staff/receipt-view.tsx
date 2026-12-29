@@ -51,11 +51,14 @@ export function ReceiptView({ data }: { data: ReceiptResponse }) {
       <hr className="my-2 border-dashed border-[#bbb]" />
 
       {order.items.map((item) => (
-        <div key={item.id} className="flex justify-between gap-2">
-          <span>
-            {item.quantity}× {item.name}
-          </span>
-          <span>{formatIDR(item.lineTotal)}</span>
+        <div key={item.id}>
+          <div className="flex justify-between gap-2">
+            <span>
+              {item.quantity}× {item.name}
+            </span>
+            <span>{formatIDR(item.lineTotal)}</span>
+          </div>
+          {item.note && <div className="pl-3">Catatan: {item.note}</div>}
         </div>
       ))}
 
