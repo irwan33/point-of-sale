@@ -101,3 +101,21 @@ export function parseCsvDecimal(raw: string, options: { allowZero?: boolean } = 
   }
   return amount;
 }
+
+/**
+ * Penulis angka untuk ekspor (P-007d): desimal koma, tanpa ribuan, maks 4 desimal.
+ * Tepat 3 desimal diberi nol penutup ("1,1250") agar parseCsvDecimal tidak menganggapnya ambigu.
+ */
+export function formatCsvDecimal(value: number): string {
+  const [whole = '0', rawFraction = ''] = value.toFixed(4).split('.');
+  let fraction = rawFraction.replace(/0+$/, '');
+  if (fraction.length === 3) {
+    fraction += '0';
+  }
+  return fraction ? `${whole},${fraction}` : whole;
+}
+
+/** Rupiah bulat tanpa pemisah ribuan. */
+export function formatCsvRupiah(value: number): string {
+  return String(Math.round(value));
+}

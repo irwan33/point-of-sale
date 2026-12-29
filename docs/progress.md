@@ -1286,3 +1286,13 @@ Menjawab K1-K7 (catatan 07b423c); keputusan lengkap dan daftar endpoint terbatas
 - Tes: csv-number.test.ts (53), product-csv-card.test.tsx +2 (parseRecipe "0.5" = 0,5; "1.125" ditolak).
 - Gate: lint OK, typecheck OK, shared 131, ui 5, admin-web 10, web 245, api 413, build 6/6.
 - Menunggu pemilik: izin merge dan deploy. Berikutnya P-007b sampai d.
+
+## P-007b-d Impor/ekspor CSV Expert satu berkas (2026-12-29, branch feat/csv-impor-expert, dari fix/csv-baca-angka)
+- Spesifikasi `produk/spesifikasi/P-007*.md` + `P-007-kontrak-api.md`, keputusan pemilik: "Cara A" satu baris per bahan resep; simpan yang benar saja; bahan baru harga 0 boleh dengan peringatan (sel kosong = salah); centang "Perbarui harga bahan" untuk pemilik/manajer.
+- API: `POST /products/import/preview`, `POST /products/import`, `GET /products/export` (`modules/products/import-routes.ts`), pemeriksa tunggal `checkProductImport` + `saveProductImport` (transaksi per menu, kunci tenant, `lockIngredients` sebelum ubah harga), audit per menu/bahan + ringkasan. Gerbang: izin manage_products + manage_stock, fitur `hpp` dan `inv`.
+- Web: `lib/csv-file.ts` (deteksi pemisah, BOM, kutip; tulis titik koma + BOM; penjaga rumus `=+-@\t\r'`), `formatCsvDecimal/formatCsvRupiah`, kartu `product-csv-card.tsx` diganti (pratinjau, daftar masalah, unduh baris gagal).
+- Tes: api product-import.test.ts 11, web csv-file.test.ts + product-csv-card.test.tsx 16 + csv-number.
+- Gate (setelah perbaikan temuan security): lint OK, typecheck OK, shared 131, ui 5, admin-web 10, web 280, api 424, build 6/6. Kode tidak berubah sejak gate.
+- Uji manual lokal (kopisore, pemilik): ekspor 35 baris titik koma; template 4 baris; impor berkas ubahan -> pratinjau "1 menu baru, 2 menu diubah, 11 menu tidak berubah, 1 bahan baru", baris 37 harga "abc" ditolak; simpan 14 menu; DB: Americano 23000, takaran croissant 0,5000, Teh celup 500/pcs, TES Salah tidak ada; HPP croissant Rp3.750; audit "Impor menu CSV: 1 menu baru, 2 diubah, 1 bahan baru"; ekspor lalu impor ulang = 0 berubah. Kasir: ekspor 403.
+- Penyimpangan: galat validasi 400 (bukan 422); gerbang `inv` di rute, bukan FEATURE_ROUTES; harga bahan diperbarui sebelum menu disimpan.
+- Belum diuji: centang "Perbarui harga bahan", buka di Excel sungguhan, BOM berkas unduhan. Menunggu pemilik: merge fix/csv-baca-angka + feat/csv-impor-expert, deploy.

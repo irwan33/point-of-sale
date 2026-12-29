@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { parseCsvDecimal, parseCsvRupiah } from './csv-number';
+import { formatCsvDecimal, formatCsvRupiah, parseCsvDecimal, parseCsvRupiah } from './csv-number';
 
 // Tabel uji mengikuti kriteria P-007a (produk/spesifikasi/P-007a-baca-angka.md).
 describe('parseCsvRupiah', () => {
@@ -56,5 +56,27 @@ describe('parseCsvDecimal', () => {
   it('nol: ditolak bawaan, boleh bila allowZero', () => {
     expect(() => parseCsvDecimal('0')).toThrow();
     expect(parseCsvDecimal('0', { allowZero: true })).toBe(0);
+  });
+});
+
+describe('penulis angka ekspor (P-007d)', () => {
+  it.each([
+    [0.5, '0,5'],
+    [0.125, '0,1250'],
+    [1.125, '1,1250'],
+    [1000.123, '1000,1230'],
+    [12.3456, '12,3456'],
+    [18.5, '18,5'],
+    [0.0001, '0,0001'],
+    [1250000, '1250000'],
+    [0, '0'],
+  ])('%d ditulis %s dan terbaca kembali persis', (value, text) => {
+    expect(formatCsvDecimal(value)).toBe(text);
+    expect(parseCsvDecimal(text, { allowZero: true })).toBe(value);
+  });
+
+  it('Rupiah bulat tanpa ribuan', () => {
+    expect(formatCsvRupiah(1250000)).toBe('1250000');
+    expect(parseCsvRupiah(formatCsvRupiah(1250000))).toBe(1250000);
   });
 });

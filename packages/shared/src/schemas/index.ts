@@ -9,6 +9,7 @@ export * from './ingredient';
 export * from './order';
 export * from './period';
 export * from './product';
+export * from './product-import';
 export * from './purchases';
 export * from './report';
 export * from './response';
