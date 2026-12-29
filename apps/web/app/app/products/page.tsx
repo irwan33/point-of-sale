@@ -373,16 +373,23 @@ export default function ProductsPage() {
               <Tr key={product.id}>
                 <Td>
                   {canManageModifiers ? (
-                    <Link href={`/app/products/${product.id}`} className="font-bold text-ink underline-offset-2 hover:underline">
-                      {product.name}
+                    // Seluruh sel Produk (nama dan kategori) bisa diklik, bukan hanya teks nama.
+                    <Link href={`/app/products/${product.id}`} className="group block min-h-[44px] md:min-h-0">
+                      <b className="text-ink underline-offset-2 group-hover:underline">{product.name}</b>
+                      <div className="text-[10px] text-muted">
+                        {product.category.name}
+                        {!product.isTracked && !manualHpp ? ' · tidak dilacak stok' : ''}
+                      </div>
                     </Link>
                   ) : (
-                    <b>{product.name}</b>
+                    <>
+                      <b>{product.name}</b>
+                      <div className="text-[10px] text-muted">
+                        {product.category.name}
+                        {!product.isTracked && !manualHpp ? ' · tidak dilacak stok' : ''}
+                      </div>
+                    </>
                   )}
-                  <div className="text-[10px] text-muted">
-                    {product.category.name}
-                    {!product.isTracked && !manualHpp ? ' · tidak dilacak stok' : ''}
-                  </div>
                 </Td>
                 <Td align="right">{formatIDR(product.price)}</Td>
                 {manualHpp && <Td align="right">{product.stockQty ?? 0}</Td>}

@@ -79,22 +79,25 @@ afterEach(() => {
 describe('nama menu membuka Detail menu; tombol Pilihan menu sudah tidak ada', () => {
   it('Expert dengan manage_products: nama menu tautan ke /app/products/:id, tanpa tombol Pilihan menu', async () => {
     renderPage(true, ['manage_products']);
-    const link = await screen.findByRole('link', { name: 'Steak Ayam Original' });
+    const link = await screen.findByRole('link', { name: /Steak Ayam Original/ });
     expect(link).toHaveAttribute('href', '/app/products/p1');
+    // Area klik seluruh sel Produk: kategori ada di dalam tautan, harga tidak.
+    expect(link).toHaveTextContent(/Steak Ayam Original\s*Steak/);
+    expect(link).not.toHaveTextContent('Rp');
     expect(screen.queryByRole('button', { name: 'Pilihan menu' })).not.toBeInTheDocument();
   });
 
   it('Basic: nama menu bukan tautan dan tanpa tombol Pilihan menu', async () => {
     renderPage(false, ['manage_products']);
     expect(await screen.findByText('Steak Ayam Original')).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Steak Ayam Original' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Steak Ayam Original/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Pilihan menu' })).not.toBeInTheDocument();
   });
 
   it('peran tanpa manage_products: nama menu bukan tautan, tanpa tombol, tanpa memuat data pilihan', async () => {
     renderPage(true, ['create_order']);
     expect(await screen.findByText('Steak Ayam Original')).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Steak Ayam Original' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Steak Ayam Original/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Pilihan menu' })).not.toBeInTheDocument();
     expect(apiFetchResult).not.toHaveBeenCalled();
   });
