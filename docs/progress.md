@@ -1335,3 +1335,9 @@ Menjawab K1-K7 (catatan 07b423c); keputusan lengkap dan daftar endpoint terbatas
 - Uji manual lokal (kopisore, pemilik): "7.5" ditolak dengan pesan; "Saus Mushroom" 7.000 tersimpan Rp7.000; dipasang ke Americano; dialog kasir menampilkan "Saus Mushroom +Rp7.000" bersama Extra shot. Data uji ini masih ada di DB lokal.
 - Sisa temuan security rendah (tidak diubah): GET /modifiers bisa dibaca kasir/dapur Expert outlet sendiri; audit PUT /products/:id/modifiers tanpa daftar lama/baru; kunci cache lama (produk, kategori, paket) tanpa tenantId, tertutup oleh clear saat logout.
 - Belum diuji manual: ubah harga, nonaktifkan, lepas dari produk, tampilan ponsel. Menunggu pemilik: commit/push, merge, deploy.
+
+## 2026-12-29 — Merge ke main (395c366, d74e582, fcca852)
+- Digabung `--no-ff`: feat/csv-basic (memuat fix/csv-baca-angka 5cb6ea9 dan feat/csv-impor-expert 86109bf; P-008 917e065), feat/catatan-item (P-009 933227d), feat/kelola-tambahan (P-010b ec48806). Bentrok hanya di docs/progress.md (catatan kedua sisi dipertahankan).
+- Gate gabungan di main: lint OK, typecheck OK, shared 131, ui 5, admin-web 10, web 341, api 448, build 6/6.
+- APK: feat/catatan-item (98aad2c) digabung ke main APK (80c92b4); :shared:testAndroidHostTest 90/0, assembleDebug lulus; sudah di-push.
+- Belum dideploy. Menunggu pemilik: deploy web (tanpa migrasi baru), rilis APK versi baru.
