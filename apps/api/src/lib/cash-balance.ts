@@ -2,6 +2,7 @@ import type { TimezoneCode } from '@pos/shared';
 
 import { prisma } from './prisma';
 import { numberValue } from './serialization';
+import { sumHandovers } from './shipping';
 import { endOfLocalDateExclusive } from './time';
 
 function dateOnly(value: string): Date {
@@ -28,6 +29,7 @@ export async function computeSystemCash(input: {
     loans,
     loanPayments,
     otherIncomes,
+    handovers,
   ] = await Promise.all([
     prisma.payment.findMany({
       where: {
@@ -81,6 +83,7 @@ export async function computeSystemCash(input: {
       where: { voidedAt: null, date: dateFilter },
       _sum: { amount: true },
     }),
+    sumHandovers(input.storeId, { lte: input.date }),
   ]);
 
   const netPayments = payments.reduce(
@@ -110,6 +113,8 @@ export async function computeSystemCash(input: {
     numberValue(fixedAssets._sum.cost) +
     numberValue(loans._sum.principal) -
     loanPaymentCash +
-    numberValue(otherIncomes._sum.amount)
+    numberValue(otherIncomes._sum.amount) -
+    // Ongkir yang sudah diserahkan ke kurir keluar dari laci; bukan biaya.
+    handovers
   );
 }

@@ -44,6 +44,7 @@ import { auditReportRoutes } from './modules/reports/audit';
 import { financialReportRoutes } from './modules/reports/financial';
 import { reportRoutes } from './modules/reports/routes';
 import { serviceRequestRoutes } from './modules/service-requests/routes';
+import { shippingRoutes } from './modules/shipping/routes';
 import { staffRoutes } from './modules/staff/routes';
 import { storeRoutes } from './modules/store/routes';
 import { tableRoutes } from './modules/tables/routes';
@@ -58,6 +59,7 @@ export const FINANCE_DATE_PATHS = [
   '/fixed-assets',
   '/loans',
   '/cash-counts',
+  '/shipping-handovers',
 ];
 
 export const ORDER_MUTATION_PATHS = ['/orders', '/public/orders'];
@@ -67,7 +69,7 @@ async function recordDateForMutation(
   url: string,
   tenantId: string,
 ): Promise<string | null> {
-  const match = /\/(expenses|purchases|equity|fixed-assets|loans|cash-counts)\/([0-9a-f-]{36})/i.exec(
+  const match = /\/(expenses|purchases|equity|fixed-assets|loans|cash-counts|shipping-handovers)\/([0-9a-f-]{36})/i.exec(
     url,
   );
   if (!match) {
@@ -120,6 +122,13 @@ async function recordDateForMutation(
       return row?.disbursementDate.toISOString().slice(0, 10) ?? null;
     }
     return null;
+  }
+  if (module === 'shipping-handovers') {
+    const row = await prismaAdmin.shippingHandover.findFirst({
+      where: { id, tenantId },
+      select: { date: true },
+    });
+    return row?.date.toISOString().slice(0, 10) ?? null;
   }
   if (module === 'cash-counts') {
     const row = await prismaAdmin.cashCount.findFirst({
@@ -268,6 +277,7 @@ export async function registerRoutes(app: AppInstance): Promise<void> {
   await fixedAssetRoutes(app);
   await loanRoutes(app);
   await cashCountRoutes(app);
+  await shippingRoutes(app);
   await periodCloseRoutes(app);
   await channelRoutes(app);
   await auditRoutes(app);

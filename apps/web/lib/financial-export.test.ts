@@ -61,6 +61,7 @@ const report: FinancialReport = {
       longTerm: 900_000,
       unclassified: 0,
       interestPayable: 0,
+      shippingDeposit: 0,
       currentPortion: null,
       total: 1_020_000,
     },
@@ -77,6 +78,8 @@ const report: FinancialReport = {
   cashflow: {
     operating: {
       receipts: 303_000,
+      shippingReceived: 0,
+      shippingHandedOver: 0,
       supplierPayments: 80_000,
       rawMaterials: 0,
       salaries: 150_000,

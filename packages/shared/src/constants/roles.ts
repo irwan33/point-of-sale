@@ -79,6 +79,7 @@ export const STAFF_PERMISSIONS = {
     'manage_fixed_assets',
     'manage_loans',
     'manage_cash_counts',
+    'record_shipping_handover',
     'manage_period_close',
     'view_reports',
     'view_daily_closing',
@@ -103,6 +104,7 @@ export const STAFF_PERMISSIONS = {
     'manage_expenses',
     'manage_purchases',
     'manage_cash_counts',
+    'record_shipping_handover',
     'view_reports',
     'view_daily_closing',
     'toggle_outlet',
@@ -121,6 +123,7 @@ export const STAFF_PERMISSIONS = {
     'toggle_outlet',
     'cancel_order',
     'refund_order',
+    'record_shipping_handover',
   ],
   KITCHEN: ['advance_order'],
 } as const satisfies Record<StaffRole, readonly string[]>;

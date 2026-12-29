@@ -252,6 +252,12 @@ export function OrderDetailModal({
                 <span>Layanan & pajak</span>
                 <span>{formatIDR(order.serviceAmount + order.taxAmount)}</span>
               </div>
+              {order.shippingAmount > 0 && (
+                <div className="mt-1 flex justify-between text-[10px] text-muted">
+                  <span>Ongkir</span>
+                  <span>{formatIDR(order.shippingAmount)}</span>
+                </div>
+              )}
               {order.roundingAmount !== 0 && (
                 <div className="mt-1 flex justify-between text-[10px] text-muted">
                   <span>Pembulatan</span>

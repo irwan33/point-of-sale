@@ -367,6 +367,8 @@ export interface OrderDto {
   discountAmount: number;
   serviceAmount: number;
   taxAmount: number;
+  /** Ongkir titipan kurir (Delivery); bukan bagian layanan/pajak, sudah termasuk di total. */
+  shippingAmount: number;
   roundingAmount: number;
   hppAmount: number;
   total: number;
@@ -937,6 +939,8 @@ export interface FinancialBalanceSheet {
     longTerm: number;
     unclassified: number;
     interestPayable: number;
+    /** Titipan ongkir yang belum diserahkan ke kurir (P-011b). */
+    shippingDeposit: number;
     currentPortion: number | null;
     total: number;
   };
@@ -954,6 +958,9 @@ export interface FinancialBalanceSheet {
 export interface FinancialCashFlow {
   operating: {
     receipts: number;
+    /** Ongkir yang dibayar pelanggan: titipan kurir, bukan penjualan (P-011b). */
+    shippingReceived: number;
+    shippingHandedOver: number;
     supplierPayments: number;
     /** Biaya kategori BELANJA_BAHAN (BASIC). */
     rawMaterials: number;

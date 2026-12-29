@@ -14,6 +14,7 @@ import type { DailyClosing, StoreDto } from '@/lib/types';
 import { ClosingReceipt } from './closing-receipt';
 
 import { PeriodReports } from './period-reports';
+import { ShippingHandoverCard, ShippingReportSection } from './shipping';
 
 type Method = DailyClosing['methods'][number]['method'];
 
@@ -65,6 +66,7 @@ export default function ReportsPage() {
   // Kasir hanya melihat closing hariannya; laporan periode (HPP, waste, stok) untuk pemilik/manajer.
   const canViewPeriod = Boolean(staff?.permissions.includes('view_reports'));
   const canToggleOutlet = Boolean(staff?.permissions.includes('toggle_outlet'));
+  const canHandOverShipping = Boolean(staff?.permissions.includes('record_shipping_handover'));
   const [confirmClose, setConfirmClose] = useState(false);
   const today = new Date().toLocaleDateString('en-CA');
   const [date, setDate] = useState(today);
@@ -72,6 +74,7 @@ export default function ReportsPage() {
   const [opening, setOpening] = useState('');
   const [counted, setCounted] = useState('');
   const [showPeriod, setShowPeriod] = useState(false);
+  const [showShipping, setShowShipping] = useState(false);
   const [printedAt, setPrintedAt] = useState<Date | null>(null);
   const storeQuery = useQuery({
     queryKey: ['store'],
@@ -488,6 +491,30 @@ export default function ReportsPage() {
             document.body,
           )}
         </>
+      )}
+
+      {canHandOverShipping && (
+        <div className="print:hidden">
+          <ShippingHandoverCard />
+        </div>
+      )}
+
+      {canViewPeriod && (
+        <div className="print:hidden">
+          <button
+            type="button"
+            className={PILL}
+            aria-expanded={showShipping}
+            onClick={() => setShowShipping((value) => !value)}
+          >
+            {showShipping ? 'Sembunyikan laporan ongkir' : 'Laporan ongkir'}
+          </button>
+          {showShipping && (
+            <div className="mt-4">
+              <ShippingReportSection canVoid={canSave} />
+            </div>
+          )}
+        </div>
       )}
 
       {canViewPeriod && (

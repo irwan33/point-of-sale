@@ -261,6 +261,7 @@ export function serializeOrder(
     serviceAmount: numberValue(order.serviceAmount),
     taxAmount: numberValue(order.taxAmount),
     roundingAmount: numberValue(order.roundingAmount),
+    shippingAmount: numberValue(order.shippingAmount),
     hppAmount: numberValue(order.hppAmount),
     total: numberValue(order.total),
     status: order.status,

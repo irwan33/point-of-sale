@@ -103,3 +103,21 @@ describe('OrderDetailModal: pilihan per grup', () => {
     expect(await screen.findByText('Sambal: SP, P · Saus steak: Black pepper · Keju · matang')).toBeInTheDocument();
   });
 });
+
+describe('OrderDetailModal: ongkir (P-011a)', () => {
+  afterEach(() => {
+    cleanup();
+    apiFetch.mockReset();
+  });
+
+  it('Ongkir baris sendiri, tidak dijumlah ke Layanan & pajak; 0 disembunyikan', async () => {
+    renderModal(order({ serviceAmount: 2000, taxAmount: 4000, shippingAmount: 12000, total: 58000 }));
+    const row = (await screen.findByText('Ongkir')).parentElement!;
+    expect(row).toHaveTextContent(/Rp\s?12\.000/);
+    expect(screen.getByText('Layanan & pajak').parentElement).toHaveTextContent(/Rp\s?6\.000/);
+    cleanup();
+    renderModal(order({ shippingAmount: 0 }));
+    expect(await screen.findByText('Layanan & pajak')).toBeInTheDocument();
+    expect(screen.queryByText('Ongkir')).not.toBeInTheDocument();
+  });
+});

@@ -79,3 +79,20 @@ describe('ReceiptView: pilihan per grup', () => {
     expect(screen.getByText('+ Less sugar')).toBeInTheDocument();
   });
 });
+
+describe('ReceiptView: ongkir (P-011a)', () => {
+  it('ongkir > 0 tampil sebagai baris sendiri, terpisah dari layanan dan pajak', () => {
+    const withShipping = {
+      ...data,
+      order: { ...data.order, serviceAmount: 5000, taxAmount: 9000, shippingAmount: 12000, total: 206000 },
+    } as unknown as ReceiptResponse;
+    render(<ReceiptView data={withShipping} />);
+    expect(screen.getByText('Ongkir').parentElement).toHaveTextContent(/Ongkir\s*Rp\s?12\.000/);
+    expect(screen.getByText('Pajak').parentElement).toHaveTextContent(/^Pajak\s*Rp\s?9\.000$/);
+  });
+
+  it('ongkir 0 tidak menampilkan baris Ongkir', () => {
+    render(<ReceiptView data={{ ...data, order: { ...data.order, shippingAmount: 0 } } as ReceiptResponse} />);
+    expect(screen.queryByText('Ongkir')).not.toBeInTheDocument();
+  });
+});

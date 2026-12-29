@@ -171,6 +171,22 @@ describe('BASIC di dashboard: menu dan endpoint di luar paket tidak dipanggil', 
     expect(calledPaths().filter((path) => GATED.test(path))).toEqual([]);
   });
 
+  it('Arus Kas: titipan ongkir diterima dan serah ongkir ke kurir tampil sebagai baris terpisah (P-011b)', async () => {
+    mockApi(BASIC);
+    const operating = { ...report.cashflow.operating, shippingReceived: 12000, shippingHandedOver: 5000 };
+    apiFetch.mockImplementation((path: string) =>
+      path.startsWith('/reports/financial')
+        ? Promise.resolve({ ...report, cashflow: { ...report.cashflow, operating } })
+        : path === '/entitlements'
+          ? Promise.resolve(BASIC)
+          : Promise.resolve([]),
+    );
+    renderPage(<FinancePage />);
+    fireEvent.click(await screen.findByText('Arus Kas'));
+    expect((await screen.findByText('Titipan ongkir diterima')).closest('tr')).toHaveTextContent(/Rp\s?12\.000/);
+    expect(screen.getByText('Serah ongkir ke kurir').closest('tr')).toHaveTextContent(/\(Rp\s?5\.000\)/);
+  });
+
   it('Expert: Keuangan tetap punya Neraca dan semua sub-modul', async () => {
     mockApi(EXPERT);
     renderPage(<FinancePage />);

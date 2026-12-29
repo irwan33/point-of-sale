@@ -168,3 +168,23 @@ describe('Pesanan: ubah dan hapus item lewat popup', () => {
     expect(screen.getByRole('button', { name: 'Simpan' })).toBeDisabled();
   });
 });
+
+describe('Pesanan: ongkir (P-011a)', () => {
+  it('panel menampilkan Ongkir terpisah dari Layanan & pajak', async () => {
+    const order = { ...base, id: 'o5', orderNo: 'UJO-050', type: 'DELIVERY', typeLabel: 'Delivery', tableName: null };
+    apiFetch.mockImplementation((path: string) => {
+      if (path.startsWith('/orders?')) return Promise.resolve([order]);
+      return Promise.resolve({ ...detail(order), serviceAmount: 1000, taxAmount: 2000, shippingAmount: 12000 });
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <ToastProvider>
+          <OrdersPage />
+        </ToastProvider>
+      </QueryClientProvider>,
+    );
+    expect((await screen.findByText('Ongkir')).parentElement).toHaveTextContent(/Rp\s?12\.000/);
+    expect(screen.getByText('Layanan & pajak').parentElement).toHaveTextContent(/Rp\s?3\.000/);
+  });
+});

@@ -17,7 +17,8 @@ export function computeOrderTotals(input: OrderTotalsInput): OrderTotals {
     ? Math.round(fee.type === 'PERCENT' ? (netSubtotal * fee.value) / 100 : fee.value)
     : Math.round((netSubtotal * input.serviceRate) / 100);
   const taxAmount = Math.round(((netSubtotal + (fee ? 0 : serviceAmount)) * input.taxRate) / 100);
-  const beforeRounding = netSubtotal + serviceAmount + taxAmount;
+  // Ongkir titipan kurir: tidak kena diskon, layanan, atau pajak; ikut dibulatkan bersama total.
+  const beforeRounding = netSubtotal + serviceAmount + taxAmount + (input.shippingAmount ?? 0);
   const total = roundTo(beforeRounding, input.rounding);
   const roundingAmount = total - beforeRounding;
 

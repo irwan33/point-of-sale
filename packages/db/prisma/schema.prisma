@@ -27,6 +27,7 @@ enum OrderType {
   TAKEAWAY
   LANGSUNG
   ONLINE
+  DELIVERY
 }
 
 enum OnlinePlatform {
@@ -154,6 +155,7 @@ model Store {
   modifierGroups ModifierGroup[]
   tables         Table[]
   orders         Order[]
+  shippingHandovers ShippingHandover[]
   orderSequences OrderSequence[]
   channelSyncs   ChannelSync[]
   auditLogs      AuditLog[]
@@ -287,6 +289,8 @@ model Staff {
   loanPayments           LoanPayment[]
   cashCountsCreated      CashCount[] @relation("CashCountCreatedBy")
   cashCountsVoided       CashCount[] @relation("CashCountVoidedBy")
+  shippingHandoversCreated ShippingHandover[] @relation("ShippingHandoverCreatedBy")
+  shippingHandoversVoided  ShippingHandover[] @relation("ShippingHandoverVoidedBy")
   otherIncomesCreated    OtherIncome[] @relation("OtherIncomeCreatedBy")
   otherIncomesVoided     OtherIncome[] @relation("OtherIncomeVoidedBy")
   periodClosesClosed     PeriodClose[] @relation("PeriodCloseClosedBy")
@@ -590,6 +594,7 @@ model Order {
   serviceFeeValue Decimal?       @map("service_fee_value") @db.Decimal(14, 2)
   taxAmount       Decimal        @default(0) @map("tax_amount") @db.Decimal(14, 2)
   roundingAmount  Decimal        @default(0) @map("rounding_amount") @db.Decimal(14, 2)
+  shippingAmount  Decimal        @default(0) @map("shipping_amount") @db.Decimal(14, 2)
   hppAmount       Decimal        @default(0) @map("hpp_amount") @db.Decimal(14, 2)
   total           Decimal        @db.Decimal(14, 2)
   status          OrderStatus    @default(PENDING_CONFIRMATION)
@@ -1549,6 +1554,29 @@ model CashCount {
 
   @@index([tenantId, date])
   @@map("cash_counts")
+}
+
+// Serah ongkir (titipan kurir) per outlet: mengurangi kas sistem dan saldo titipan, bukan biaya.
+model ShippingHandover {
+  id          String    @id @default(uuid()) @db.Char(36)
+  tenantId    String    @map("tenant_id") @db.Char(36)
+  storeId     String    @map("store_id") @db.Char(36)
+  date        DateTime  @db.Date
+  amount      Decimal   @db.Decimal(14, 2)
+  note        String    @default("") @db.VarChar(120)
+  createdById String?   @map("created_by_id") @db.Char(36)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  voidedAt    DateTime? @map("voided_at") @db.DateTime(3)
+  voidedById  String?   @map("voided_by_id") @db.Char(36)
+  voidReason  String?   @map("void_reason") @db.VarChar(500)
+
+  store     Store  @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  createdBy Staff? @relation("ShippingHandoverCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  voidedBy  Staff? @relation("ShippingHandoverVoidedBy", fields: [voidedById], references: [id], onDelete: SetNull)
+
+  @@index([storeId, date])
+  @@index([tenantId])
+  @@map("shipping_handovers")
 }
 
 model OtherIncome {

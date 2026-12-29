@@ -1,4 +1,4 @@
-export const ORDER_TYPES = ['DINE_IN', 'TAKEAWAY', 'LANGSUNG', 'ONLINE'] as const;
+export const ORDER_TYPES = ['DINE_IN', 'TAKEAWAY', 'LANGSUNG', 'ONLINE', 'DELIVERY'] as const;
 
 export type OrderType = (typeof ORDER_TYPES)[number];
 
@@ -7,6 +7,7 @@ export const ORDER_TYPE_LABELS: Record<OrderType, string> = {
   TAKEAWAY: 'Takeaway',
   LANGSUNG: 'Langsung',
   ONLINE: 'Online Food',
+  DELIVERY: 'Delivery',
 };
 
 export const ONLINE_PLATFORMS = ['GOFOOD', 'GRABFOOD', 'SHOPEEFOOD'] as const;
