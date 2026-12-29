@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { IngredientDto, ProductDto } from '@/lib/types';
 
-import { templateRow } from './product-csv-card';
+import { parseRecipe, templateRow } from './product-csv-card';
 
 function product(overrides: Partial<ProductDto>): ProductDto {
   return {
@@ -43,5 +43,18 @@ describe('templateRow', () => {
     const ingredients = [{ name: 'Biji kopi' }] as IngredientDto[];
     expect(templateRow([], ingredients)).toEqual(['Contoh Produk', 'Deskripsi produk', 'Menu', '25000', '', 'true', 'POS|QR|WEB', 'Biji kopi=1', '', '', '', '']);
     expect(templateRow([], []).slice(5, 8)).toEqual(['false', 'POS|QR|WEB', '']);
+  });
+});
+
+describe('parseRecipe (kartu lama, P-007a kriteria 7)', () => {
+  const ingredients = new Map([['gula', { id: 'g1', name: 'Gula' } as IngredientDto]]);
+
+  it('takaran "0.5" hasil ekspor terbaca 0,5, bukan 5', () => {
+    expect(parseRecipe('Gula=0.5', ingredients)).toEqual([{ ingredientId: 'g1', quantity: 0.5 }]);
+    expect(parseRecipe('Gula=0,5', ingredients)).toEqual([{ ingredientId: 'g1', quantity: 0.5 }]);
+  });
+
+  it('takaran ambigu "1.125" ditolak, tidak disimpan 1125', () => {
+    expect(() => parseRecipe('Gula=1.125', ingredients)).toThrow('Takaran Gula: Angka "1.125" bisa berarti dua hal. Tulis 1125 atau 1,125.');
   });
 });

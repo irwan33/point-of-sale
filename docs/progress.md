@@ -1278,3 +1278,11 @@ Menjawab K1-K7 (catatan 07b423c); keputusan lengkap dan daftar endpoint terbatas
 - Backup DB `~/backups-pos/pos-20261228T170017Z-pre-deploy.sql.gz` (171.153 byte, 68 tabel). Salinan versi lama untuk rollback `~/backups-pos/app-e9004dc-pre-b2540bd.tgz` (40.081.404 byte). Ekstrak dan restart 00:00 WIB.
 - Smoke baca-saja, semua 200: /, /masuk, /daftar, /admin/login, kopisore /login, /api/v1/public/store. HTML landing: "Minta demo" 0, "Kata pemilik usaha" 0, NOMOR_TELEPON 0, wa.me 0. Chunk /masuk memuat `from-[#3f3496]` (1 chunk). Chunk kasir page-e568dc4db0871377.js: "Diskon %" 0, "Diskon persen" 1. Tidak ada transaksi dibuat.
 - Menunggu pemilik: placeholder EMAIL_ANDA di footer (3 kemunculan di HTML landing), 4 temuan security diskon/pembayaran di atas, nomor WhatsApp asli, 3 testimoni asli.
+
+## P-007a Pembacaan angka CSV produk (2026-12-29, branch fix/csv-baca-angka)
+- Masalah: `parseNumber` di kartu CSV membuang semua titik, jadi takaran "0.5" hasil ekspor terbaca 5, "0.02" jadi 2, "25000.00" jadi 2.500.000; impor ulang melipatgandakan resep tanpa galat. Spesifikasi: `produk/spesifikasi/P-007a-baca-angka.md` (lokal).
+- Perubahan: `apps/web/lib/csv-number.ts` baru, `parseCsvRupiah` (Rupiah bulat > 0; "Rp 25.000", "25,000", "25.000,00" = 25000; pecahan bukan nol ditolak) dan `parseCsvDecimal` (titik atau koma desimal, maks 4 angka; satu tanda + tepat 3 digit seperti "1.500" ditolak sebagai ambigu dengan pesan "Tulis 1500 atau 1,5"; huruf, minus, spasi, di atas batas API ditolak). Kartu lama memakai keduanya untuk harga dan takaran resep; `parseNumber` dihapus.
+- Perubahan perilaku disengaja: "25,000" di kolom harga dulu 25, sekarang 25000; takaran "1.125" dari ekspor lama ditolak sebagai ambigu (ekspor format baru di P-007d).
+- Tes: csv-number.test.ts (53), product-csv-card.test.tsx +2 (parseRecipe "0.5" = 0,5; "1.125" ditolak).
+- Gate: lint OK, typecheck OK, shared 131, ui 5, admin-web 10, web 245, api 413, build 6/6.
+- Menunggu pemilik: izin merge dan deploy. Berikutnya P-007b sampai d.

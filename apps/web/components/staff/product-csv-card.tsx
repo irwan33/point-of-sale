@@ -6,6 +6,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 
 import { apiFetch, apiFetchResult, getApiErrorMessage } from '@/lib/api';
+import { parseCsvDecimal, parseCsvRupiah } from '@/lib/csv-number';
 import type { CategoryDto, IngredientDto, ProductDto } from '@/lib/types';
 
 const HEADERS = [
@@ -172,17 +173,6 @@ function normalizeHeader(value: string): string {
     .replace(/\s+/g, '_');
 }
 
-function parseNumber(value: string): number {
-  const cleaned = value.replace(/[^\d,.-]/g, '');
-  if (!cleaned) {
-    return Number.NaN;
-  }
-
-  const normalized = cleaned.replace(/\./g, '').replace(',', '.');
-  const parsed = Number(normalized);
-  return Number.isFinite(parsed) ? parsed : Number.NaN;
-}
-
 function parseBoolean(value: string): boolean {
   const normalized = value.trim().toLowerCase();
   if (['false', '0', 'no', 'tidak'].includes(normalized)) {
@@ -211,7 +201,7 @@ function parseChannels(value: string): ProductChannel[] {
   return raw as ProductChannel[];
 }
 
-function parseRecipe(
+export function parseRecipe(
   value: string,
   ingredients: Map<string, IngredientDto>,
 ): Array<{ ingredientId: string; quantity: number }> {
@@ -233,10 +223,15 @@ function parseRecipe(
     }
 
     const name = row.slice(0, separator).trim();
-    const quantity = parseNumber(row.slice(separator + 1));
-
-    if (!name || !(quantity > 0)) {
+    if (!name) {
       throw new Error(`Resep tidak valid: "${row}".`);
+    }
+
+    let quantity: number;
+    try {
+      quantity = parseCsvDecimal(row.slice(separator + 1));
+    } catch (error) {
+      throw new Error(`Takaran ${name}: ${(error as Error).message}`);
     }
 
     const ingredient = ingredients.get(name.toLowerCase());
@@ -370,10 +365,7 @@ export function ProductCsvCard() {
             throw new Error('Kolom category wajib diisi.');
           }
 
-          const price = parseNumber(get(row, 'price'));
-          if (!(price > 0)) {
-            throw new Error('Harga harus berupa angka lebih dari 0.');
-          }
+          const price = parseCsvRupiah(get(row, 'price'));
 
           const isTracked = parseBoolean(get(row, 'is_tracked'));
           const channels = parseChannels(get(row, 'channels'));
