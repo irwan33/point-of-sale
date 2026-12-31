@@ -31,25 +31,23 @@ function renderLogin(centralLoginHref: string | null = HREF) {
 }
 
 describe('halaman login tenant', () => {
-  it('menampilkan tautan masuk email pemilik/manajer di samping PIN', async () => {
+  it('menampilkan tautan masuk email di samping PIN', async () => {
     renderLogin();
     await screen.findByText('Owner Satu');
-    const link = screen.getByRole('link', { name: /masuk dengan email/ });
+    const link = screen.getByRole('link', { name: /masuk dengan email/i });
     expect(link.getAttribute('href')).toBe(HREF);
   });
 
   it('tetap menampilkan tautan email untuk OWNER yang dipilih', async () => {
     renderLogin();
     await userEvent.click(await screen.findByText('Owner Satu'));
-    expect(screen.getByRole('link', { name: /masuk dengan email/ })).toBeTruthy();
-    expect(screen.queryByTestId('pin-only-message')).toBeNull();
+    expect(screen.getByRole('link', { name: /masuk dengan email/i })).toBeTruthy();
   });
 
-  it.each(['Kasir Satu', 'Dapur Satu'])('menampilkan pesan PIN untuk %s tanpa tautan email', async (name) => {
+  it.each(['Kasir Satu', 'Dapur Satu'])('menampilkan tautan email juga untuk %s', async (name) => {
     renderLogin();
     await userEvent.click(await screen.findByText(name));
-    expect(screen.getByTestId('pin-only-message').textContent).toContain('masuk dengan PIN');
-    expect(screen.queryByRole('link', { name: /masuk dengan email/ })).toBeNull();
+    expect(screen.getByRole('link', { name: /masuk dengan email/i }).getAttribute('href')).toBe(HREF);
   });
 
   it('tidak menampilkan tautan email tanpa tenant', async () => {

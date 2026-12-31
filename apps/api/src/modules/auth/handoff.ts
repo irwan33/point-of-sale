@@ -68,9 +68,6 @@ export async function handoffRoutes(app: AppInstance): Promise<void> {
         if (staff.tenant.status === 'SUSPENDED' || staff.tenant.status === 'TERMINATED') {
           return { error: 'TENANT_INACTIVE' } as const;
         }
-        if (staff.role !== 'OWNER' && staff.role !== 'MANAGER') {
-          return { error: 'ROLE_DENIED' } as const;
-        }
         const link = await tx.staffIdentity.findFirst({
           where: {
             identityId: handoff.identityId,

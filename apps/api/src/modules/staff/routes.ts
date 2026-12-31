@@ -1,5 +1,6 @@
 import {
   changePinSchema,
+  addStaffEmailSchema,
   createStaffSchema,
   setStaffStatusSchema,
   staffIdParamSchema,
@@ -121,8 +122,10 @@ export async function staffRoutes(app: AppInstance): Promise<void> {
     async (request) => {
       const store = await getStoreContext();
       const email = request.body.email;
-      // Akun MANAGER dengan email hanya dibuat oleh OWNER.
-      if (email && request.user.role !== 'OWNER') throw forbidden('Hanya pemilik yang dapat membuat akun manajer dengan email.');
+      // Email untuk manajer hanya oleh pemilik; untuk kasir dan dapur oleh pemilik atau manajer (izin manage_staff).
+      if (email && request.body.role === 'MANAGER' && request.user.role !== 'OWNER') {
+        throw forbidden('Hanya pemilik yang dapat membuat akun manajer dengan email.');
+      }
       const pinHash = await hashPin(request.body.pin);
       const staff = await withTenantLimitLock(store.tenantId, async (tx) => {
         await assertUsageLimitTx(tx, store.tenantId, 'staff', 1, 'create');
@@ -143,7 +146,7 @@ export async function staffRoutes(app: AppInstance): Promise<void> {
       });
       if (email) {
         const tenant = await prismaAdmin.tenant.findUniqueOrThrow({ where: { id: store.tenantId }, select: { name: true } });
-        await sendAccountAccessNotice({ email, tenantName: tenant.name, role: 'MANAGER' });
+        await sendAccountAccessNotice({ email, tenantName: tenant.name, role: request.body.role });
       }
 
       await writeAudit(
@@ -154,6 +157,39 @@ export async function staffRoutes(app: AppInstance): Promise<void> {
       );
 
       return success(serializeStaff(staff));
+    },
+  );
+
+  app.post(
+    '/staff/:id/email',
+    {
+      preHandler: [app.requirePermission('manage_staff')],
+      schema: {
+        tags: ['Staff'],
+        summary: 'Tautkan email login ke staf; staf mengatur password sendiri lewat kode',
+        security: [{ bearerAuth: [] }],
+        params: staffIdParamSchema,
+        body: addStaffEmailSchema,
+      },
+    },
+    async (request) => {
+      const store = await getStoreContext();
+      const target = await prisma.staff.findFirst({ where: { id: request.params.id, storeId: store.id } });
+      if (!target) throw notFound('Staf tidak ditemukan.');
+      if (target.role === 'OWNER' || (target.role === 'MANAGER' && request.user.role !== 'OWNER')) {
+        throw forbidden('Email login staf ini hanya dapat diatur oleh pemilik.');
+      }
+      const { email } = request.body;
+      await prismaAdmin.$transaction(async (tx) => {
+        if (await tx.staffIdentity.findFirst({ where: { staffId: target.id } })) {
+          throw conflict('Staf ini sudah punya email login.');
+        }
+        await linkStaffEmail(tx, { tenantId: store.tenantId, staffId: target.id, email, name: target.name });
+      });
+      const tenant = await prismaAdmin.tenant.findUniqueOrThrow({ where: { id: store.tenantId }, select: { name: true } });
+      await sendAccountAccessNotice({ email, tenantName: tenant.name, role: target.role });
+      await writeAudit(actorFromUser(request.user), `Email login staf ${target.name} ditambahkan`, 'staff', target.id);
+      return success({ linked: true });
     },
   );
 

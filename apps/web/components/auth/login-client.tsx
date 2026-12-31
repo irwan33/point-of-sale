@@ -181,17 +181,9 @@ export function LoginClient({ centralLoginHref }: { centralLoginHref: string | n
 
         {centralLoginHref && (
           <div className="mt-6 border-t border-line pt-5 text-center" data-testid="central-login">
-            {selectedStaff && (selectedStaff.role === 'CASHIER' || selectedStaff.role === 'KITCHEN') ? (
-              <p className="text-[12px] text-muted" data-testid="pin-only-message">
-                Kasir dan staf dapur masuk dengan PIN. Masuk dengan email hanya untuk pemilik dan manajer.
-              </p>
-            ) : (
-              <>
-                <a href={centralLoginHref} className="text-[12px] font-semibold text-ink underline">
-                  Pemilik atau manajer: masuk dengan email
-                </a>
-              </>
-            )}
+            <a href={centralLoginHref} className="text-[12px] font-semibold text-ink underline">
+              Masuk dengan email
+            </a>
           </div>
         )}
       </div>

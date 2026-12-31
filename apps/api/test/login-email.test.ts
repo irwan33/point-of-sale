@@ -50,7 +50,7 @@ describe('login email + password + kode, atur password, pemilih usaha, MANAGER',
     });
   }
 
-  async function staffIn(slug: string, role: 'OWNER' | 'MANAGER' = 'MANAGER') {
+  async function staffIn(slug: string, role: 'OWNER' | 'MANAGER' | 'CASHIER' = 'MANAGER') {
     const tenant = await prismaAdmin.tenant.findUniqueOrThrow({ where: { slug }, include: { stores: true } });
     return prismaAdmin.staff.create({
       data: {
@@ -237,13 +237,77 @@ describe('login email + password + kode, atur password, pemilih usaha, MANAGER',
       expect(list.json().data.tenants).toEqual([expect.objectContaining({ slug: 'kopisore', roles: [{ staffId: manager.id, role: 'MANAGER' }] })]);
     });
 
-    it('MANAGER tidak boleh membuat manajer dengan email; email untuk KASIR ditolak', async () => {
+    it('MANAGER tidak punya izin kelola staf (belum ada keputusan memberi izin); email untuk OWNER ditolak', async () => {
       const managerActor = await staffIn('kopisore', 'MANAGER');
       const email = `${PREFIX}x-${randomUUID().slice(0, 6)}@example.com`;
       expect((await createStaff(managerActor, { role: 'MANAGER', email })).statusCode).toBe(403);
+      expect((await createStaff(managerActor, { role: 'CASHIER', email })).statusCode).toBe(403);
       const owner = await staffIn('kopisore', 'OWNER');
-      expect((await createStaff(owner, { role: 'CASHIER', email })).statusCode).toBe(400);
+      expect((await createStaff(owner, { role: 'OWNER', email })).statusCode).toBe(400);
       expect(await prismaAdmin.accountIdentity.count({ where: { email } })).toBe(0);
+    });
+
+    it.each(['CASHIER', 'KITCHEN'] as const)('OWNER membuat %s dengan email -> atur password lewat kode -> login -> pemilih usaha -> PIN -> handoff', async (role) => {
+      {
+        const actor = await staffIn('kopisore', 'OWNER');
+        const email = `${PREFIX}${role.toLowerCase()}-${randomUUID().slice(0, 6)}@example.com`;
+        const created = await createStaff(actor, { role, email });
+        expect(created.statusCode, JSON.stringify(created.json())).toBe(200);
+        const member = created.json().data as { id: string };
+        expect(messagesTo(email).at(-1)!.text).toContain('/lupa-password');
+        const forgot = await central('/api/v1/auth/password/forgot', { email });
+        const reset = await central('/api/v1/auth/password/reset', { email, code: lastCode(email), password: PASSWORD }, cookieJar(forgot));
+        expect(reset.statusCode).toBe(200);
+        const login = await central('/api/v1/auth/login', { email, password: PASSWORD });
+        const verify = await central('/api/v1/auth/login/verify', { email, code: lastCode(email) }, cookieJar(login));
+        const cookie = cookieJar(login, verify);
+        const list = await app.inject({ method: 'GET', url: '/api/v1/auth/tenants', headers: { host: 'localhost', cookie } });
+        expect(list.json().data.tenants).toEqual([expect.objectContaining({ slug: 'kopisore', roles: [{ staffId: member.id, role }] })]);
+        // PIN tetap diminta: PIN salah ditolak, PIN benar menghasilkan handoff.
+        expect((await central('/api/v1/auth/select-tenant', { tenant: 'kopisore', staffId: member.id, pin: '0000' }, cookie)).statusCode).toBe(401);
+        const selected = await central('/api/v1/auth/select-tenant', { tenant: 'kopisore', staffId: member.id, pin: '7395' }, cookie);
+        expect(selected.statusCode).toBe(200);
+      }
+    });
+
+    it('staf nonaktif tidak muncul di pemilih usaha', async () => {
+      const owner = await staffIn('kopisore', 'OWNER');
+      const email = `${PREFIX}off-${randomUUID().slice(0, 6)}@example.com`;
+      const member = (await createStaff(owner, { role: 'CASHIER', email })).json().data as { id: string };
+      await prismaAdmin.accountIdentity.update({ where: { email }, data: { emailVerified: true, passwordHash: await hashPassword(PASSWORD) } });
+      await prismaAdmin.staff.update({ where: { id: member.id }, data: { isActive: false } });
+      const login = await central('/api/v1/auth/login', { email, password: PASSWORD });
+      const verify = await central('/api/v1/auth/login/verify', { email, code: lastCode(email) }, cookieJar(login));
+      const list = await app.inject({ method: 'GET', url: '/api/v1/auth/tenants', headers: { host: 'localhost', cookie: cookieJar(login, verify) } });
+      expect(list.json().data.tenants).toEqual([]);
+    });
+
+    describe('menambah email ke staf yang sudah ada', () => {
+      const addEmail = (actor: Awaited<ReturnType<typeof staffIn>>, id: string, email: string) =>
+        app.inject({ method: 'POST', url: `/api/v1/staff/${id}/email`, headers: { host: 'kopisore.localhost', authorization: bearer(actor) }, payload: { email } });
+
+      it('OWNER menautkan email ke kasir; MANAGER dan kasir tidak bisa', async () => {
+        const manager = await staffIn('kopisore', 'MANAGER');
+        const cashier = await staffIn('kopisore', 'CASHIER');
+        const email = `${PREFIX}tambah-${randomUUID().slice(0, 6)}@example.com`;
+        expect((await addEmail(cashier, cashier.id, email)).statusCode).toBe(403);
+        expect((await addEmail(manager, cashier.id, email)).statusCode).toBe(403);
+        const owner = await staffIn('kopisore', 'OWNER');
+        expect((await addEmail(owner, cashier.id, email)).statusCode).toBe(200);
+        expect(messagesTo(email).at(-1)!.text).toContain('/lupa-password');
+        expect(await prismaAdmin.staffIdentity.count({ where: { staffId: cashier.id } })).toBe(1);
+        // Sudah punya email: tidak diganti diam-diam.
+        expect((await addEmail(owner, cashier.id, `${PREFIX}lain-${randomUUID().slice(0, 6)}@example.com`)).statusCode).toBe(409);
+      });
+
+      it('pemilik tidak bisa diberi email lewat jalur ini; staf yang tidak ada = 404', async () => {
+        const owner = await staffIn('kopisore', 'OWNER');
+        const target = await staffIn('kopisore', 'MANAGER');
+        const email = `${PREFIX}mgr-${randomUUID().slice(0, 6)}@example.com`;
+        expect((await addEmail(owner, target.id, email)).statusCode).toBe(200);
+        expect((await addEmail(owner, owner.id, `${PREFIX}own-${randomUUID().slice(0, 6)}@example.com`)).statusCode).toBe(403);
+        expect((await addEmail(owner, randomUUID(), `${PREFIX}x-${randomUUID().slice(0, 6)}@example.com`)).statusCode).toBe(404);
+      });
     });
   });
 });
