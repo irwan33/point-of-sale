@@ -154,14 +154,14 @@ describe('Produk & HPP (Basic): QTY, edit, hapus', () => {
     });
   });
 
-  it('Hapus meminta konfirmasi lalu DELETE; produk nonaktif tidak tampil', async () => {
+  it('Nonaktifkan meminta konfirmasi lalu DELETE; produk nonaktif tidak tampil', async () => {
     mockApi([product(), product({ id: 'p2', name: 'Lama', isActive: false })]);
     const user = userEvent.setup();
     renderPage();
 
-    await user.click(await screen.findByRole('button', { name: 'Hapus Kopi' }));
+    await user.click(await screen.findByRole('button', { name: 'Nonaktifkan Kopi' }));
     expect(screen.queryByText('Lama')).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Hapus produk' }));
+    await user.click(screen.getByRole('button', { name: 'Nonaktifkan produk' }));
     await waitFor(() => expect(apiFetch).toHaveBeenCalledWith('/products/p1', { method: 'DELETE' }));
   });
 

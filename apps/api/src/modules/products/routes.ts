@@ -442,6 +442,26 @@ export async function productRoutes(app: AppInstance): Promise<void> {
     },
   );
 
+  app.delete(
+    '/products/:id/permanent',
+    {
+      preHandler: [app.requirePermission('manage_products')],
+      schema: {
+        tags: ['Products'],
+        summary: 'Hapus permanen satu produk; riwayat pesanan tetap (nama dan harga tersimpan di barisnya)',
+        security: [{ bearerAuth: [] }],
+        params: productIdParamSchema,
+      },
+    },
+    async (request) => {
+      const store = await getStoreContext();
+      const existing = await loadProduct(store.id, request.params.id);
+      await prisma.product.delete({ where: { id: existing.id } });
+      await writeAudit(actorFromUser(request.user), `Produk ${existing.name} dihapus permanen`, 'product', existing.id);
+      return success({ id: existing.id, name: existing.name });
+    },
+  );
+
   app.put(
     '/products/:id/recipe',
     {
