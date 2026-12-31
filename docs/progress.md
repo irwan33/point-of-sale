@@ -1448,3 +1448,15 @@ Menjawab K1-K7 (catatan 07b423c); keputusan lengkap dan daftar endpoint terbatas
 ### Deploy 2026-12-31 11:38 WIB (main d9aaaf1): perbaikan daftar lebih dari 100 data
 - Tanpa migrasi. Backup `pos-20261231T043734Z-pre-deploy.sql.gz`, rollback `app-6f1d226-pre-d9aaaf1.tgz`. Kedua aplikasi di-stop lewat cPanel, paket diekstrak, lalu di-start; ubykasir.com 200, subdomain 307, API 401 tanpa login.
 - APK: perbaikan sama sudah di-commit di branch `fix/daftar-lebih-100` (37aa043, di atas `feat/pilih-peran-saat-buka`), belum di-merge; ikut rilis 0.1.3.
+
+## Filter Aktif/Nonaktif di Produk & HPP (branch feat/produk-filter-status; belum commit)
+- Masalah: halaman Produk menyembunyikan semua produk nonaktif, jadi menu berstatus Nonaktif (mis. dari CSV) tidak bisa diaktifkan dari layar; hanya lewat CSV.
+- Perubahan (hanya web, tanpa API/migrasi): tombol filter "Aktif (n)" (bawaan, tampilan lama) dan "Nonaktif (n)"; di Nonaktif tiap baris berlencana "Nonaktif", switch kanal dimatikan, dan tombol "Aktifkan" memanggil PATCH `/products/:id` `{isActive:true}`.
+- Keputusan pemilik: pakai filter, bukan satu daftar bercampur. Tombol Hapus tetap menonaktifkan (tidak diubah). APK tidak diubah.
+- Tes: products-status-filter 3 (bawaan aktif saja, Aktifkan kirim PATCH, keterangan kosong). Gate: lint 0, typecheck 0, shared 140, ui 5, admin-web 10, web 410, api 527, build lulus.
+- Menunggu pemilik: commit/merge/deploy.
+- Tambahan (permintaan pemilik): tombol di tiap baris produk kini "Nonaktifkan" (dulu berlabel "Hapus", perilaku sama: DELETE /products/:id hanya menonaktifkan) dan "Hapus" baru untuk hapus permanen. Hapus permanen memunculkan popup "Apakah Anda yakin akan menghapus menu … secara permanen?" dengan tombol "Ya, hapus permanen"; tersedia di daftar Aktif dan Nonaktif.
+- API baru: `DELETE /products/:id/permanent` (izin manage_products; 404 untuk id tak dikenal atau milik toko lain; audit "Produk X dihapus permanen"). Resep, kanal, dan pilihan ikut terhapus; riwayat pesanan tetap (productId null, nama/harga tersimpan), sama seperti "Ganti seluruh menu" di CSV. Tanpa migrasi.
+- Tes: API product-delete-permanent 2; web +2 (popup konfirmasi/Batal tidak memanggil API, tersedia di filter Nonaktif); 1 tes lama diubah labelnya (Hapus → Nonaktifkan), asersinya sama. Gate: lint 0, typecheck 0, shared 140, ui 5, admin-web 10, web 412, api 529, build lulus.
+- Menu dengan grup pilihan (modifier) dan pernah terjual: tes API membuktikan hapus permanen berhasil (satu tes baru, paket Expert): menu hilang, pilihan di pesanan lama tetap tersimpan sebagai riwayat (nama dan harga), grup pilihan milik toko tidak ikut hilang, menu lain utuh. Semua relasi ke produk di skema memakai onDelete Cascade.
+- APK (branch feat/produk-status-hapus, repo POS_apps_android): filter Aktif/Nonaktif, Aktifkan, Nonaktifkan, dan Hapus permanen dengan popup yang sama. 1 tes ViewModel baru (121 tes, 0 gagal), `assembleDebug` dan kompilasi iOS lulus; dicoba di emulator tablet (daftar Aktif 86 / Nonaktif 4, tombol muat di 1024dp, popup tampil, Batal tidak menghapus). Penghapusan nyata di tablet tidak dijalankan.

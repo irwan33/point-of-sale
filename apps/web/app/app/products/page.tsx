@@ -65,6 +65,7 @@ export default function ProductsPage() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const [newOpen, setNewOpen] = useState(false);
+  const [view, setView] = useState<'ACTIVE' | 'INACTIVE'>('ACTIVE');
   const [categoryOpen, setCategoryOpen] = useState(false);
   const { staff } = useAuth();
   const [categoryName, setCategoryName] = useState('');
@@ -79,7 +80,8 @@ export default function ProductsPage() {
   // Paket tanpa Inventori (BASIC): HPP manual per produk, tanpa resep, bahan, dan modifier.
   const manualHpp = entitlementsQuery.isSuccess && !hasFeature(entitlementsQuery.data, 'inv');
   const canManageModifiers =
-    hasFeature(entitlementsQuery.data, 'mod') && Boolean(staff?.permissions.includes('manage_products'));
+    hasFeature(entitlementsQuery.data, 'mod') &&
+    Boolean(staff?.permissions.includes('manage_products'));
   const channels = PRODUCT_CHANNELS.filter((channel) => {
     const feature = CHANNEL_FEATURES[channel];
     return !feature || hasFeature(entitlementsQuery.data, feature);
@@ -87,6 +89,7 @@ export default function ProductsPage() {
   const [editProduct, setEditProduct] = useState<ProductDto | null>(null);
   const [editForm, setEditForm] = useState<ProductForm>(emptyProductForm);
   const [deleteProduct, setDeleteProduct] = useState<ProductDto | null>(null);
+  const [purgeProduct, setPurgeProduct] = useState<ProductDto | null>(null);
 
   const productsQuery = useQuery({
     queryKey: ['products', 'manage'],
@@ -104,8 +107,11 @@ export default function ProductsPage() {
     enabled: hasFeature(entitlementsQuery.data, 'inv'),
   });
 
-  // Produk yang dihapus (nonaktif) disembunyikan; riwayat pesanan tetap menyimpannya.
-  const products = (productsQuery.data ?? []).filter((product) => product.isActive);
+  // Produk yang dihapus (nonaktif) disembunyikan dari daftar bawaan; filter Nonaktif menampilkannya untuk diaktifkan lagi.
+  const allProducts = productsQuery.data ?? [];
+  const activeCount = allProducts.filter((product) => product.isActive).length;
+  const inactiveCount = allProducts.length - activeCount;
+  const products = allProducts.filter((product) => product.isActive === (view === 'ACTIVE'));
   const categories = categoriesQuery.data ?? [];
   const ingredients = ingredientsQuery.data ?? [];
 
@@ -209,8 +215,37 @@ export default function ProductsPage() {
         },
       }),
     onSuccess: () => {
-      toast(manualHpp ? 'Produk disimpan. HPP pesanan lama tidak berubah.' : 'Produk disimpan.', 'success');
+      toast(
+        manualHpp ? 'Produk disimpan. HPP pesanan lama tidak berubah.' : 'Produk disimpan.',
+        'success',
+      );
       setEditProduct(null);
+      invalidateProducts();
+    },
+    onError: (error) => toast(getApiErrorMessage(error), 'error'),
+  });
+
+  const activateMutation = useMutation({
+    mutationFn: async (product: ProductDto) =>
+      apiFetch<ProductDto>(`/products/${product.id}`, {
+        method: 'PATCH',
+        body: { isActive: true },
+      }),
+    onSuccess: (product) => {
+      toast(`Produk ${product.name} diaktifkan.`, 'success');
+      invalidateProducts();
+    },
+    onError: (error) => toast(getApiErrorMessage(error), 'error'),
+  });
+
+  const purgeMutation = useMutation({
+    mutationFn: async (product: ProductDto) =>
+      apiFetch<{ id: string; name: string }>(`/products/${product.id}/permanent`, {
+        method: 'DELETE',
+      }),
+    onSuccess: (product) => {
+      toast(`Produk ${product.name} dihapus permanen.`, 'success');
+      setPurgeProduct(null);
       invalidateProducts();
     },
     onError: (error) => toast(getApiErrorMessage(error), 'error'),
@@ -345,9 +380,38 @@ export default function ProductsPage() {
         />
       )}
 
-      {!productsQuery.isLoading && !productsQuery.isError && products.length === 0 && (
-        <EmptyState title="Belum ada produk" description="Tambahkan produk pertama." />
+      {productsQuery.isSuccess && (
+        <div className="mb-3 flex gap-1.5">
+          <Button
+            size="sm"
+            variant={view === 'ACTIVE' ? 'dark' : undefined}
+            aria-pressed={view === 'ACTIVE'}
+            onClick={() => setView('ACTIVE')}
+          >
+            Aktif ({activeCount})
+          </Button>
+          <Button
+            size="sm"
+            variant={view === 'INACTIVE' ? 'dark' : undefined}
+            aria-pressed={view === 'INACTIVE'}
+            onClick={() => setView('INACTIVE')}
+          >
+            Nonaktif ({inactiveCount})
+          </Button>
+        </div>
       )}
+
+      {!productsQuery.isLoading &&
+        !productsQuery.isError &&
+        products.length === 0 &&
+        (view === 'ACTIVE' ? (
+          <EmptyState title="Belum ada produk" description="Tambahkan produk pertama." />
+        ) : (
+          <EmptyState
+            title="Tidak ada produk nonaktif"
+            description="Produk yang dihapus atau dinonaktifkan muncul di sini."
+          />
+        ))}
 
       {products.length > 0 && (
         <Table>
@@ -375,8 +439,13 @@ export default function ProductsPage() {
                 <Td>
                   {canManageModifiers ? (
                     // Seluruh sel Produk (nama dan kategori) bisa diklik, bukan hanya teks nama.
-                    <Link href={`/app/products/${product.id}`} className="group block min-h-[44px] md:min-h-0">
-                      <b className="text-ink underline-offset-2 group-hover:underline">{product.name}</b>
+                    <Link
+                      href={`/app/products/${product.id}`}
+                      className="group block min-h-[44px] md:min-h-0"
+                    >
+                      <b className="text-ink underline-offset-2 group-hover:underline">
+                        {product.name}
+                      </b>
                       <div className="text-[10px] text-muted">
                         {product.category.name}
                         {!product.isTracked && !manualHpp ? ' · tidak dilacak stok' : ''}
@@ -422,6 +491,7 @@ export default function ProductsPage() {
                   <Td key={channel}>
                     <Switch
                       checked={product.publishedChannels[channel]}
+                      disabled={!product.isActive}
                       aria-label={`Publikasi ${product.name} di ${channel}`}
                       onChange={(event) =>
                         toggleChannelMutation.mutate({
@@ -434,9 +504,13 @@ export default function ProductsPage() {
                   </Td>
                 ))}
                 <Td>
-                  <Badge tone={productStatusTone(product.stockStatus)}>
-                    {productStatusLabel(product.stockStatus)}
-                  </Badge>
+                  {product.isActive ? (
+                    <Badge tone={productStatusTone(product.stockStatus)}>
+                      {productStatusLabel(product.stockStatus)}
+                    </Badge>
+                  ) : (
+                    <Badge tone="out">Nonaktif</Badge>
+                  )}
                   {product.modifiersIncomplete && (
                     <Badge tone="out" className="ml-1">
                       Pilihan menu belum lengkap
@@ -445,22 +519,42 @@ export default function ProductsPage() {
                 </Td>
                 <Td align="right">
                   <div className="flex justify-end gap-1.5">
-                    {hppEnabled && (
-                      <Button size="sm" onClick={() => openRecipe(product)}>
-                        Resep
+                    {product.isActive ? (
+                      <>
+                        {hppEnabled && (
+                          <Button size="sm" onClick={() => openRecipe(product)}>
+                            Resep
+                          </Button>
+                        )}
+                        <Button
+                          size="sm"
+                          onClick={() => openEdit(product)}
+                          aria-label={`Edit ${product.name}`}
+                        >
+                          Edit
+                        </Button>
+                        <Button
+                          size="sm"
+                          onClick={() => setDeleteProduct(product)}
+                          aria-label={`Nonaktifkan ${product.name}`}
+                        >
+                          Nonaktifkan
+                        </Button>
+                      </>
+                    ) : (
+                      <Button
+                        size="sm"
+                        onClick={() => activateMutation.mutate(product)}
+                        disabled={activateMutation.isPending}
+                        aria-label={`Aktifkan ${product.name}`}
+                      >
+                        Aktifkan
                       </Button>
                     )}
                     <Button
                       size="sm"
-                      onClick={() => openEdit(product)}
-                      aria-label={`Edit ${product.name}`}
-                    >
-                      Edit
-                    </Button>
-                    <Button
-                      size="sm"
-                      onClick={() => setDeleteProduct(product)}
-                      aria-label={`Hapus ${product.name}`}
+                      onClick={() => setPurgeProduct(product)}
+                      aria-label={`Hapus permanen ${product.name}`}
                       className="text-out"
                     >
                       Hapus
@@ -592,10 +686,39 @@ export default function ProductsPage() {
       </Modal>
 
       <Modal
+        open={Boolean(purgeProduct)}
+        onClose={() => setPurgeProduct(null)}
+        title="Hapus menu permanen?"
+        size="sm"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setPurgeProduct(null)} className="flex-1">
+              Batal
+            </Button>
+            <Button
+              variant="dark"
+              className="flex-1 text-out"
+              onClick={() => purgeProduct && purgeMutation.mutate(purgeProduct)}
+              disabled={purgeMutation.isPending}
+            >
+              {purgeMutation.isPending ? 'Menghapus...' : 'Ya, hapus permanen'}
+            </Button>
+          </>
+        }
+      >
+        <p className="text-[13px] text-muted">
+          Apakah Anda yakin akan menghapus menu {purgeProduct?.name} secara permanen? Menu beserta
+          resep dan pengaturan kanalnya hilang dan tidak dapat dibatalkan. Riwayat pesanan dan
+          laporan tetap menyimpan nama dan harganya. Kalau hanya ingin menyembunyikan, pakai
+          Nonaktifkan.
+        </p>
+      </Modal>
+
+      <Modal
         open={Boolean(deleteProduct)}
         onClose={() => setDeleteProduct(null)}
-        title={deleteProduct ? `Hapus ${deleteProduct.name}?` : 'Hapus produk?'}
-        description="Produk hilang dari daftar, kasir, QR, dan website. Riwayat pesanan dan laporan tetap menyimpannya."
+        title={deleteProduct ? `Nonaktifkan ${deleteProduct.name}?` : 'Nonaktifkan produk?'}
+        description="Produk hilang dari daftar, kasir, QR, dan website. Riwayat pesanan dan laporan tetap menyimpannya. Bisa diaktifkan lagi dari filter Nonaktif."
         size="sm"
         footer={
           <>
@@ -608,7 +731,7 @@ export default function ProductsPage() {
               onClick={() => deleteProduct && deleteMutation.mutate(deleteProduct)}
               disabled={deleteMutation.isPending}
             >
-              {deleteMutation.isPending ? 'Menghapus...' : 'Hapus produk'}
+              {deleteMutation.isPending ? 'Menonaktifkan...' : 'Nonaktifkan produk'}
             </Button>
           </>
         }
@@ -857,11 +980,19 @@ async function shrinkImage(file: File): Promise<File> {
   context.fillStyle = '#ffffff'; // PNG transparan tidak menjadi hitam di JPEG
   context.fillRect(0, 0, canvas.width, canvas.height);
   context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.85));
+  const blob = await new Promise<Blob | null>((resolve) =>
+    canvas.toBlob(resolve, 'image/jpeg', 0.85),
+  );
   return blob ? new File([blob], 'produk.jpg', { type: 'image/jpeg' }) : file;
 }
 
-function ProductImageInput({ value, onChange }: { value: string; onChange: (imageUrl: string) => void }) {
+function ProductImageInput({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (imageUrl: string) => void;
+}) {
   const { toast } = useToast();
   const [uploading, setUploading] = useState(false);
 
@@ -869,7 +1000,10 @@ function ProductImageInput({ value, onChange }: { value: string; onChange: (imag
     if (!file) return;
     setUploading(true);
     try {
-      const result = await apiUploadFile<{ imageUrl: string }>('/products/images', await shrinkImage(file));
+      const result = await apiUploadFile<{ imageUrl: string }>(
+        '/products/images',
+        await shrinkImage(file),
+      );
       onChange(result.imageUrl);
     } catch (error) {
       toast(getApiErrorMessage(error), 'error');
@@ -882,7 +1016,11 @@ function ProductImageInput({ value, onChange }: { value: string; onChange: (imag
     <div className="flex items-center gap-3">
       {value ? (
         // eslint-disable-next-line @next/next/no-img-element -- gambar tenant dari API sendiri atau URL lama
-        <img src={value} alt="Gambar produk" className="h-16 w-16 rounded-lg border border-line object-cover" />
+        <img
+          src={value}
+          alt="Gambar produk"
+          className="h-16 w-16 rounded-lg border border-line object-cover"
+        />
       ) : null}
       <label className="cursor-pointer rounded-lg border border-line px-3 py-2 text-sm font-semibold">
         {uploading ? 'Mengunggah...' : value ? 'Ganti gambar' : 'Pilih gambar'}
