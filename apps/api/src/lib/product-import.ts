@@ -83,9 +83,77 @@ interface MenuPlan {
 
 export interface ProductImportPlan {
   result: ProductImportResult;
+  removals: MenuRemoval[];
   menus: MenuPlan[];
   ingredients: Map<string, IngredientPlan>;
   priceUpdates: { ingredient: StoredIngredient; newCost: number; rows: number[] }[];
+}
+
+interface MenuRemoval {
+  id: string;
+  name: string;
+}
+
+const MAX_LISTED_REMOVALS = 50;
+export const REPLACE_ALL_BLOCKED = 'Ganti seluruh menu tidak dijalankan selama berkas masih punya galat. Perbaiki galat lalu periksa lagi.';
+
+/**
+ * Mode "ganti seluruh menu": menu lama yang namanya tidak ada di berkas. Hanya dijalankan bila berkas bebas galat dan
+ * berisi menu, supaya berkas rusak tidak menghapus menu yang gagal terbaca. Harus dipanggil sebelum `issues` diurutkan.
+ */
+function planRemovals(
+  replaceAll: boolean,
+  products: readonly MenuRemoval[],
+  fileMenuNames: readonly string[],
+  issues: ProductImportIssue[],
+): MenuRemoval[] {
+  if (!replaceAll) return [];
+  if (fileMenuNames.length === 0 || issues.some((issue) => issue.level === 'ERROR')) {
+    issues.push({ row: 0, menuName: '', level: 'ERROR', message: REPLACE_ALL_BLOCKED });
+    return [];
+  }
+  const keep = new Set(fileMenuNames.map(normalizeName));
+  return products.filter((product) => !keep.has(normalizeName(product.name))).map(({ id, name }) => ({ id, name }));
+}
+
+const removedNames = (removals: readonly MenuRemoval[]) =>
+  removals.map((menu) => menu.name).sort((a, b) => a.localeCompare(b, 'id')).slice(0, MAX_LISTED_REMOVALS);
+
+/** Hapus permanen satu menu per transaksi bersama jejak audit; kanal, resep, dan pilihan ikut terhapus, riwayat pesanan tetap (nama dan harga tersimpan di barisnya). */
+async function removeMenus(
+  store: { id: string; tenantId: string },
+  removals: readonly MenuRemoval[],
+  actor: AuditActor,
+  log: { error: (obj: unknown, msg: string) => void },
+  failed: { menuName: string; rows: number[]; message: string }[],
+): Promise<number> {
+  let removed = 0;
+  for (const menu of removals) {
+    try {
+      const gone = await prisma.$transaction(async (tx) => {
+        const result = await tx.product.deleteMany({ where: { id: menu.id, storeId: store.id } });
+        if (result.count === 0) return false;
+        await tx.auditLog.create({
+          data: {
+            tenantId: store.tenantId,
+            storeId: store.id,
+            actorStaffId: actor.id ?? null,
+            actorName: actor.name,
+            action: `Produk ${menu.name} dihapus (impor CSV, ganti seluruh menu)`,
+            entityType: 'product',
+            entityId: menu.id,
+            metadata: { source: SOURCE },
+          },
+        });
+        return true;
+      });
+      if (gone) removed += 1;
+    } catch (error) {
+      log.error({ err: error }, 'impor menu: gagal menghapus menu lama');
+      failed.push({ menuName: menu.name, rows: [], message: failureMessage(error) });
+    }
+  }
+  return removed;
 }
 
 const MENU_FIELDS = [
@@ -387,10 +455,12 @@ export async function checkProductImport(
     ...menus.map((menu) => ({ name: menu.name, action: menu.action, rows: menu.rows.map((row) => row.row) })),
     ...orphanMenus,
   ];
+  const removals = planRemovals(input.replaceAll, products, input.rows.map((row) => row.menuName), issues);
   issues.sort((a, b) => a.row - b.row);
 
   return {
     menus,
+    removals,
     ingredients,
     priceUpdates,
     result: {
@@ -402,10 +472,12 @@ export async function checkProductImport(
         newIngredients,
         ingredientPriceChanges: ingredientChanges.length,
         hppAffectedMenus: hppAffected.size,
+        ...(input.replaceAll ? { removedMenus: removals.length } : {}),
       },
       menus: menuList,
       issues,
       ingredientChanges,
+      ...(input.replaceAll ? { removedNames: removedNames(removals) } : {}),
     },
   };
 }
@@ -615,11 +687,12 @@ export async function saveProductImport(
     }
   }
 
-  if (savedMenus > 0 || priceChanges > 0) {
+  const removed = await removeMenus(store, plan.removals, actor, log, failed);
+  if (savedMenus > 0 || priceChanges > 0 || removed > 0) {
     await writeAudit(
       // Outlet yang diubah impor, bukan outlet asal staf.
       { ...actor, storeId: store.id },
-      `Impor menu CSV: ${newMenus} menu baru, ${savedMenus - newMenus} diubah, ${savedIngredients} bahan baru`,
+      `Impor menu CSV: ${newMenus} menu baru, ${savedMenus - newMenus} diubah, ${savedIngredients} bahan baru${removed > 0 ? `, ${removed} dihapus` : ''}`,
       'product_import',
       undefined,
       {
@@ -628,12 +701,13 @@ export async function saveProductImport(
         newIngredients: savedIngredients,
         ingredientPriceChanges: priceChanges,
         updateIngredientPrices,
+        removed,
         failed: failed.length,
       },
     );
   }
 
-  return { menus: savedMenus, ingredients: savedIngredients, failed };
+  return { menus: savedMenus, ingredients: savedIngredients, failed, ...(plan.removals.length > 0 ? { removed } : {}) };
 }
 
 /** Semua menu outlet aktif (termasuk nonaktif), satu baris per bahan resep, tanpa batas halaman. */
@@ -708,6 +782,7 @@ interface BasicMenuPlan {
 
 export interface ProductImportBasicPlan {
   result: ProductImportBasicResult;
+  removals: MenuRemoval[];
   menus: BasicMenuPlan[];
 }
 
@@ -869,9 +944,11 @@ export async function checkProductImportBasic(
 
   const count = (action: ProductImportAction) => menus.filter((menu) => menu.action === action).length;
   const saving = menus.filter((menu) => menu.action === 'NEW' || menu.action === 'UPDATE');
+  const removals = planRemovals(input.replaceAll, products, input.rows.map((row) => row.menuName), issues);
   issues.sort((a, b) => a.row - b.row);
   return {
     menus,
+    removals,
     result: {
       summary: {
         newMenus: count('NEW'),
@@ -881,9 +958,11 @@ export async function checkProductImportBasic(
         stockChanges: saving.filter((menu) => menu.existing && menu.stockQty !== null).length,
         hppChanges: saving.filter((menu) => menu.existing && menu.costPrice !== null).length,
         newMenusOutOfStock: saving.filter((menu) => !menu.existing && menu.stockQty === 0).length,
+        ...(input.replaceAll ? { removedMenus: removals.length } : {}),
       },
       menus: [...resultMenus, ...orphanMenus],
       issues,
+      ...(input.replaceAll ? { removedNames: removedNames(removals) } : {}),
     },
   };
 }
@@ -998,22 +1077,24 @@ export async function saveProductImportBasic(
     }
   }
 
-  if (newMenus + updatedMenus > 0) {
+  const removed = await removeMenus(store, plan.removals, actor, log, failed);
+  if (newMenus + updatedMenus + removed > 0) {
     await writeAudit(
       { ...actor, storeId: store.id },
-      `Impor menu CSV: ${newMenus} menu baru, ${updatedMenus} diubah, ${stockChanges} stok berubah`,
+      `Impor menu CSV: ${newMenus} menu baru, ${updatedMenus} diubah, ${stockChanges} stok berubah${removed > 0 ? `, ${removed} dihapus` : ''}`,
       'product_import',
       undefined,
       {
         newMenus,
         updatedMenus,
         stockChanges,
+        removed,
         skipped: plan.result.summary.skippedMenus,
         failed: failed.length,
       },
     );
   }
-  return { menus: newMenus + updatedMenus, failed };
+  return { menus: newMenus + updatedMenus, failed, ...(plan.removals.length > 0 ? { removed } : {}) };
 }
 
 /** Semua menu outlet aktif (termasuk nonaktif), satu baris per menu, tanpa batas halaman. */

@@ -14,6 +14,7 @@ import { assertFeature, getEntitlements } from '../../lib/entitlements';
 import { badRequest, forbidden } from '../../lib/errors';
 import { success } from '../../lib/http';
 import {
+  REPLACE_ALL_BLOCKED,
   checkProductImport,
   checkProductImportBasic,
   exportProducts,
@@ -96,10 +97,12 @@ export async function productImportRoutes(app: AppInstance): Promise<void> {
       if (input.basic) {
         // Periksa ulang dengan data saat ini; hasil pratinjau tidak dipercaya.
         const plan = await checkProductImportBasic(store, input.body);
+        if (input.body.replaceAll && plan.result.issues.some((issue) => issue.level === 'ERROR')) throw badRequest(REPLACE_ALL_BLOCKED);
         const saved = await saveProductImportBasic(store, plan, actorFromUser(request.user), request.log);
         return success({ ...plan.result, saved });
       }
       const plan = await checkProductImport(store, input.body);
+      if (input.body.replaceAll && plan.result.issues.some((issue) => issue.level === 'ERROR')) throw badRequest(REPLACE_ALL_BLOCKED);
       const saved = await saveProductImport(
         store,
         plan,

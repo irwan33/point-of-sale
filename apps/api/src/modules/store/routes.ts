@@ -3,6 +3,7 @@ import {
   idParamSchema,
   logoUploadSchema,
   outletStatusSchema,
+  qrisImageUploadSchema,
   storeHoursSchema,
   updateReceiptSettingsSchema,
   updateStoreSchema,
@@ -92,6 +93,64 @@ export async function storeRoutes(app: AppInstance): Promise<void> {
       });
       await writeAudit(actorFromUser(request.user), 'Logo toko diubah', 'store', store.id);
       return success(serializeStore(await getStoreContext()));
+    },
+  );
+
+  // Foto QRIS toko: kasir membaca untuk ditampilkan di layar pembayaran; mengubah butuh izin pengaturan.
+  app.get(
+    '/store/qris',
+    {
+      preHandler: [app.authenticate],
+      schema: { tags: ['Store'], summary: 'Foto QRIS toko', security: [{ bearerAuth: [] }] },
+    },
+    async () => {
+      const store = await getStoreContext();
+      const settings = await prisma.storeSetting.findUnique({
+        where: { storeId: store.id },
+        select: { qrisImageUrl: true },
+      });
+      return success({ imageUrl: settings?.qrisImageUrl ?? null });
+    },
+  );
+
+  app.post(
+    '/store/qris',
+    {
+      preHandler: [app.requirePermission('manage_settings')],
+      schema: {
+        tags: ['Store'],
+        summary: 'Simpan foto QRIS toko sebagai data URL',
+        security: [{ bearerAuth: [] }],
+        body: qrisImageUploadSchema,
+      },
+    },
+    async (request) => {
+      const store = await getStoreContext();
+      const settings = await prisma.storeSetting.update({
+        where: { storeId: store.id },
+        data: { qrisImageUrl: request.body.dataUrl },
+        select: { id: true, qrisImageUrl: true },
+      });
+      await writeAudit(actorFromUser(request.user), 'Foto QRIS diubah', 'store_settings', settings.id);
+      return success({ imageUrl: settings.qrisImageUrl });
+    },
+  );
+
+  app.delete(
+    '/store/qris',
+    {
+      preHandler: [app.requirePermission('manage_settings')],
+      schema: { tags: ['Store'], summary: 'Hapus foto QRIS toko', security: [{ bearerAuth: [] }] },
+    },
+    async (request) => {
+      const store = await getStoreContext();
+      const settings = await prisma.storeSetting.update({
+        where: { storeId: store.id },
+        data: { qrisImageUrl: null },
+        select: { id: true },
+      });
+      await writeAudit(actorFromUser(request.user), 'Foto QRIS dihapus', 'store_settings', settings.id);
+      return success({ imageUrl: null });
     },
   );
 

@@ -66,6 +66,7 @@ export async function orderRoutes(app: AppInstance): Promise<void> {
         status,
         paymentStatus,
         tableId,
+        tableLabel,
         tableSessionId,
         q,
         from,
@@ -80,6 +81,7 @@ export async function orderRoutes(app: AppInstance): Promise<void> {
         ...(status ? { status } : activeOnly ? { status: { in: [...ACTIVE_ORDER_STATUSES] } } : {}),
         ...(paymentStatus ? { paymentStatus } : {}),
         ...(tableId ? { tableId } : {}),
+        ...(tableLabel ? { tableLabel } : {}),
         ...(tableSessionId ? { tableSessionId } : {}),
         ...(q
           ? {
@@ -191,6 +193,7 @@ export async function orderRoutes(app: AppInstance): Promise<void> {
         channel: request.body.channel,
         type: request.body.type,
         tableId: request.body.tableId ?? null,
+        tableLabel: request.body.tableLabel ?? null,
         tableSessionId,
         onlinePlatform: request.body.onlinePlatform ?? null,
         customer: request.body.customer ?? null,
@@ -199,6 +202,7 @@ export async function orderRoutes(app: AppInstance): Promise<void> {
         paymentMethod: request.body.paymentMethod,
         complimentReason: request.body.complimentReason,
         serviceFee: request.body.serviceFee,
+        serviceRate: request.body.serviceRate,
         shippingAmount: request.body.shippingAmount,
         offline: request.body.offlineAt ? { at: await offlineSaleTime(request.body.offlineAt, store) } : undefined,
         idempotencyKey: request.body.idempotencyKey,

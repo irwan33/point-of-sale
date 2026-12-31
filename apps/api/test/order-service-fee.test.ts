@@ -101,4 +101,36 @@ describe('service fee online food', () => {
     expect((await shop.call('POST', '/orders', order('ONLINE', 1, { serviceFee: { type: 'PERCENT', value: 150 } }))).status).toBe(400);
     expect((await shop.call('POST', '/orders', order('ONLINE', 1, { serviceFee: { type: 'AMOUNT', value: -1 } }))).status).toBe(400);
   });
+  it('persen layanan diubah kasir saat bayar: menimpa default toko, pajak ikut, tersimpan, dan bertahan saat item diubah', async () => {
+    // Default toko 5%; kasir mengubah ke 10% untuk pesanan ini saja.
+    const created = await shop.call('POST', '/orders', order('TAKEAWAY', 2, { serviceRate: 10 }));
+    expect(created.status, JSON.stringify(created.error)).toBe(200);
+    let saved = await row(created.data.order.orderNo);
+    // 40.000 + layanan 10% 4.000 + pajak 10% dari 44.000 = 4.400.
+    expect([Number(saved.serviceAmount), Number(saved.taxAmount), Number(saved.total)]).toEqual([4_000, 4_400, 48_400]);
+    expect([saved.serviceFeeType, Number(saved.serviceFeeValue)]).toEqual(['RATE', 10]);
+
+    const edit = await shop.call('PATCH', `/orders/${saved.orderNo}/items/${saved.items[0]?.id}`, { quantity: 1, note: '', reason: 'Kurangi' });
+    expect(edit.status, JSON.stringify(edit.error)).toBe(200);
+    saved = await row(saved.orderNo);
+    expect([Number(saved.serviceAmount), Number(saved.taxAmount), Number(saved.total)]).toEqual([2_000, 2_200, 24_200]);
+
+    // Pesanan tanpa ubahan tetap memakai default toko.
+    const plain = await row((await shop.call('POST', '/orders', order('TAKEAWAY', 1))).data.order.orderNo);
+    expect([Number(plain.serviceAmount), plain.serviceFeeType]).toEqual([1_000, null]);
+  });
+
+  it('layanan 0% menghapus service toko; komplimen menggugurkan; ditolak untuk online food, di atas 100, atau negatif', async () => {
+    const zero = await row((await shop.call('POST', '/orders', order('TAKEAWAY', 1, { serviceRate: 0 }))).data.order.orderNo);
+    expect([Number(zero.serviceAmount), Number(zero.taxAmount), Number(zero.total), zero.serviceFeeType]).toEqual([0, 2_000, 22_000, 'RATE']);
+
+    const free = await shop.call('POST', '/orders', order('TAKEAWAY', 1, { serviceRate: 10, paymentMethod: 'COMPLIMENT', complimentReason: 'Uji' }));
+    expect(free.status, JSON.stringify(free.error)).toBe(200);
+    const freeRow = await row(free.data.order.orderNo);
+    expect([Number(freeRow.total), freeRow.serviceFeeType]).toEqual([0, null]);
+
+    expect((await shop.call('POST', '/orders', order('ONLINE', 1, { serviceRate: 5 }))).status).toBe(400);
+    expect((await shop.call('POST', '/orders', order('TAKEAWAY', 1, { serviceRate: 101 }))).status).toBe(400);
+    expect((await shop.call('POST', '/orders', order('TAKEAWAY', 1, { serviceRate: -1 }))).status).toBe(400);
+  });
 });

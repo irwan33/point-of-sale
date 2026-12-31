@@ -151,6 +151,35 @@ const emptyHours: StoreHour[] = DAY_LABELS.map((_, index) => ({
   closeTime: '22:00',
 }));
 
+/** Foto QRIS: tidak dipotong, sisi terpanjang 900 px, PNG agar kotak QR tetap tajam dan bisa dipindai. */
+function scaleQrisImage(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Gagal membaca file.'));
+    reader.onload = () => {
+      const image = new Image();
+      image.onerror = () => reject(new Error('File gambar tidak valid.'));
+      image.onload = () => {
+        const scale = Math.min(1, 900 / Math.max(image.width, image.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(image.width * scale));
+        canvas.height = Math.max(1, Math.round(image.height * scale));
+        const context = canvas.getContext('2d');
+        if (!context) {
+          reject(new Error('Canvas tidak tersedia.'));
+          return;
+        }
+        context.fillStyle = '#ffffff';
+        context.fillRect(0, 0, canvas.width, canvas.height);
+        context.drawImage(image, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL('image/png'));
+      };
+      image.src = String(reader.result);
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
 function resizeImage(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -334,6 +363,22 @@ export default function SettingsPage() {
     onError: (error) => toast(getApiErrorMessage(error), 'error'),
   });
 
+  const qrisQuery = useQuery({
+    queryKey: ['store', 'qris'],
+    queryFn: () => apiFetch<{ imageUrl: string | null }>('/store/qris'),
+    enabled: tab === 'bayar',
+  });
+  const qrisMutation = useMutation({
+    mutationFn: (dataUrl: string | null) =>
+      dataUrl
+        ? apiFetch<{ imageUrl: string | null }>('/store/qris', { method: 'POST', body: { dataUrl } })
+        : apiFetch<{ imageUrl: string | null }>('/store/qris', { method: 'DELETE' }),
+    onSuccess: (result) => {
+      queryClient.setQueryData(['store', 'qris'], result);
+      toast(result.imageUrl ? 'Foto QRIS disimpan.' : 'Foto QRIS dihapus.', 'success');
+    },
+    onError: (error) => toast(getApiErrorMessage(error), 'error'),
+  });
   const logoMutation = useMutation({
     mutationFn: async (dataUrl: string) =>
       apiFetch<StoreDto>('/store/logo', {
@@ -1217,6 +1262,53 @@ export default function SettingsPage() {
             <p className="mt-2 text-[10px] text-muted">
               Tunai selalu aktif. Metode lain dapat dinonaktifkan.
             </p>
+          </div>
+          <div className="rounded-xl border border-line p-3.5">
+            <h3 className="mb-1 text-[12px] font-bold">Foto QRIS</h3>
+            <p className="mb-2 text-[10px] text-muted">
+              Tampil di layar pembayaran saat kasir memilih QRIS. Kasir tetap memastikan uang masuk sebelum konfirmasi.
+            </p>
+            {qrisQuery.data?.imageUrl ? (
+              <img
+                src={qrisQuery.data.imageUrl}
+                alt="Foto QRIS toko"
+                className="mb-2 max-h-56 w-auto rounded-lg border border-line bg-white object-contain"
+              />
+            ) : (
+              <p className="mb-2 rounded-lg bg-soft px-3 py-4 text-center text-[11px] text-muted">
+                Belum ada foto QRIS.
+              </p>
+            )}
+            <div className="flex flex-wrap gap-2">
+              <label className="cursor-pointer rounded-lg border border-line px-2.5 py-1.5 text-[10px] font-semibold">
+                {qrisQuery.data?.imageUrl ? 'Ganti foto QRIS' : 'Unggah foto QRIS'}
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  aria-label="Berkas foto QRIS"
+                  className="hidden"
+                  onChange={async (event) => {
+                    const file = event.target.files?.[0];
+                    event.target.value = '';
+                    if (!file) return;
+                    if (file.size > 5_242_880) {
+                      toast('Ukuran foto QRIS maksimal 5 MB.', 'error');
+                      return;
+                    }
+                    try {
+                      qrisMutation.mutate(await scaleQrisImage(file));
+                    } catch (error) {
+                      toast(getApiErrorMessage(error), 'error');
+                    }
+                  }}
+                />
+              </label>
+              {qrisQuery.data?.imageUrl && (
+                <Button type="button" variant="danger" onClick={() => qrisMutation.mutate(null)} disabled={qrisMutation.isPending}>
+                  Hapus
+                </Button>
+              )}
+            </div>
           </div>
         </div>
       )}

@@ -38,6 +38,8 @@ export const productImportRequestSchema = z.object({
   rows: z.array(productImportRowSchema).min(1).max(MAX_IMPORT_ROWS),
   rowErrors: z.array(productImportRowErrorSchema).max(MAX_IMPORT_ROWS).default([]),
   updateIngredientPrices: z.boolean().default(false),
+  /** Menu lama yang tidak ada di berkas dihapus permanen (hanya bila berkas bebas galat). */
+  replaceAll: z.boolean().default(false),
 });
 
 export type ProductImportRow = z.infer<typeof productImportRowSchema>;
@@ -61,11 +63,17 @@ export interface ProductImportResult {
     newIngredients: number;
     ingredientPriceChanges: number;
     hppAffectedMenus: number;
+    /** Hanya ada bila mode ganti seluruh menu dipakai: menu lama yang dihapus permanen. */
+    removedMenus?: number;
   };
   menus: { name: string; action: ProductImportAction; rows: number[] }[];
   issues: ProductImportIssue[];
   ingredientChanges: { name: string; oldCost: number; newCost: number; menus: number }[];
+  /** Hanya ada bila mode ganti seluruh menu dipakai: nama menu yang akan dihapus (maksimal 50, urut abjad). */
+  removedNames?: string[];
   saved?: {
+    /** Hanya ada bila ada menu lama yang dihapus oleh mode ganti seluruh menu. */
+    removed?: number;
     menus: number;
     ingredients: number;
     failed: { menuName: string; rows: number[]; message: string }[];
@@ -122,6 +130,8 @@ export const productImportBasicRequestSchema = z
     rowErrors: z.array(productImportRowErrorSchema).max(MAX_IMPORT_ROWS).default([]),
     /** `File.lastModified` (ms epoch) untuk peringatan "berkas lebih tua"; null/tidak ada = tidak diperiksa. */
     fileLastModified: z.number().int().min(0).nullable().default(null),
+    /** Menu lama yang tidak ada di berkas dihapus permanen (hanya bila berkas bebas galat). */
+    replaceAll: z.boolean().default(false),
   })
   .strict();
 
@@ -141,6 +151,8 @@ export interface ProductImportBasicResult {
     hppChanges: number;
     /** Menu baru berstok 0 (tampil habis di kasir). */
     newMenusOutOfStock: number;
+    /** Hanya ada bila mode ganti seluruh menu dipakai: menu lama yang dihapus permanen. */
+    removedMenus?: number;
   };
   menus: {
     name: string;
@@ -152,7 +164,11 @@ export interface ProductImportBasicResult {
     stockQty: { old: number | null; new: number } | null;
   }[];
   issues: ProductImportIssue[];
+  /** Hanya ada bila mode ganti seluruh menu dipakai: nama menu yang akan dihapus (maksimal 50, urut abjad). */
+  removedNames?: string[];
   saved?: {
+    /** Hanya ada bila ada menu lama yang dihapus oleh mode ganti seluruh menu. */
+    removed?: number;
     menus: number;
     failed: { menuName: string; rows: number[]; message: string }[];
   };

@@ -3,6 +3,7 @@ import { z } from 'zod';
 import {
   MAX_ETA_STEP_MINUTES,
   MAX_PENDING_PER_TABLE,
+  MAX_QRIS_DATA_URL_LENGTH,
   MAX_RESERVATION_MINUTES,
   MAX_SERVICE_RATE,
   MAX_TAX_RATE,
@@ -135,6 +136,13 @@ export const updateReceiptSettingsSchema = receiptSettingsSchema
 
 export const logoUploadSchema = z.object({
   dataUrl: logoDataUrlSchema,
+});
+
+export const qrisImageUploadSchema = z.object({
+  dataUrl: z
+    .string()
+    .regex(/^data:image\/(png|jpeg|jpg|webp);base64,/, 'Foto QRIS harus berupa PNG, JPG, atau WebP')
+    .max(MAX_QRIS_DATA_URL_LENGTH, 'Ukuran foto QRIS terlalu besar'),
 });
 
 export type StoreProfileInput = z.infer<typeof storeProfileSchema>;

@@ -1401,3 +1401,21 @@ Menjawab K1-K7 (catatan 07b423c); keputusan lengkap dan daftar endpoint terbatas
 - Uji manual tablet (Pixel C mendatar, APK uji ke server lokal, Pemilik): ketuk kategori di sel Produk membuka Detail menu; 5 grup · 4 tambahan, aturan dalam kalimat; tombol tambah grup tersembunyi saat formulir terbuka; harga "0" tergantikan (bukan "02.000"); server menolak "Nama grup sudah dipakai." dan "Nama tambahan sudah dipakai." dengan isian tetap; grup "Sambal steak" (+Rp2.000) tersimpan di urutan terakhir; penjaga "Ada isian yang belum disimpan" muncul pada tombol kembali; setelah perbaikan, pratinjau tetap terlihat saat kolom kiri digulir.
 - Catatan: sakelar POS Americano di data lokal dimatikan oleh Pemilik pukul 22.21 WIB (audit), bukan oleh uji. Data uji lokal: grup "Sambal steak", "Ukuran porsi".
 - Belum: layar tegak/ponsel APK diuji di perangkat, tombol kembali iOS (tidak ada). Menunggu pemilik: commit/push/merge, rilis APK.
+
+## 2026-12-29 — Deploy produksi 22.49 WIB (main a5c3980) dan rilis APK 0.1.2
+- Isi sejak aa0a6a8 (20 commit): ongkir dan tipe Delivery (P-011), grup pilihan dan halaman Detail menu (P-012), sel Produk membuka Detail menu, CSV impor/ekspor, perbaikan pembayaran (refund/jumlah).
+- Paket `deploy/pos-deploy.tgz` 35.934.945 byte, 0 file .env/kunci. Dependensi tidak berubah (tanpa pnpm install).
+- Backup DB `~/backups-pos/pos-20261229T154844Z-pre-deploy.sql.gz` (213.820 byte, 68 tabel). Salinan versi lama untuk rollback `~/backups-pos/app-aa0a6a8-pre-a5c3980.tgz` (40.215.137 byte); rollback kode juga wajib `prisma generate` ulang dari skema lama (kolom/tabel baru boleh tetap ada).
+- Urutan: ekstrak prisma saja -> `migrate deploy` (node --single-threaded, thread 1) "All migrations have been successfully applied" (20261229100000_modifier_groups, 20261230100000_shipping_handovers; hanya CREATE/ADD) -> `prisma generate` -> ekstrak paket -> restart 22.49 WIB.
+- Smoke baca-saja percobaan pertama semua 200: /, /masuk, /daftar, /admin/login, kopisore /login, kopisore /app/products, /api/v1/public/store. Rute baru tanpa token: /api/v1/shipping-handovers 401, /api/v1/modifier-groups 401. Build memuat app/products/[id]/page.js berisi "Detail menu". stderr.log tidak berubah setelah restart; satu panic tokio pukul 22.49.41 (sebelum restart, proses lama/generate, pola batas thread yang sudah dikenal). Tidak ada transaksi dibuat.
+- APK 0.1.2 (APK main fa1a256): versionCode 3, 14.563.464 byte, sertifikat sama dengan 0.1.1, tes 118/0, salinan `~/Downloads/ubykasir-0.1.2.apk`.
+- Menunggu pemilik: cek Detail menu dan laporan ongkir di produksi setelah login; pasang APK 0.1.2 di tablet; keputusan yang masih terbuka (titipan ongkir di Closing Harian, custom produk, foto Steak Ayam Original, harga Steak Crispy).
+
+## Pengaturan pembayaran, nomor meja, QRIS, ganti seluruh menu (branch feat/pengaturan-bayar, belum commit)
+
+- Item 6: persen layanan bisa diubah kasir saat bayar (`serviceRate` per pesanan, POS saja, bukan ONLINE/traktir). Pajak tetap dihitung dari subtotal + layanan. Tes: order-service-fee (+2), pos-service-rate (3).
+- Item 3: foto QRIS di Pengaturan (migrasi baru `20261231100000_qris_image`), tampil di kasir saat metode QRIS. GET semua staf, POST/DELETE `manage_settings`, ada audit. Tes: store-qris (3), settings-qris (2), pos-qris (2).
+- Item 2: nomor meja ketik bebas di kasir dine-in (migrasi baru `20261231110000_order_table_label`); `tableId` lama tetap berlaku untuk APK 0.1.2. Tes: order-table-label (3); dua tes pos-entitlements tentang /tables diganti (bukan dilonggarkan).
+- Item 1: impor CSV "Ganti seluruh menu" (Basic dan Expert), hapus permanen menu yang tidak ada di berkas; hanya jalan bila berkas bebas galat; wajib centang konfirmasi; riwayat pesanan utuh (productId jadi null, nama dan harga tersimpan); audit per menu. Tes: product-import-replace (4), product-csv-replace (3).
+- Gate: lint 0, typecheck 0, tes shared 140, ui 5, admin-web 10, web 401, api 522 lulus, build lulus.
+- Menunggu pemilik: persetujuan commit/push/merge/deploy (2 migrasi baru); rilis APK 0.1.3 (item 2, 3, 6 belum ada di APK); item 4 (butuh alamat browser dan pesan galat persis); item 5 (keputusan keamanan: pemilik/manajer mengetahui kata sandi staf).

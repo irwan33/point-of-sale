@@ -42,8 +42,8 @@ import { ApiError, apiFetch, getApiErrorMessage } from '@/lib/api';
 import { parseShippingInput } from '@/lib/csv-number';
 import { useIsPhone } from '@/lib/use-phone';
 import { groupErrors, modifierLabels, selectedWithGroups, unitPrice as pickerUnitPrice } from '@/lib/modifier-picker';
-import { hasFeature, isFeatureNotInPlanError, useEntitlements } from '@/lib/entitlements';
-import type { OrderDto, OrderSummaryDto, ProductDto, StoreDto, TableDto } from '@/lib/types';
+import { hasFeature, useEntitlements } from '@/lib/entitlements';
+import type { OrderDto, OrderSummaryDto, ProductDto, StoreDto } from '@/lib/types';
 
 interface CartLine {
   key: string;
@@ -77,11 +77,19 @@ export default function PosPage() {
   const [cart, setCart] = useState<CartLine[]>([]);
   const [orderType, setOrderType] = useState<OrderType>('DINE_IN');
   const [onlinePlatform, setOnlinePlatform] = useState<OnlinePlatform>('GOFOOD');
-  const [tableId, setTableId] = useState('');
+  // Nomor meja dine-in diketik kasir (teks bebas), bukan pilihan dari daftar meja.
+  const [tableLabel, setTableLabel] = useState('');
+  const [debouncedTableLabel, setDebouncedTableLabel] = useState('');
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedTableLabel(tableLabel.trim()), 300);
+    return () => clearTimeout(timer);
+  }, [tableLabel]);
   const [note, setNote] = useState('');
   const [discountInput, setDiscountInput] = useState('0');
   const [serviceFeeType, setServiceFeeType] = useState<ServiceFee['type']>('PERCENT');
   const [serviceFeeInput, setServiceFeeInput] = useState('');
+  // Persen layanan yang diubah kasir saat bayar; kosong = pakai default toko dari Pengaturan.
+  const [serviceRateInput, setServiceRateInput] = useState('');
   const [shippingInput, setShippingInput] = useState('');
   const [paymentOpen, setPaymentOpen] = useState(false);
   const [orderOpen, setOrderOpen] = useState(false);
@@ -115,6 +123,14 @@ export default function PosPage() {
     staleTime: 30_000,
   });
 
+  // Foto QRIS toko hanya diambil saat kasir memilih QRIS di dialog pembayaran.
+  const qrisQuery = useQuery({
+    queryKey: ['store', 'qris'],
+    queryFn: () => apiFetch<{ imageUrl: string | null }>('/store/qris'),
+    enabled: paymentMethod === 'QRIS',
+    staleTime: 60_000,
+  });
+
   const entitlementsQuery = useEntitlements();
   const qrEnabled = hasFeature(entitlementsQuery.data, 'qr');
   const modifiersEnabled = hasFeature(entitlementsQuery.data, 'mod');
@@ -125,28 +141,24 @@ export default function PosPage() {
     refetchInterval: 20_000,
   });
 
-  const tablesQuery = useQuery({
-    queryKey: ['tables', 'pos'],
-    queryFn: () => apiFetch<TableDto[]>('/tables?limit=100&active=true'),
-    enabled: qrEnabled,
-  });
 
   // Meja yang masih punya open order: item baru masuk ke pesanan itu, bukan nomor baru.
   const tableOpenOrderQuery = useQuery({
-    queryKey: ['orders', 'table-open', tableId],
-    queryFn: () => apiFetch<OrderSummaryDto[]>(`/orders?tableId=${tableId}&paymentStatus=UNPAID&limit=10`),
-    enabled: Boolean(!addTo && orderType === 'DINE_IN' && tableId),
+    queryKey: ['orders', 'table-open', debouncedTableLabel],
+    queryFn: () =>
+      apiFetch<OrderSummaryDto[]>(
+        `/orders?tableLabel=${encodeURIComponent(debouncedTableLabel)}&paymentStatus=UNPAID&limit=10`,
+      ),
+    enabled: Boolean(!addTo && orderType === 'DINE_IN' && debouncedTableLabel),
   });
   const tableOpenOrder =
-    !addTo && orderType === 'DINE_IN' && tableId
+    !addTo && orderType === 'DINE_IN' && debouncedTableLabel && debouncedTableLabel === tableLabel.trim()
       ? tableOpenOrderQuery.data?.find((order) => order.type === 'DINE_IN' && order.status !== 'CANCELLED')
       : undefined;
   const mergeTarget = addTo ?? tableOpenOrder?.orderNo ?? null;
 
   const store = storeQuery.data;
   const products = useMemo(() => productsQuery.data ?? [], [productsQuery.data]);
-  const tables = tablesQuery.data ?? [];
-  const activeTables = tables.filter((table) => table.isActive);
 
   const availablePaymentMethods = useMemo(
     () => PAYMENT_METHODS.filter(
@@ -164,7 +176,7 @@ export default function PosPage() {
   useEffect(() => {
     if (entitlementsQuery.isSuccess && !qrEnabled && orderType === 'DINE_IN') {
       setOrderType('TAKEAWAY');
-      setTableId('');
+      setTableLabel('');
     }
   }, [entitlementsQuery.isSuccess, qrEnabled, orderType]);
 
@@ -212,6 +224,12 @@ export default function PosPage() {
           value: Math.max(0, Math.min(serviceFeeType === 'PERCENT' ? 100 : MAX_MONEY_VALUE, Number(serviceFeeInput) || 0)),
         }
       : null;
+  // Layanan toko bisa diubah per pesanan (bukan online food, bukan komplimen, bukan tambah item); kosong = default toko.
+  const storeServiceRate = store?.settings.serviceRate ?? 0;
+  const canEditServiceRate = !addTo && orderType !== 'ONLINE' && !isCompliment;
+  const serviceRateOverride =
+    canEditServiceRate && serviceRateInput.trim() !== '' ? Math.max(0, Math.min(100, Number(serviceRateInput) || 0)) : null;
+  const effectiveServiceRate = serviceRateOverride ?? storeServiceRate;
   // Ongkir hanya untuk Delivery; isian tidak sah atau komplimen memblokir konfirmasi, bukan dibulatkan diam-diam.
   const shippingAmount = !addTo && orderType === 'DELIVERY' ? parseShippingInput(shippingInput) : 0;
   const shippingError =
@@ -224,7 +242,7 @@ export default function PosPage() {
     subtotal,
     // Sama dengan server: komplimen = diskon 100%.
     discountPercent: isCompliment ? 100 : discountPercent,
-    serviceRate: store?.settings.serviceRate ?? 0,
+    serviceRate: effectiveServiceRate,
     taxRate: store?.settings.taxRate ?? 0,
     rounding: store?.settings.rounding ?? 0,
     serviceFee,
@@ -244,11 +262,12 @@ export default function PosPage() {
           idempotencyKey,
           channel: 'POS',
           type: orderType,
-          tableId: orderType === 'DINE_IN' ? tableId : undefined,
+          tableLabel: orderType === 'DINE_IN' ? tableLabel.trim() : undefined,
           onlinePlatform: orderType === 'ONLINE' ? onlinePlatform : undefined,
           note,
           discountPercent,
           serviceFee: serviceFee ?? undefined,
+          serviceRate: serviceRateOverride ?? undefined,
           shippingAmount: shippingAmount ?? 0,
           paymentMethod,
           complimentReason: isCompliment ? complimentReason.trim() : undefined,
@@ -267,9 +286,10 @@ export default function PosPage() {
       setCart([]);
       setDiscountInput('0');
       setServiceFeeInput('');
+      setServiceRateInput('');
       setShippingInput('');
       setNote('');
-      setTableId('');
+      setTableLabel('');
       setOrderType('DINE_IN');
       setPaymentMethod('CASH');
       setComplimentReason('');
@@ -416,6 +436,7 @@ export default function PosPage() {
     setCart([]);
     setDiscountInput('0');
     setServiceFeeInput('');
+    setServiceRateInput('');
     setShippingInput('');
     setNote('');
     toast('Order dikosongkan.');
@@ -432,8 +453,8 @@ export default function PosPage() {
       return;
     }
 
-    if (orderType === 'DINE_IN' && !tableId) {
-      toast('Pilih meja untuk pesanan dine-in.', 'error');
+    if (orderType === 'DINE_IN' && !tableLabel.trim()) {
+      toast('Isi nomor meja untuk pesanan dine-in.', 'error');
       return;
     }
 
@@ -469,7 +490,7 @@ export default function PosPage() {
   }
 
   const itemCount = cart.reduce((total, line) => total + line.quantity, 0);
-  const tableName = activeTables.find((table) => table.id === tableId)?.name;
+  const tableName = tableLabel.trim() || undefined;
   const orderContextLabel = addTo
     ? `Item tambahan · ${addTarget?.tableName ?? `#${addTo}`}`
     : orderType === 'ONLINE'
@@ -714,18 +735,13 @@ export default function PosPage() {
                     <option value="DELIVERY">Delivery</option>
                   </Select>
                   {orderType === 'DINE_IN' ? (
-                    <Select
-                      value={tableId}
-                      onChange={(event) => setTableId(event.target.value)}
-                      aria-label="Meja"
-                    >
-                      <option value="">Pilih meja</option>
-                      {activeTables.map((table) => (
-                        <option key={table.id} value={table.id}>
-                          {table.name}
-                        </option>
-                      ))}
-                    </Select>
+                    <Input
+                      value={tableLabel}
+                      onChange={(event) => setTableLabel(event.target.value)}
+                      maxLength={16}
+                      placeholder="Nomor meja"
+                      aria-label="Nomor meja"
+                    />
                   ) : orderType === 'ONLINE' ? (
                     <Select
                       value={onlinePlatform}
@@ -751,19 +767,6 @@ export default function PosPage() {
                 )}
 
                 {!qrEnabled && entitlementsQuery.isSuccess && (
-                  <FeatureNotice feature="qr" className="mb-3" />
-                )}
-                {qrEnabled &&
-                  tablesQuery.isError &&
-                  !isFeatureNotInPlanError(tablesQuery.error) && (
-                    <div className="mb-3 flex items-center justify-between gap-2 rounded-lg border border-[#f0d6d6] bg-[#fbf3f3] px-3 py-2 text-[12px] text-out">
-                      <span>Gagal memuat data meja.</span>
-                      <Button size="sm" variant="ghost" onClick={() => void tablesQuery.refetch()}>
-                        Coba lagi
-                      </Button>
-                    </div>
-                  )}
-                {qrEnabled && isFeatureNotInPlanError(tablesQuery.error) && (
                   <FeatureNotice feature="qr" className="mb-3" />
                 )}
               </>
@@ -1006,7 +1009,7 @@ export default function PosPage() {
                   <p className="mt-0.5 text-[12px] text-muted">
                     {addTo
                       ? `Item tambahan · ${addTarget?.tableName ?? `#${addTo}`}`
-                      : `${ORDER_TYPE_LABELS[orderType]} · ${orderType === 'DINE_IN' ? (tableName ?? 'Pilih meja') : orderType === 'ONLINE' ? ONLINE_PLATFORM_LABELS[onlinePlatform] : 'Tanpa meja'}`}
+                      : `${ORDER_TYPE_LABELS[orderType]} · ${orderType === 'DINE_IN' ? (tableName ?? 'Isi nomor meja') : orderType === 'ONLINE' ? ONLINE_PLATFORM_LABELS[onlinePlatform] : 'Tanpa meja'}`}
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
@@ -1040,18 +1043,13 @@ export default function PosPage() {
                     <option value="DELIVERY">Delivery</option>
                     </Select>
                     {orderType === 'DINE_IN' ? (
-                      <Select
-                        value={tableId}
-                        onChange={(event) => setTableId(event.target.value)}
-                        aria-label="Meja"
-                      >
-                        <option value="">Pilih meja</option>
-                        {activeTables.map((table) => (
-                          <option key={table.id} value={table.id}>
-                            {table.name}
-                          </option>
-                        ))}
-                      </Select>
+                      <Input
+                        value={tableLabel}
+                        onChange={(event) => setTableLabel(event.target.value)}
+                        maxLength={16}
+                        placeholder="Nomor meja"
+                        aria-label="Nomor meja"
+                      />
                     ) : orderType === 'ONLINE' ? (
                       <Select
                         value={onlinePlatform}
@@ -1079,23 +1077,6 @@ export default function PosPage() {
                   )}
 
                   {!qrEnabled && entitlementsQuery.isSuccess && (
-                    <FeatureNotice feature="qr" compact className="mb-2" />
-                  )}
-                  {qrEnabled &&
-                    tablesQuery.isError &&
-                    !isFeatureNotInPlanError(tablesQuery.error) && (
-                      <div className="mb-2 flex items-center justify-between gap-2 rounded-lg border border-[#f0d6d6] bg-[#fbf3f3] px-3 py-2 text-[12px] text-out">
-                        <span>Gagal memuat data meja.</span>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => void tablesQuery.refetch()}
-                        >
-                          Coba lagi
-                        </Button>
-                      </div>
-                    )}
-                  {qrEnabled && isFeatureNotInPlanError(tablesQuery.error) && (
                     <FeatureNotice feature="qr" compact className="mb-2" />
                   )}
                 </>
@@ -1323,9 +1304,9 @@ export default function PosPage() {
               label={serviceFee.type === 'PERCENT' ? `Service fee (${serviceFee.value}%)` : 'Service fee'}
               value={formatIDR(totals.serviceAmount)}
             />
-          ) : (store?.settings.serviceRate ?? 0) > 0 && orderType !== 'ONLINE' && (
+          ) : effectiveServiceRate > 0 && orderType !== 'ONLINE' && (
             <SummaryRow
-              label={`Layanan (${store?.settings.serviceRate}%)`}
+              label={`Layanan (${effectiveServiceRate}%)`}
               value={formatIDR(totals.serviceAmount)}
             />
           )}
@@ -1368,6 +1349,25 @@ export default function PosPage() {
                 />
               </label>
             </div>
+
+            {canEditServiceRate && (
+              <div className="mt-2 shrink-0">
+                <label className="flex min-w-0 items-center justify-between gap-2 rounded-lg bg-soft px-3">
+                  <span className="text-[13px] font-medium text-ink">Layanan (%)</span>
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    min={0}
+                    max={100}
+                    value={serviceRateInput}
+                    onChange={(event) => setServiceRateInput(event.target.value)}
+                    placeholder={String(storeServiceRate)}
+                    aria-label="Persen layanan"
+                    className="h-10 w-24 bg-transparent text-right font-mono text-[14px] outline-none"
+                  />
+                </label>
+              </div>
+            )}
 
             {serviceFee && (
               <div className="mt-2 flex shrink-0 gap-2">
@@ -1487,6 +1487,12 @@ export default function PosPage() {
             </p>
           )}
         </div>
+        {paymentMethod === 'QRIS' && qrisQuery.data?.imageUrl && (
+          <div className="mt-2 rounded-lg border border-line bg-surface p-3 text-center">
+            <img src={qrisQuery.data.imageUrl} alt="QRIS toko" className="mx-auto max-h-64 w-auto object-contain" />
+            <p className="mt-1 text-[12px] text-muted">Tunjukkan ke pelanggan, lalu konfirmasi setelah uang masuk.</p>
+          </div>
+        )}
         {isCompliment && (
           <input
             value={complimentReason}

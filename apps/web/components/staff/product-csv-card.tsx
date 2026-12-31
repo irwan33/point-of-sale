@@ -8,6 +8,7 @@ import { useRef, useState } from 'react';
 import { ApiError, apiFetch, getApiErrorMessage } from '@/lib/api';
 import { buildCsvText, downloadCsvText, guardCsvText, parseCsvText, unguardCsvText } from '@/lib/csv-file';
 import { formatCsvDecimal, formatCsvRupiah, parseCsvDecimal, parseCsvRupiah } from '@/lib/csv-number';
+import { ReplaceAllToggle, ReplaceAllWarning } from './product-csv-replace';
 
 // Tipe kontrak P-007 (produk/spesifikasi/P-007-kontrak-api.md). Ditulis lokal karena skema
 // packages/shared/src/schemas/product-import.ts milik backend belum tersedia saat kartu ini dibuat.
@@ -47,11 +48,13 @@ export interface ProductImportResponse {
     newIngredients: number;
     ingredientPriceChanges: number;
     hppAffectedMenus: number;
+    removedMenus?: number;
   };
   menus: { name: string; action: 'NEW' | 'UPDATE' | 'UNCHANGED' | 'SKIPPED'; rows: number[] }[];
   issues: ProductImportIssue[];
   ingredientChanges: { name: string; oldCost: number; newCost: number; menus: number }[];
-  saved?: { menus: number; ingredients: number; failed: { menuName: string; rows: number[]; message: string }[] };
+  removedNames?: string[];
+  saved?: { menus: number; ingredients: number; removed?: number; failed: { menuName: string; rows: number[]; message: string }[] };
 }
 
 export interface ProductExportRow {
@@ -326,19 +329,22 @@ export function ProductCsvCard() {
   const [updatePrices, setUpdatePrices] = useState(false);
   const [preview, setPreview] = useState<ProductImportResponse | null>(null);
   const [result, setResult] = useState<ProductImportResponse | null>(null);
+  const [replaceAll, setReplaceAll] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
   function reset() {
+    setConfirmDelete(false);
     setFile(null);
     setPreview(null);
     setResult(null);
     setUpdatePrices(false);
   }
 
-  function body(ready: ReadyFile, prices: boolean) {
-    return { rows: ready.rows, rowErrors: ready.rowErrors, updateIngredientPrices: prices };
+  function body(ready: ReadyFile, prices: boolean, replace = replaceAll) {
+    return { rows: ready.rows, rowErrors: ready.rowErrors, updateIngredientPrices: prices, ...(replace ? { replaceAll: true } : {}) };
   }
 
-  async function runPreview(ready: ReadyFile, prices: boolean) {
+  async function runPreview(ready: ReadyFile, prices: boolean, replace = replaceAll) {
     setBusy('preview');
     setMessage('');
     setResult(null);
@@ -347,7 +353,7 @@ export function ProductCsvCard() {
         // Semua baris salah baca: tidak ada yang bisa diperiksa server (rows minimal 1).
         setPreview(localPreview(ready.rowErrors));
       } else {
-        setPreview(await apiFetch<ProductImportResponse>('/products/import/preview', { method: 'POST', body: body(ready, prices) }));
+        setPreview(await apiFetch<ProductImportResponse>('/products/import/preview', { method: 'POST', body: body(ready, prices, replace) }));
       }
     } catch (error) {
       setPreview(null);
@@ -417,6 +423,8 @@ export function ProductCsvCard() {
 
   const errorCount = preview?.issues.filter((issue) => issue.level === 'ERROR').length ?? 0;
   const savableMenus = preview?.menus.filter((menu) => menu.action !== 'SKIPPED').length ?? 0;
+  const removedCount = replaceAll ? (preview?.summary.removedMenus ?? 0) : 0;
+  const replaceBlocked = replaceAll && (errorCount > 0 || (removedCount > 0 && !confirmDelete));
 
   return (
     <SectionCard title="Impor / ekspor menu dan resep (CSV)" action={<Badge tone="muted">CSV</Badge>}>
@@ -424,6 +432,16 @@ export function ProductCsvCard() {
         Satu baris per bahan di resep. Dari berkas ini kami hitung HPP (modal bahan per porsi) tiap menu. Menu tanpa
         resep cukup satu baris dengan kolom bahan kosong.
       </p>
+
+      <ReplaceAllToggle
+        checked={replaceAll}
+        disabled={busy !== null}
+        onChange={(checked) => {
+          setReplaceAll(checked);
+          setConfirmDelete(false);
+          if (file) void runPreview(file, updatePrices, checked);
+        }}
+      />
 
       <div className="mt-3 flex flex-wrap gap-2">
         <Button className="h-11 text-[13px]" onClick={() => downloadCsvText('template-menu-resep.csv', TEMPLATE_CSV)} disabled={busy !== null}>
@@ -496,11 +514,21 @@ export function ProductCsvCard() {
             </div>
           )}
 
+          {replaceAll && errorCount === 0 && (
+            <ReplaceAllWarning count={removedCount} names={preview.removedNames ?? []} confirmed={confirmDelete} onConfirm={setConfirmDelete} />
+          )}
+
           <IssueList issues={preview.issues} />
 
           <div className="mt-3 flex flex-wrap gap-2">
-            <Button className="h-11 text-[13px]" variant="dark" onClick={() => void save()} disabled={busy !== null || savableMenus === 0}>
-              {busy === 'import' ? 'Menyimpan...' : errorCount === 0 ? 'Simpan' : `Simpan yang benar saja (${savableMenus} menu)`}
+            <Button className="h-11 text-[13px]" variant="dark" onClick={() => void save()} disabled={busy !== null || savableMenus === 0 || replaceBlocked}>
+              {busy === 'import'
+                ? 'Menyimpan...'
+                : removedCount > 0
+                  ? `Simpan dan hapus ${removedCount} menu permanen`
+                  : errorCount === 0
+                    ? 'Simpan'
+                    : `Simpan yang benar saja (${savableMenus} menu)`}
             </Button>
             <Button className="h-11 text-[13px]" onClick={reset} disabled={busy !== null}>
               Batal
@@ -543,6 +571,7 @@ function ImportResult({ result, onRecheck, onClose }: { result: ProductImportRes
         {result.summary.newMenus} menu baru, {result.summary.updatedMenus} diubah, {newIngredients} bahan baru dibuat. {failedMenus} gagal.
       </p>
       {newIngredients > 0 && <p className="mt-1 text-[13px] text-low">{newIngredients} bahan baru berstok 0. Isi stok di Inventory.</p>}
+      {(result.saved?.removed ?? 0) > 0 && <p className="mt-1 text-[13px] font-semibold text-out">{result.saved?.removed} menu lama dihapus permanen.</p>}
       <p className="mt-1 text-[13px] text-muted">Salah? Ubah di Produk dan Inventory.</p>
 
       {notSaved.length > 0 && (
