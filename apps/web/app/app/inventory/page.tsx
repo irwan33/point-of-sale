@@ -29,6 +29,7 @@ import {
 import { useMemo, useState } from 'react';
 
 import { apiFetch, buildQuery, getApiErrorMessage } from '@/lib/api';
+import { apiFetchAll } from '@/lib/api-all';
 import { formatDateTime, ingredientStatusTone } from '@/lib/format';
 import type { IngredientDto, StockMovementDto } from '@/lib/types';
 
@@ -125,7 +126,7 @@ export default function InventoryPage() {
 
   const ingredientsQuery = useQuery({
     queryKey: ['ingredients', 'inventory'],
-    queryFn: () => apiFetch<IngredientDto[]>('/ingredients?limit=100&active=true'),
+    queryFn: () => apiFetchAll<IngredientDto>('/ingredients?limit=100&active=true'),
   });
 
   const logQueryString = buildQuery({

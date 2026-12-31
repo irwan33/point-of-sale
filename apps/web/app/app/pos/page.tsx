@@ -39,6 +39,7 @@ import { CartLineNote } from './cart-line-note';
 import { useEffect, useMemo, useState } from 'react';
 
 import { ApiError, apiFetch, getApiErrorMessage } from '@/lib/api';
+import { apiFetchAll } from '@/lib/api-all';
 import { parseShippingInput } from '@/lib/csv-number';
 import { useIsPhone } from '@/lib/use-phone';
 import { groupErrors, modifierLabels, selectedWithGroups, unitPrice as pickerUnitPrice } from '@/lib/modifier-picker';
@@ -137,7 +138,7 @@ export default function PosPage() {
 
   const productsQuery = useQuery({
     queryKey: ['products', 'pos'],
-    queryFn: () => apiFetch<ProductDto[]>('/products?limit=100&includeInactive=false'),
+    queryFn: () => apiFetchAll<ProductDto>('/products?limit=100&includeInactive=false'),
     refetchInterval: 20_000,
   });
 

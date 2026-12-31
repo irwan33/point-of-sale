@@ -25,6 +25,7 @@ import { BusinessesOverview } from '@/components/staff/businesses-overview';
 import { OnboardingCard } from '@/components/staff/onboarding-card';
 import { OrderDetailModal } from '@/components/staff/order-detail-modal';
 import { apiFetch, getApiErrorMessage } from '@/lib/api';
+import { apiFetchAll } from '@/lib/api-all';
 import { hasFeature, useEntitlements } from '@/lib/entitlements';
 import { formatDateTime, greeting, orderStatusTone, tableStatusTone } from '@/lib/format';
 import type { DashboardData, OrderDto, RevenueSeries, TableDto } from '@/lib/types';
@@ -70,7 +71,7 @@ export default function HomePage() {
 
   const tablesQuery = useQuery({
     queryKey: ['tables', 'home'],
-    queryFn: () => apiFetch<TableDto[]>('/tables?limit=100'),
+    queryFn: () => apiFetchAll<TableDto>('/tables?limit=100'),
     enabled: variant === 'TAB' && qrEnabled,
   });
 
