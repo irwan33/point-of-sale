@@ -1460,3 +1460,8 @@ Menjawab K1-K7 (catatan 07b423c); keputusan lengkap dan daftar endpoint terbatas
 - Tes: API product-delete-permanent 2; web +2 (popup konfirmasi/Batal tidak memanggil API, tersedia di filter Nonaktif); 1 tes lama diubah labelnya (Hapus → Nonaktifkan), asersinya sama. Gate: lint 0, typecheck 0, shared 140, ui 5, admin-web 10, web 412, api 529, build lulus.
 - Menu dengan grup pilihan (modifier) dan pernah terjual: tes API membuktikan hapus permanen berhasil (satu tes baru, paket Expert): menu hilang, pilihan di pesanan lama tetap tersimpan sebagai riwayat (nama dan harga), grup pilihan milik toko tidak ikut hilang, menu lain utuh. Semua relasi ke produk di skema memakai onDelete Cascade.
 - APK (branch feat/produk-status-hapus, repo POS_apps_android): filter Aktif/Nonaktif, Aktifkan, Nonaktifkan, dan Hapus permanen dengan popup yang sama. 1 tes ViewModel baru (121 tes, 0 gagal), `assembleDebug` dan kompilasi iOS lulus; dicoba di emulator tablet (daftar Aktif 86 / Nonaktif 4, tombol muat di 1024dp, popup tampil, Batal tidak menghapus). Penghapusan nyata di tablet tidak dijalankan.
+
+### Deploy 2026-12-31 13:35 WIB (main d8a561f): filter Aktif/Nonaktif dan hapus permanen
+- Tanpa migrasi. Backup `pos-20261231T063432Z-pre-deploy.sql.gz`, rollback `app-d9aaaf1-pre-d8a561f.tgz`. Kedua aplikasi di-stop lewat cPanel, paket diekstrak, lalu di-start. ubykasir.com 200, subdomain 307, API produk 401 tanpa login; `DELETE /products/:id/permanent` 401 (rute ada; rute tak dikenal 404).
+- Gate sebelum deploy: lint 0, typecheck 0, shared 140, ui 5, admin-web 10, web 412, api 530, build lulus.
+- APK: fitur sama sudah di main APK (7081afd), belum dirilis (menunggu 0.1.4).
