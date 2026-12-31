@@ -24,6 +24,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 
 import { apiFetch, apiUploadFile, getApiErrorMessage } from '@/lib/api';
+import { apiFetchAll } from '@/lib/api-all';
 import { useAuth } from '@/components/providers/auth-provider';
 import { FeatureNotice } from '@/components/staff/feature-notice';
 import { hasFeature, useEntitlements } from '@/lib/entitlements';
@@ -89,17 +90,17 @@ export default function ProductsPage() {
 
   const productsQuery = useQuery({
     queryKey: ['products', 'manage'],
-    queryFn: () => apiFetch<ProductDto[]>('/products?limit=100&includeInactive=true'),
+    queryFn: () => apiFetchAll<ProductDto>('/products?limit=100&includeInactive=true'),
   });
 
   const categoriesQuery = useQuery({
     queryKey: ['categories'],
-    queryFn: () => apiFetch<CategoryDto[]>('/categories?limit=100'),
+    queryFn: () => apiFetchAll<CategoryDto>('/categories?limit=100'),
   });
 
   const ingredientsQuery = useQuery({
     queryKey: ['ingredients', 'products'],
-    queryFn: () => apiFetch<IngredientDto[]>('/ingredients?limit=100&active=true'),
+    queryFn: () => apiFetchAll<IngredientDto>('/ingredients?limit=100&active=true'),
     enabled: hasFeature(entitlementsQuery.data, 'inv'),
   });
 

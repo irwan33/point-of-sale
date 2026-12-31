@@ -1435,3 +1435,12 @@ Menjawab K1-K7 (catatan 07b423c); keputusan lengkap dan daftar endpoint terbatas
 - Gate: lint 0, typecheck 0, shared 140, ui 5, admin-web 10, web 401, api 527, build lulus. SMTP production terisi (kunci ada; isi tidak dicetak).
 - Penyimpangan: pemilik meminta "pemilik atau manajer" yang mengisi email; manajer tidak punya izin manage_staff dan tab Staf hanya untuk pemilik, jadi baru pemilik. Memberi manajer izin itu menunggu keputusan.
 - Menunggu pemilik: izin manajer, commit/merge/deploy (tanpa migrasi baru), APK belum mendukung login email untuk kasir/dapur.
+
+## Daftar lebih dari 100 data (branch feat/daftar-lebih-100 web, fix/daftar-lebih-100 APK; belum commit)
+- Laporan pengguna: produk "mentok di 100". Bukan batas paket: `plans.max_products` kosong (tak terbatas) untuk Basic dan Per Usaha di production (query baca-saja). Penyebab: server membatasi satu halaman 100 data (`MAX_PAGE_SIZE`), dan layar web/APK hanya membaca halaman pertama; produk ke-101 dst tersimpan tetapi tidak tampil di Kasir/Produk.
+- Perbaikan web: `lib/api-all.ts` (`apiFetchAll`, baca halaman sampai tidak penuh, maksimal 50 halaman) dipakai untuk produk, kategori, bahan, meja, staf di Kasir, Produk, Website, Inventory, Beranda, Meja, Pengaturan, Onboarding. Path halaman pertama tidak berubah.
+- Perbaikan APK: `allPages` (sudah ada) kini dipakai untuk produk, kategori, bahan, meja, staf dan menangani path berparameter.
+- Tes: web api-all 5 + pos-many-products 1 (130 menu tampil, halaman 2 diminta); APK DataTest +2 (130 kategori dua halaman; filter produk dipertahankan).
+- Gate web: lint 0, typecheck 0, shared 140, ui 5, admin-web 10, web 407, api 527, build lulus. Gate APK: 120 tes, 0 gagal, assembleDebug dan kompilasi iOS lulus.
+- Tidak dicakup: daftar pesanan (KDS), pinjaman, aset tetap (tetap 100 pertama).
+- Menunggu pemilik: commit/merge/deploy web; APK 0.1.3 memuat ini.

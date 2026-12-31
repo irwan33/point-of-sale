@@ -47,6 +47,7 @@ import { ProductCsvCard } from '@/components/staff/product-csv-card';
 import { ProductCsvBasicCard } from '@/components/staff/product-csv-basic-card';
 import { hasFeature, useEntitlements } from '@/lib/entitlements';
 import { apiFetch, getApiErrorMessage } from '@/lib/api';
+import { apiFetchAll } from '@/lib/api-all';
 import { formatDateTime, initials } from '@/lib/format';
 import type {
   AuditLogDto,
@@ -256,7 +257,7 @@ export default function SettingsPage() {
 
   const staffQuery = useQuery({
     queryKey: ['staff'],
-    queryFn: () => apiFetch<StaffDto[]>('/staff?limit=100'),
+    queryFn: () => apiFetchAll<StaffDto>('/staff?limit=100'),
     enabled: canManageStaff,
   });
 
@@ -588,10 +589,10 @@ export default function SettingsPage() {
     try {
       const [storeData, products, ingredients, orders, categories] = await Promise.all([
         apiFetch<StoreDto>('/store'),
-        apiFetch<ProductDto[]>('/products?limit=100&includeInactive=true'),
-        apiFetch<IngredientDto[]>('/ingredients?limit=100'),
+        apiFetchAll<ProductDto>('/products?limit=100&includeInactive=true'),
+        apiFetchAll<IngredientDto>('/ingredients?limit=100'),
         apiFetch<OrderSummaryDto[]>('/orders?limit=100'),
-        apiFetch<CategoryDto[]>('/categories?limit=100'),
+        apiFetchAll<CategoryDto>('/categories?limit=100'),
       ]);
 
       const payload = JSON.stringify(

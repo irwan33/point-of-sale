@@ -5,6 +5,7 @@ import { Badge, Button, Card } from '@pos/ui';
 import Link from 'next/link';
 
 import { apiFetch } from '@/lib/api';
+import { apiFetchAll } from '@/lib/api-all';
 import { hasFeature, useEntitlements } from '@/lib/entitlements';
 import type { CategoryDto, ExpenseListResponse, IngredientDto, ProductDto } from '@/lib/types';
 
@@ -23,7 +24,7 @@ export function OnboardingCard() {
 
   const products = useQuery({
     queryKey: ['products', 'onboarding'],
-    queryFn: () => apiFetch<ProductDto[]>('/products?limit=100'),
+    queryFn: () => apiFetchAll<ProductDto>('/products?limit=100'),
     enabled: ready,
   });
   const categories = useQuery({
@@ -38,7 +39,7 @@ export function OnboardingCard() {
   });
   const ingredients = useQuery({
     queryKey: ['ingredients', 'onboarding'],
-    queryFn: () => apiFetch<IngredientDto[]>('/ingredients?limit=100&active=true'),
+    queryFn: () => apiFetchAll<IngredientDto>('/ingredients?limit=100&active=true'),
     enabled: ready && inventory,
   });
 

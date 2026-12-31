@@ -19,6 +19,7 @@ import { useState } from 'react';
 
 import { OrderDetailModal } from '@/components/staff/order-detail-modal';
 import { apiFetch, getApiErrorMessage } from '@/lib/api';
+import { apiFetchAll } from '@/lib/api-all';
 import type { OrderDto, TableDto, TableQrDto } from '@/lib/types';
 
 interface TableForm {
@@ -44,7 +45,7 @@ export default function TablesPage() {
 
   const tablesQuery = useQuery({
     queryKey: ['tables', 'manage'],
-    queryFn: () => apiFetch<TableDto[]>('/tables?limit=100'),
+    queryFn: () => apiFetchAll<TableDto>('/tables?limit=100'),
   });
 
   const qrQuery = useQuery({

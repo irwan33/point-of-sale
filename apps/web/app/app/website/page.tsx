@@ -17,6 +17,7 @@ import {
 import Link from 'next/link';
 
 import { apiFetch, getApiErrorMessage } from '@/lib/api';
+import { apiFetchAll } from '@/lib/api-all';
 import { channelStatusTone } from '@/lib/format';
 import type { ChannelSyncDto, ProductDto, StoreDto } from '@/lib/types';
 
@@ -37,7 +38,7 @@ export default function WebsitePage() {
 
   const productsQuery = useQuery({
     queryKey: ['products', 'website'],
-    queryFn: () => apiFetch<ProductDto[]>('/products?limit=100&includeInactive=false'),
+    queryFn: () => apiFetchAll<ProductDto>('/products?limit=100&includeInactive=false'),
   });
 
   const settingsMutation = useMutation({
