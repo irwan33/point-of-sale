@@ -241,8 +241,10 @@ export default function SettingsPage() {
     email: '',
   });
   // Akun MANAGER dengan email hanya dibuat OWNER; manajer mengatur password lewat kode di /lupa-password.
-  const managerEmailAllowed = staff?.role === 'OWNER' && staffForm.role === 'MANAGER';
+  const staffEmailAllowed = staff?.role === 'OWNER';
   const [pinStaff, setPinStaff] = useState<StaffDto | null>(null);
+  const [emailStaff, setEmailStaff] = useState<StaffDto | null>(null);
+  const [loginEmail, setLoginEmail] = useState('');
   const [newPin, setNewPin] = useState('');
 
   const storeQuery = useQuery({
@@ -517,7 +519,7 @@ export default function SettingsPage() {
           name: staffForm.name,
           role: staffForm.role,
           pin: staffForm.pin,
-          ...(managerEmailAllowed && staffForm.email.trim()
+          ...(staffEmailAllowed && staffForm.email.trim()
             ? { email: staffForm.email.trim().toLowerCase() }
             : {}),
         },
@@ -526,6 +528,22 @@ export default function SettingsPage() {
       toast('Staf ditambahkan.', 'success');
       setStaffForm({ name: '', role: 'CASHIER', pin: '', email: '' });
       void queryClient.invalidateQueries({ queryKey: ['staff'] });
+    },
+    onError: (error) => toast(getApiErrorMessage(error), 'error'),
+  });
+
+  const staffEmailMutation = useMutation({
+    mutationFn: async () => {
+      if (!emailStaff) throw new Error('Staf belum dipilih.');
+      return apiFetch<{ linked: boolean }>(`/staff/${emailStaff.id}/email`, {
+        method: 'POST',
+        body: { email: loginEmail.trim().toLowerCase() },
+      });
+    },
+    onSuccess: () => {
+      toast('Email login ditambahkan. Staf mengatur password lewat Lupa password.', 'success');
+      setEmailStaff(null);
+      setLoginEmail('');
     },
     onError: (error) => toast(getApiErrorMessage(error), 'error'),
   });
@@ -1541,6 +1559,17 @@ export default function SettingsPage() {
                           >
                             Ubah PIN
                           </Button>
+                          {member.role !== 'OWNER' && (
+                            <Button
+                              size="sm"
+                              onClick={() => {
+                                setEmailStaff(member);
+                                setLoginEmail('');
+                              }}
+                            >
+                              Email login
+                            </Button>
+                          )}
                           <Button
                             size="sm"
                             onClick={() => staffStatusMutation.mutate(member)}
@@ -1596,10 +1625,10 @@ export default function SettingsPage() {
                       }
                     />
                   </Field>
-                  {managerEmailAllowed && (
+                  {staffEmailAllowed && (
                     <Field
-                      label="Email login manajer (opsional)"
-                      hint="Manajer mengatur password lewat kode di halaman Lupa password."
+                      label="Email login (opsional)"
+                      hint="Staf mengatur password sendiri lewat kode di halaman Lupa password. Setelah itu tetap memasukkan PIN."
                     >
                       <Input
                         type="email"
@@ -1731,6 +1760,35 @@ export default function SettingsPage() {
             inputMode="numeric"
             onChange={(event) => setNewPin(event.target.value)}
           />
+        </Field>
+      </Modal>
+
+      <Modal
+        open={Boolean(emailStaff)}
+        onClose={() => setEmailStaff(null)}
+        title={emailStaff ? `Email login ${emailStaff.name}` : 'Email login'}
+        size="sm"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setEmailStaff(null)} className="flex-1">
+              Batal
+            </Button>
+            <Button
+              variant="dark"
+              className="flex-1"
+              onClick={() => staffEmailMutation.mutate()}
+              disabled={staffEmailMutation.isPending || !/^\S+@\S+\.\S+$/.test(loginEmail.trim())}
+            >
+              Simpan
+            </Button>
+          </>
+        }
+      >
+        <Field
+          label="Email staf"
+          hint="Staf mengatur password sendiri lewat kode di halaman Lupa password. Setelah itu tetap memasukkan PIN."
+        >
+          <Input type="email" name="loginEmail" value={loginEmail} onChange={(event) => setLoginEmail(event.target.value)} />
         </Field>
       </Modal>
     </div>

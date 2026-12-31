@@ -18,6 +18,7 @@ function parseOrThrow<T>(result: { success: true; data: T } | { success: false; 
 }
 
 async function accountFor(user: JwtPayload) {
+  // Kasir dan dapur tidak membuat akun sendiri: pemilik yang menautkan email (POST /staff/:id/email).
   if (user.role !== 'OWNER' && user.role !== 'MANAGER') throw forbidden('Akun login hanya untuk pemilik dan manajer.');
   const link = await prismaAdmin.staffIdentity.findFirst({
     where: { staffId: user.sub, tenantId: user.tenantId },

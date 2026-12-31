@@ -7,7 +7,7 @@ import { LoginSteps } from '@/components/auth/login-steps';
 import { PinPad } from '@/components/auth/pin-pad';
 import { initials } from '@/lib/format';
 
-export type DashboardRole = 'OWNER' | 'MANAGER';
+export type DashboardRole = 'OWNER' | 'MANAGER' | 'CASHIER' | 'KITCHEN';
 export type PickerTenant = {
   slug: string;
   name: string;
@@ -19,6 +19,8 @@ export type PickerTenant = {
 export const ROLE_LABELS: Record<DashboardRole, { label: string; description: string }> = {
   OWNER: { label: 'Pemilik', description: 'Akses penuh: keuangan, staf, paket, dan pengaturan.' },
   MANAGER: { label: 'Manajer', description: 'Operasional harian, produk, stok, dan laporan.' },
+  CASHIER: { label: 'Kasir', description: 'Membuat pesanan dan menerima pembayaran.' },
+  KITCHEN: { label: 'Dapur', description: 'Mengubah status persiapan pesanan.' },
 };
 
 function TenantLogo({ tenant }: { tenant: PickerTenant }) {
@@ -156,7 +158,7 @@ export function TenantPicker(props: {
           <div role="alert" data-testid="picker-empty" className="text-center">
             <h1 className="mb-2 text-[19px] font-bold text-ink">Belum ada akses usaha</h1>
             <p className="text-[12px] text-muted">
-              Akun {props.email ?? 'ini'} belum memiliki akses pemilik atau manajer ke usaha aktif
+              Akun {props.email ?? 'ini'} belum memiliki akses ke usaha aktif
               mana pun. Minta undangan dari pemilik usaha
               {props.canAddTenant ? ', atau tambah usaha Anda sendiri' : ''}.
             </p>

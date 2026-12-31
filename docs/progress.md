@@ -1419,3 +1419,19 @@ Menjawab K1-K7 (catatan 07b423c); keputusan lengkap dan daftar endpoint terbatas
 - Item 1: impor CSV "Ganti seluruh menu" (Basic dan Expert), hapus permanen menu yang tidak ada di berkas; hanya jalan bila berkas bebas galat; wajib centang konfirmasi; riwayat pesanan utuh (productId jadi null, nama dan harga tersimpan); audit per menu. Tes: product-import-replace (4), product-csv-replace (3).
 - Gate: lint 0, typecheck 0, tes shared 140, ui 5, admin-web 10, web 401, api 522 lulus, build lulus.
 - Menunggu pemilik: persetujuan commit/push/merge/deploy (2 migrasi baru); rilis APK 0.1.3 (item 2, 3, 6 belum ada di APK); item 4 (butuh alamat browser dan pesan galat persis); item 5 (keputusan keamanan: pemilik/manajer mengetahui kata sandi staf).
+
+### Deploy 2026-12-31 (main 6f1d226): SELESAI 10:32 WIB
+- Backup DB `pos-20261231T031634Z-pre-deploy.sql.gz` (70 tabel), rollback `app-a5c3980-pre-6f1d226.tgz`.
+- Penyebab gagal awal: `prisma migrate deploy` abort (exit 134) karena batas 40 proses hosting tercapai (cPanel: 14 kali dalam 24 jam). Solusi: stop `ubykasir-app` dan `ubykasir-tenant` di cPanel, migrasi, ekstrak, start lagi.
+- Dua migrasi terpasang dan terverifikasi (`qris_image_url`, `table_label`); `/api/v1/store/qris` tanpa login = 401; ubykasir.com 200.
+- Menunggu pemilik: cara deploy berikutnya harus stop aplikasi dulu, atau minta Rumahweb menaikkan batas proses.
+
+## Item 5: login email dan sandi untuk kasir dan dapur (branch feat/login-email-staf, belum commit)
+- Keputusan: pemilik mengisi email staf; staf menetapkan sandi sendiri lewat kode di /lupa-password (pemilik tidak pernah tahu sandi). Setelah login email tetap ada langkah pilih usaha, pilih peran, lalu PIN.
+- API: `POST /staff/:id/email` (izin manage_staff = pemilik); `POST /staff` menerima `email` untuk MANAGER/CASHIER/KITCHEN (bukan OWNER); pemilih usaha dan handoff menerima semua peran. Email manajer tetap hanya oleh pemilik; staf yang sudah punya email dijawab 409; OWNER lewat jalur ini ditolak.
+- Web: kolom "Email login" di form tambah staf, tombol "Email login" per baris staf, tautan "Masuk dengan email" untuk semua peran, label peran Kasir/Dapur di pemilih usaha.
+- Tes: login-email 15 (6 baru: kasir, dapur, nonaktif, tautkan email, batas peran, 404), login-client diperbarui (kasir/dapur kini punya tautan email; tes lama yang menegaskan "hanya PIN" diganti sesuai keputusan).
+- Self-service /auth/me/email dan /auth/me/password tetap hanya OWNER/MANAGER (tes password-auth tidak berubah).
+- Gate: lint 0, typecheck 0, shared 140, ui 5, admin-web 10, web 401, api 527, build lulus. SMTP production terisi (kunci ada; isi tidak dicetak).
+- Penyimpangan: pemilik meminta "pemilik atau manajer" yang mengisi email; manajer tidak punya izin manage_staff dan tab Staf hanya untuk pemilik, jadi baru pemilik. Memberi manajer izin itu menunggu keputusan.
+- Menunggu pemilik: izin manajer, commit/merge/deploy (tanpa migrasi baru), APK belum mendukung login email untuk kasir/dapur.

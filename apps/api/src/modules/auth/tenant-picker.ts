@@ -23,7 +23,7 @@ import { buildTenantHandoffUrl } from '../../lib/tenant-url';
 import type { AppInstance } from '../../types';
 import { addTenantDraftCookie } from './register';
 
-export type DashboardRole = 'OWNER' | 'MANAGER';
+export type DashboardRole = 'OWNER' | 'MANAGER' | 'CASHIER' | 'KITCHEN';
 export type EligibleTenant = {
   slug: string;
   name: string;
@@ -42,7 +42,7 @@ export type TenantMembership = {
 
 const HANDOFF_TTL_MS = 60_000;
 
-/** Keanggotaan dashboard milik identitas akun: staf aktif OWNER/MANAGER tertaut di tenant yang tidak SUSPENDED/TERMINATED. */
+/** Keanggotaan dashboard milik identitas akun: staf aktif tertaut (pemilik, manajer, kasir, dapur) di tenant yang tidak SUSPENDED/TERMINATED. */
 export async function loadTenantMemberships(identityId: string): Promise<TenantMembership[]> {
   const links = await prismaAdmin.staffIdentity.findMany({
     where: { identityId },
@@ -71,7 +71,6 @@ export async function loadTenantMemberships(identityId: string): Promise<TenantM
   for (const member of staff) {
     if (!links.some((link) => link.staffId === member.id && link.tenantId === member.tenantId))
       continue;
-    if (member.role !== 'OWNER' && member.role !== 'MANAGER') continue;
     if (member.tenant.status === 'SUSPENDED' || member.tenant.status === 'TERMINATED') continue;
     const existing = tenants.get(member.tenant.slug);
     if (existing) {
