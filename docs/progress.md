@@ -1444,3 +1444,7 @@ Menjawab K1-K7 (catatan 07b423c); keputusan lengkap dan daftar endpoint terbatas
 - Gate web: lint 0, typecheck 0, shared 140, ui 5, admin-web 10, web 407, api 527, build lulus. Gate APK: 120 tes, 0 gagal, assembleDebug dan kompilasi iOS lulus.
 - Tidak dicakup: daftar pesanan (KDS), pinjaman, aset tetap (tetap 100 pertama).
 - Menunggu pemilik: commit/merge/deploy web; APK 0.1.3 memuat ini.
+
+### Deploy 2026-12-31 11:38 WIB (main d9aaaf1): perbaikan daftar lebih dari 100 data
+- Tanpa migrasi. Backup `pos-20261231T043734Z-pre-deploy.sql.gz`, rollback `app-6f1d226-pre-d9aaaf1.tgz`. Kedua aplikasi di-stop lewat cPanel, paket diekstrak, lalu di-start; ubykasir.com 200, subdomain 307, API 401 tanpa login.
+- APK: perbaikan sama sudah di-commit di branch `fix/daftar-lebih-100` (37aa043, di atas `feat/pilih-peran-saat-buka`), belum di-merge; ikut rilis 0.1.3.
