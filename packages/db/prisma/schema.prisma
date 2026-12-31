@@ -185,6 +185,7 @@ model StoreSetting {
   hoursEnabled       Boolean       @default(false) @map("hours_enabled")
   outletClosed       Boolean       @default(false) @map("outlet_closed")
   paymentMethods     Json          @default("{\"CASH\":true,\"QRIS\":true,\"CARD\":true,\"UNPAID\":true}") @map("payment_methods")
+  qrisImageUrl       String?       @map("qris_image_url") @db.MediumText
   createdAt          DateTime      @default(now()) @map("created_at") @db.DateTime(3)
   updatedAt          DateTime      @updatedAt @map("updated_at") @db.DateTime(3)
 
@@ -581,6 +582,7 @@ model Order {
   channel         OrderChannel
   type            OrderType
   tableId         String?        @map("table_id") @db.Char(36)
+  tableLabel      String?        @map("table_label") @db.VarChar(16)
   tableSessionId  String?        @map("table_session_id") @db.Char(36)
   onlinePlatform  OnlinePlatform? @map("online_platform")
   customerName    String?        @map("customer_name") @db.VarChar(80)
@@ -616,6 +618,7 @@ model Order {
   stockMovements  StockMovement[]
 
   @@unique([storeId, orderNo])
+  @@index([storeId, tableLabel])
   @@index([storeId, status])
   @@index([storeId, createdAt])
   @@index([storeId, channel])

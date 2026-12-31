@@ -62,6 +62,8 @@ export interface CreateOrderParams {
   channel: OrderChannel;
   type: OrderType;
   tableId: string | null;
+  /** Nomor meja dine-in kasir yang diketik; bukan relasi ke data meja. */
+  tableLabel?: string | null;
   tableSessionId: string | null;
   onlinePlatform?: OnlinePlatform | null;
   customer: { name: string; phone: string } | null;
@@ -73,6 +75,8 @@ export interface CreateOrderParams {
   /** Pesanan kasir dari antrean offline: tetap diterima (stok boleh minus, outlet tutup, meja berisi); `at` = jam penjualan. */
   offline?: { at: Date | null };
   serviceFee?: ServiceFee;
+  /** Persen layanan yang diubah kasir saat bayar (menimpa default toko); gugur pada online food dan komplimen. */
+  serviceRate?: number;
   /** Ongkir Rupiah bulat; hanya pesanan DELIVERY kanal POS, bukan komplimen. */
   shippingAmount?: number;
   idempotencyKey: string;
@@ -511,6 +515,11 @@ export async function confirmOrderTx(
   });
 }
 
+/** Persen layanan yang berlaku untuk pesanan: ubahan kasir ('RATE') atau default toko. */
+function orderServiceRate(order: { serviceFeeType: string | null; serviceFeeValue: Prisma.Decimal | null }, storeRate: Prisma.Decimal): number {
+  return order.serviceFeeType === 'RATE' ? numberValue(order.serviceFeeValue) : numberValue(storeRate);
+}
+
 /** Service fee online food yang tersimpan di pesanan (null = pakai service toko). */
 function orderServiceFee(order: { serviceFeeType: string | null; serviceFeeValue: Prisma.Decimal | null }): ServiceFee | null {
   return order.serviceFeeType === 'AMOUNT' || order.serviceFeeType === 'PERCENT'
@@ -535,6 +544,10 @@ export async function createOrder(params: CreateOrderParams): Promise<CreateOrde
   // Online food: service toko diganti fee yang diisi kasir (kosong = Rp0); gugur pada komplimen.
   const serviceFee: ServiceFee | null =
     params.type === 'ONLINE' && !isCompliment ? (params.serviceFee ?? { type: 'AMOUNT', value: 0 }) : null;
+  const serviceRateOverride = params.type !== 'ONLINE' && !isCompliment ? (params.serviceRate ?? null) : null;
+  if (serviceRateOverride !== null && (!(serviceRateOverride >= 0 && serviceRateOverride <= 100) || params.channel !== 'POS')) {
+    throw badRequest('Persen layanan harus 0 sampai 100 dan hanya untuk pesanan kasir');
+  }
   // Ongkir titipan kurir: dijaga lagi di sini karena createOrder juga dipanggil dari rute publik.
   const shippingAmount = params.shippingAmount ?? 0;
   if (!Number.isSafeInteger(shippingAmount) || shippingAmount < 0) {
@@ -565,11 +578,12 @@ export async function createOrder(params: CreateOrderParams): Promise<CreateOrde
     await assertTable(tx, params.store, params.tableId, params.tableSessionId);
 
     // Satu open order per meja dari kasir: item baru harus masuk ke pesanan yang sama, bukan nomor baru.
-    if (params.channel === 'POS' && params.type === 'DINE_IN' && params.tableId && !offline) {
+    const tableLabel = params.channel === 'POS' && params.type === 'DINE_IN' && !params.tableId ? (params.tableLabel?.trim() || null) : null;
+    if (params.channel === 'POS' && params.type === 'DINE_IN' && (params.tableId || tableLabel) && !offline) {
       const open = await tx.order.findFirst({
         where: {
           storeId: params.store.id,
-          tableId: params.tableId,
+          ...(params.tableId ? { tableId: params.tableId } : { tableLabel }),
           type: 'DINE_IN',
           paymentStatus: 'UNPAID',
           status: { not: 'CANCELLED' },
@@ -626,7 +640,7 @@ export async function createOrder(params: CreateOrderParams): Promise<CreateOrde
     const totals = computeOrderTotals({
       subtotal,
       discountPercent,
-      serviceRate: numberValue(settings.serviceRate),
+      serviceRate: serviceRateOverride ?? numberValue(settings.serviceRate),
       taxRate: numberValue(settings.taxRate),
       rounding: settings.rounding,
       serviceFee,
@@ -647,6 +661,7 @@ export async function createOrder(params: CreateOrderParams): Promise<CreateOrde
         channel: params.channel,
         type: params.type,
         tableId: params.tableId,
+        tableLabel,
         tableSessionId: params.tableSessionId,
         onlinePlatform: params.type === 'ONLINE' ? (params.onlinePlatform ?? null) : null,
         customerName: params.customer?.name ?? null,
@@ -656,8 +671,8 @@ export async function createOrder(params: CreateOrderParams): Promise<CreateOrde
         discountPercent,
         discountAmount: totals.discountAmount,
         serviceAmount: totals.serviceAmount,
-        serviceFeeType: serviceFee?.type ?? null,
-        serviceFeeValue: serviceFee?.value ?? null,
+        serviceFeeType: serviceFee?.type ?? (serviceRateOverride !== null ? 'RATE' : null),
+        serviceFeeValue: serviceFee?.value ?? serviceRateOverride,
         taxAmount: totals.taxAmount,
         roundingAmount: totals.roundingAmount,
         shippingAmount,
@@ -1293,7 +1308,7 @@ export async function addOrderItems(params: {
     const totals = computeOrderTotals({
       subtotal: numberValue(order.subtotal) + prepared.reduce((total, line) => total + line.lineTotal, 0),
       discountPercent: numberValue(order.discountPercent),
-      serviceRate: numberValue(settings.serviceRate),
+      serviceRate: orderServiceRate(order, settings.serviceRate),
       taxRate: numberValue(settings.taxRate),
       rounding: settings.rounding,
       serviceFee: orderServiceFee(order),
@@ -1518,7 +1533,7 @@ export async function updateOrderItem(params: {
     const totals = computeOrderTotals({
       subtotal: numberValue(order.subtotal) + delta * unitPrice,
       discountPercent: numberValue(order.discountPercent),
-      serviceRate: numberValue(settings.serviceRate),
+      serviceRate: orderServiceRate(order, settings.serviceRate),
       taxRate: numberValue(settings.taxRate),
       rounding: settings.rounding,
       serviceFee: orderServiceFee(order),

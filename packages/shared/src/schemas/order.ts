@@ -58,6 +58,8 @@ export const createOrderSchema = z
     channel: orderChannelSchema,
     type: orderTypeSchema,
     tableId: uuidSchema.optional(),
+    // Nomor meja dine-in yang diketik kasir (teks bebas); menggantikan pilihan meja di kasir.
+    tableLabel: z.string().trim().min(1, 'Nomor meja wajib diisi').max(16, 'Nomor meja maksimal 16 huruf').optional(),
     tableSessionId: uuidSchema.optional(),
     onlinePlatform: z.enum(ONLINE_PLATFORMS).optional(),
     customer: orderCustomerSchema.optional(),
@@ -69,6 +71,8 @@ export const createOrderSchema = z
     serviceFee: z
       .object({ type: z.enum(['AMOUNT', 'PERCENT']), value: z.number().finite().min(0).max(MAX_MONEY_VALUE) })
       .optional(),
+    // Persen layanan yang diubah kasir saat bayar (pesanan non-online); menimpa default toko, tetap kena pajak.
+    serviceRate: z.number().finite().min(0).max(100).optional(),
     shippingAmount: shippingAmountSchema.default(0),
     // Jam penjualan di perangkat untuk pesanan kasir dari antrean offline (aplikasi mobile).
     offlineAt: z.string().datetime({ offset: true }).optional(),
@@ -96,6 +100,14 @@ export const createOrderSchema = z
         code: z.ZodIssueCode.custom,
         message: 'Pesanan online food dibuat dari kasir dan wajib memilih platform',
         path: ['onlinePlatform'],
+      });
+    }
+
+    if (value.serviceRate !== undefined && (value.type === 'ONLINE' || value.channel !== 'POS')) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Persen layanan hanya untuk pesanan kasir non-online',
+        path: ['serviceRate'],
       });
     }
 
@@ -147,11 +159,27 @@ export const createOrderSchema = z
       });
     }
 
-    if (value.type === 'DINE_IN' && !value.tableId) {
+    if (value.type === 'DINE_IN' && !value.tableId && !value.tableLabel) {
       context.addIssue({
         code: z.ZodIssueCode.custom,
-        message: 'Pesanan dine-in wajib memilih meja',
-        path: ['tableId'],
+        message: 'Pesanan dine-in wajib mengisi nomor meja',
+        path: ['tableLabel'],
+      });
+    }
+
+    if (value.tableLabel && value.tableId) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Isi nomor meja atau pilih meja, tidak keduanya',
+        path: ['tableLabel'],
+      });
+    }
+
+    if (value.tableLabel && (value.type !== 'DINE_IN' || value.channel !== 'POS')) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Nomor meja hanya untuk pesanan dine-in di kasir',
+        path: ['tableLabel'],
       });
     }
 
@@ -225,6 +253,7 @@ export const orderListQuerySchema = paginationQuerySchema
     status: orderStatusSchema.optional(),
     paymentStatus: paymentStatusSchema.optional(),
     tableId: uuidSchema.optional(),
+    tableLabel: z.string().trim().min(1).max(16).optional(),
     tableSessionId: uuidSchema.optional(),
     q: z.string().trim().max(120).optional(),
     from: dateSchema.optional(),

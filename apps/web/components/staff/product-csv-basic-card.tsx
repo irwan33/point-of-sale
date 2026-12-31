@@ -27,6 +27,7 @@ import {
   readCsvMenuTable,
   readStatus,
 } from './product-csv-card';
+import { ReplaceAllToggle, ReplaceAllWarning } from './product-csv-replace';
 
 // Format Basic P-008: 7 kolom, satu baris per menu, tanpa kolom bahan atau kanal.
 export const BASIC_CSV_HEADERS = ['Nama menu', 'Kategori', 'Harga jual', 'HPP (modal bahan per porsi)', 'Stok', 'Deskripsi', 'Status'] as const;
@@ -132,20 +133,24 @@ export function ProductCsvBasicCard() {
   const [file, setFile] = useState<ReadyFile | null>(null);
   const [preview, setPreview] = useState<ProductImportBasicResult | null>(null);
   const [result, setResult] = useState<ProductImportBasicResult | null>(null);
+  const [replaceAll, setReplaceAll] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
   function reset() {
+    setConfirmDelete(false);
     setFile(null);
     setPreview(null);
     setResult(null);
   }
 
-  const body = (ready: ReadyFile): ProductImportBasicRequest => ({
+  const body = (ready: ReadyFile, replace = replaceAll): ProductImportBasicRequest => ({
     rows: ready.rows,
     rowErrors: ready.rowErrors,
     fileLastModified: ready.lastModified,
+    ...(replace ? { replaceAll: true } : {}),
   });
 
-  async function runPreview(ready: ReadyFile) {
+  async function runPreview(ready: ReadyFile, replace = replaceAll) {
     setBusy('preview');
     setMessage('');
     setResult(null);
@@ -153,7 +158,7 @@ export function ProductCsvBasicCard() {
       setPreview(
         ready.rows.length === 0
           ? localPreview(ready.rowErrors) // Semua baris salah baca: server butuh minimal 1 baris.
-          : await apiFetch<ProductImportBasicResult>('/products/import/preview', { method: 'POST', body: body(ready) }),
+          : await apiFetch<ProductImportBasicResult>('/products/import/preview', { method: 'POST', body: body(ready, replace) }),
       );
     } catch (error) {
       setPreview(null);
@@ -225,6 +230,8 @@ export function ProductCsvBasicCard() {
   const errorCount = preview?.issues.filter((issue) => issue.level === 'ERROR').length ?? 0;
   const savableMenus = preview?.menus.filter((menu) => menu.action !== 'SKIPPED').length ?? 0;
   const changedMenus = preview?.menus.filter((menu) => menu.action === 'UPDATE' && changeText(menu)) ?? [];
+  const removedCount = replaceAll ? (preview?.summary.removedMenus ?? 0) : 0;
+  const replaceBlocked = replaceAll && (errorCount > 0 || (removedCount > 0 && !confirmDelete));
 
   return (
     <SectionCard title="Impor dan ekspor menu (CSV)" action={<Badge tone="muted">CSV</Badge>}>
@@ -232,6 +239,16 @@ export function ProductCsvBasicCard() {
         Satu baris per menu: Nama menu, Kategori, Harga jual, HPP (modal bahan per porsi), Stok, Deskripsi, Status. Stok yang
         diisi menggantikan stok menu yang sudah ada; sel kosong tidak mengubah apa pun.
       </p>
+
+      <ReplaceAllToggle
+        checked={replaceAll}
+        disabled={busy !== null}
+        onChange={(checked) => {
+          setReplaceAll(checked);
+          setConfirmDelete(false);
+          if (file) void runPreview(file, checked);
+        }}
+      />
 
       <div className="mt-3 flex flex-wrap gap-2">
         <Button className="h-11 text-[13px]" onClick={() => downloadCsvText('template-menu.csv', BASIC_TEMPLATE_CSV)} disabled={busy !== null}>
@@ -294,11 +311,21 @@ export function ProductCsvBasicCard() {
             </ul>
           )}
 
+          {replaceAll && errorCount === 0 && (
+            <ReplaceAllWarning count={removedCount} names={preview.removedNames ?? []} confirmed={confirmDelete} onConfirm={setConfirmDelete} />
+          )}
+
           <IssueList issues={preview.issues} />
 
           <div className="mt-3 flex flex-wrap gap-2">
-            <Button className="h-11 text-[13px]" variant="dark" onClick={() => void save()} disabled={busy !== null || savableMenus === 0}>
-              {busy === 'import' ? 'Menyimpan...' : errorCount === 0 ? 'Simpan' : `Simpan yang benar saja (${savableMenus} menu)`}
+            <Button className="h-11 text-[13px]" variant="dark" onClick={() => void save()} disabled={busy !== null || savableMenus === 0 || replaceBlocked}>
+              {busy === 'import'
+                ? 'Menyimpan...'
+                : removedCount > 0
+                  ? `Simpan dan hapus ${removedCount} menu permanen`
+                  : errorCount === 0
+                    ? 'Simpan'
+                    : `Simpan yang benar saja (${savableMenus} menu)`}
             </Button>
             <Button className="h-11 text-[13px]" onClick={reset} disabled={busy !== null}>
               Batal
@@ -334,6 +361,7 @@ function BasicImportResult({ result, onClose }: { result: ProductImportBasicResu
       {summary.newMenusOutOfStock > 0 && (
         <p className="mt-1 text-[13px] text-low">{summary.newMenusOutOfStock} menu baru berstok 0 tampil habis di kasir.</p>
       )}
+      {(result.saved?.removed ?? 0) > 0 && <p className="mt-1 text-[13px] font-semibold text-out">{result.saved?.removed} menu lama dihapus permanen.</p>}
       <p className="mt-1 text-[13px] text-muted">Salah? Ubah di layar Produk.</p>
 
       {notSaved.length > 0 && (

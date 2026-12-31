@@ -147,38 +147,20 @@ describe('POS dan entitlement', () => {
     expect(screen.getByRole('option', { name: 'Dine-in' })).toBeInTheDocument();
   });
 
-  it('tables 500 tetap hanya error bagian meja, POS hidup', async () => {
+  it('nomor meja diketik manual: POS tidak lagi memuat daftar meja, jadi galat /tables tidak memengaruhi POS', async () => {
     apiFetch.mockImplementation((path: string) => {
       if (path === '/store') return Promise.resolve(store);
       if (path.startsWith('/products')) return Promise.resolve([]);
       if (path === '/entitlements') return Promise.resolve(entitlements(true));
-      if (path.startsWith('/tables')) return Promise.reject(new Error('server error'));
       return Promise.resolve([]);
     });
 
     renderPos();
     expect(await screen.findByText('Order detail')).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByText('Gagal memuat data meja.')).toBeInTheDocument());
-    expect(screen.queryByText(/Gagal memuat data:/)).not.toBeInTheDocument();
-  });
-
-  it('tables 403 entitlement menampilkan catatan fitur, bukan error global', async () => {
-    apiFetch.mockImplementation((path: string) => {
-      if (path === '/store') return Promise.resolve(store);
-      if (path.startsWith('/products')) return Promise.resolve([]);
-      if (path === '/entitlements') return Promise.resolve(entitlements(true));
-      if (path.startsWith('/tables')) {
-        return Promise.reject(new ApiError('fitur_tidak_tersedia', 'Fitur QR tidak tersedia', 403));
-      }
-      return Promise.resolve([]);
-    });
-
-    renderPos();
-    expect(await screen.findByText('Order detail')).toBeInTheDocument();
-    await waitFor(() =>
-      expect(screen.getAllByText(/Fitur QR meja tersedia di paket/).length).toBeGreaterThan(0),
-    );
-    expect(screen.queryByText(/Gagal memuat data:/)).not.toBeInTheDocument();
+    expect(await screen.findByLabelText('Nomor meja')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Meja')).not.toBeInTheDocument();
+    expect(apiFetch).not.toHaveBeenCalledWith(expect.stringContaining('/tables'));
+    expect(screen.queryByText(/Gagal memuat data/)).not.toBeInTheDocument();
   });
 
   it('ponsel: Order detail ada di lembar bawah, bukan panel samping', async () => {
@@ -291,7 +273,7 @@ describe('POS dan entitlement', () => {
           body: expect.objectContaining({
             type: 'ONLINE',
             onlinePlatform: 'SHOPEEFOOD',
-            tableId: undefined,
+            tableLabel: undefined,
           }),
         }),
       ),
@@ -421,37 +403,37 @@ describe('POS dan entitlement', () => {
 });
 
 describe('POS: meja yang masih open order', () => {
-  it('memilih meja dengan open order menampilkan nomornya dan tombol menambah ke pesanan itu', async () => {
+  it('mengetik nomor meja yang punya open order menampilkan nomornya dan tombol menambah ke pesanan itu', async () => {
     apiFetch.mockImplementation((path: string) => {
       if (path === '/store') return Promise.resolve(store);
       if (path.startsWith('/products')) return Promise.resolve([]);
       if (path === '/entitlements') return Promise.resolve(entitlements(true));
-      if (path.startsWith('/tables')) return Promise.resolve([{ id: 't1', name: 'Meja 01', isActive: true }]);
-      if (path.startsWith('/orders?tableId=t1')) {
+      if (path.startsWith('/orders?tableLabel=A3')) {
         return Promise.resolve([{ orderNo: 'POS-5', type: 'DINE_IN', status: 'CONFIRMED', paymentStatus: 'UNPAID' }]);
       }
       return Promise.resolve([]);
     });
 
     renderPos();
-    fireEvent.change(await screen.findByLabelText('Meja'), { target: { value: 't1' } });
+    fireEvent.change(await screen.findByLabelText('Nomor meja'), { target: { value: 'A3' } });
     expect(await screen.findByText(/Meja ini masih open order/)).toHaveTextContent('#POS-5');
     expect(screen.getByRole('button', { name: /^Tambah Pesanan/ })).toBeInTheDocument();
-    expect(apiFetch).toHaveBeenCalledWith('/orders?tableId=t1&paymentStatus=UNPAID&limit=10');
+    expect(apiFetch).toHaveBeenCalledWith('/orders?tableLabel=A3&paymentStatus=UNPAID&limit=10');
   });
 
-  it('meja tanpa open order tetap membuat pesanan baru', async () => {
+  it('nomor meja tanpa open order tetap membuat pesanan baru; kosong tidak mencari ke server', async () => {
     apiFetch.mockImplementation((path: string) => {
       if (path === '/store') return Promise.resolve(store);
       if (path.startsWith('/products')) return Promise.resolve([]);
       if (path === '/entitlements') return Promise.resolve(entitlements(true));
-      if (path.startsWith('/tables')) return Promise.resolve([{ id: 't1', name: 'Meja 01', isActive: true }]);
       return Promise.resolve([]);
     });
 
     renderPos();
-    fireEvent.change(await screen.findByLabelText('Meja'), { target: { value: 't1' } });
-    await waitFor(() => expect(apiFetch).toHaveBeenCalledWith('/orders?tableId=t1&paymentStatus=UNPAID&limit=10'));
+    const input = await screen.findByLabelText('Nomor meja');
+    expect(apiFetch).not.toHaveBeenCalledWith(expect.stringContaining('/orders?tableLabel='));
+    fireEvent.change(input, { target: { value: 'B 1' } });
+    await waitFor(() => expect(apiFetch).toHaveBeenCalledWith('/orders?tableLabel=B%201&paymentStatus=UNPAID&limit=10'));
     expect(screen.queryByText(/Meja ini masih open order/)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Lanjut ke pembayaran/ })).toBeInTheDocument();
   });
