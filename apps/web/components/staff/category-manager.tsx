@@ -187,7 +187,7 @@ export function CategoryManager({ open, onClose, categories, loading, failed, on
         onClose={onClose}
         title="Kelola kategori"
         description="Urutan di sini dipakai di kasir dan di filter produk. Kategori berlaku untuk outlet ini saja."
-        size="md"
+        size="lg"
         footer={
           <Button variant="dark" className="flex-1" onClick={onClose}>
             Selesai
@@ -250,14 +250,14 @@ export function CategoryManager({ open, onClose, categories, loading, failed, on
                     </div>
                   ) : (
                     <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
-                      <div className="min-w-0 break-words">
+                      <div className="min-w-0 sm:flex-1 sm:truncate">
                         <span className="mr-1.5 text-[11px] text-muted">{index + 1}</span>
                         <span className="text-[14px] font-semibold text-ink">{category.name}</span>
-                        <span className="ml-2 text-[12px] text-muted">
+                        <span className="ml-2 whitespace-nowrap text-[12px] text-muted">
                           {category.productCount > 0 ? `${category.productCount} menu` : 'Kosong'}
                         </span>
                       </div>
-                      <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                      <div className="flex shrink-0 flex-wrap items-center gap-1.5 sm:flex-nowrap">
                         <Button
                           size="sm"
                           data-move={`${category.id}--1`}
