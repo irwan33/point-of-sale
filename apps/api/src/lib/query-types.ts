@@ -11,6 +11,7 @@ export type StoreWithConfig = Prisma.StoreGetPayload<{ include: typeof storeIncl
 
 export const productInclude = {
   category: true,
+  extraCategories: { select: { categoryId: true, category: { select: { id: true, name: true } } } },
   channels: true,
   recipeItems: {
     include: {

@@ -26,9 +26,11 @@ import { useEffect, useState } from 'react';
 import { apiFetch, apiUploadFile, getApiErrorMessage } from '@/lib/api';
 import { apiFetchAll } from '@/lib/api-all';
 import { useAuth } from '@/components/providers/auth-provider';
+import { CategoryManager } from '@/components/staff/category-manager';
 import { FeatureNotice } from '@/components/staff/feature-notice';
 import { hasFeature, useEntitlements } from '@/lib/entitlements';
 import { productStatusLabel, productStatusTone } from '@/lib/format';
+import { productInCategoryId } from '@/lib/product-category';
 import type { CategoryDto, IngredientDto, ProductDto } from '@/lib/types';
 
 interface RecipeRow {
@@ -40,6 +42,7 @@ interface ProductForm {
   name: string;
   description: string;
   categoryId: string;
+  extraCategoryIds: string[];
   price: string;
   imageUrl: string;
   costPrice: string;
@@ -52,6 +55,7 @@ const emptyProductForm: ProductForm = {
   name: '',
   description: '',
   categoryId: '',
+  extraCategoryIds: [],
   price: '',
   imageUrl: '',
   costPrice: '',
@@ -69,7 +73,8 @@ export default function ProductsPage() {
   const [categoryOpen, setCategoryOpen] = useState(false);
   const { staff } = useAuth();
   const [categoryName, setCategoryName] = useState('');
-  const [categorySortOrder, setCategorySortOrder] = useState('0');
+  const [manageOpen, setManageOpen] = useState(false);
+  const [categoryFilter, setCategoryFilter] = useState<string | null>(null);
   const [productForm, setProductForm] = useState<ProductForm>(emptyProductForm);
   const [recipeProduct, setRecipeProduct] = useState<ProductDto | null>(null);
   const [recipeTracked, setRecipeTracked] = useState(true);
@@ -111,8 +116,16 @@ export default function ProductsPage() {
   const allProducts = productsQuery.data ?? [];
   const activeCount = allProducts.filter((product) => product.isActive).length;
   const inactiveCount = allProducts.length - activeCount;
-  const products = allProducts.filter((product) => product.isActive === (view === 'ACTIVE'));
+  const viewProducts = allProducts.filter((product) => product.isActive === (view === 'ACTIVE'));
   const categories = categoriesQuery.data ?? [];
+  // Chip mengikuti urutan Kelola kategori; bila daftar kategori gagal dimuat, urutan kemunculan di daftar menu.
+  const chipCategories = categories.length
+    ? categories.map(({ id, name }) => ({ id, name }))
+    : Array.from(new Map(allProducts.map((product) => [product.category.id, product.category])).values());
+  const activeCategory = chipCategories.find((category) => category.id === categoryFilter) ?? null;
+  const countIn = (categoryId: string) => viewProducts.filter((product) => productInCategoryId(product, categoryId)).length;
+  const products = activeCategory ? viewProducts.filter((product) => productInCategoryId(product, activeCategory.id)) : viewProducts;
+  const canManageCategories = Boolean(staff?.permissions.includes('manage_products'));
   const ingredients = ingredientsQuery.data ?? [];
 
   function invalidateProducts() {
@@ -147,17 +160,13 @@ export default function ProductsPage() {
     mutationFn: () =>
       apiFetch<CategoryDto>('/categories', {
         method: 'POST',
-        body: {
-          name: categoryName,
-          sortOrder: Number(categorySortOrder) || 0,
-        },
+        body: { name: categoryName },
       }),
     onSuccess: (category) => {
       toast(`Kategori ${category.name} ditambahkan.`, 'success');
       setProductForm((current) => ({ ...current, categoryId: category.id }));
       setCategoryOpen(false);
       setCategoryName('');
-      setCategorySortOrder('0');
       void queryClient.invalidateQueries({ queryKey: ['categories'] });
     },
     onError: (error) => toast(getApiErrorMessage(error), 'error'),
@@ -171,6 +180,7 @@ export default function ProductsPage() {
           name: productForm.name,
           description: productForm.description,
           categoryId: productForm.categoryId,
+          extraCategoryIds: productForm.extraCategoryIds.filter((id) => id !== productForm.categoryId),
           price: Number(productForm.price),
           imageUrl: productForm.imageUrl,
           isTracked: !manualHpp,
@@ -203,6 +213,7 @@ export default function ProductsPage() {
           name: editForm.name,
           description: editForm.description,
           categoryId: editForm.categoryId,
+          extraCategoryIds: editForm.extraCategoryIds.filter((id) => id !== editForm.categoryId),
           price: Number(editForm.price),
           imageUrl: editForm.imageUrl,
           // Paket Inventory: HPP dari resep dan stok dari bahan, jadi HPP manual dan QTY tidak dikirim.
@@ -268,6 +279,7 @@ export default function ProductsPage() {
       name: product.name,
       description: product.description,
       categoryId: product.category.id,
+      extraCategoryIds: (product.extraCategories ?? []).map((extra) => extra.id),
       price: String(product.price),
       imageUrl: product.imageUrl,
       costPrice: product.costPrice === null ? '' : String(product.costPrice),
@@ -351,6 +363,11 @@ export default function ProductsPage() {
         description="Harga, HPP, margin, kapasitas, resep, dan publikasi kanal."
         actions={
           <>
+            {canManageCategories && (
+              <Button size="sm" onClick={() => setManageOpen(true)}>
+                Kelola kategori
+              </Button>
+            )}
             <Button size="sm" onClick={() => setCategoryOpen(true)}>
               + Kategori
             </Button>
@@ -401,9 +418,53 @@ export default function ProductsPage() {
         </div>
       )}
 
+      {productsQuery.isSuccess && allProducts.length > 0 && (
+        <div className="mb-3 flex gap-1.5 overflow-x-auto sm:flex-wrap sm:overflow-visible" aria-label="Kategori">
+          <Button
+            size="sm"
+            className="h-11 shrink-0 sm:h-[30px]"
+            variant={activeCategory === null ? 'dark' : undefined}
+            aria-pressed={activeCategory === null}
+            onClick={() => setCategoryFilter(null)}
+          >
+            Semua {viewProducts.length}
+          </Button>
+          {chipCategories
+            .filter((category) => countIn(category.id) > 0 || category.id === activeCategory?.id)
+            .map((category) => (
+              <Button
+                key={category.id}
+                size="sm"
+                className="h-11 shrink-0 sm:h-[30px]"
+                variant={activeCategory?.id === category.id ? 'dark' : undefined}
+                aria-pressed={activeCategory?.id === category.id}
+                onClick={() => setCategoryFilter(category.id)}
+              >
+                {category.name} {countIn(category.id)}
+              </Button>
+            ))}
+        </div>
+      )}
+
       {!productsQuery.isLoading &&
         !productsQuery.isError &&
         products.length === 0 &&
+        activeCategory && (
+          <EmptyState
+            title={view === 'ACTIVE' ? `Belum ada menu di kategori ${activeCategory.name}` : `Tidak ada menu nonaktif di kategori ${activeCategory.name}`}
+            description={view === 'ACTIVE' ? 'Tambahkan menu, atau pilih kategori lain.' : 'Menu yang dinonaktifkan muncul di sini.'}
+            action={
+              <Button size="sm" onClick={() => setCategoryFilter(null)}>
+                Lihat semua kategori
+              </Button>
+            }
+          />
+        )}
+
+      {!productsQuery.isLoading &&
+        !productsQuery.isError &&
+        products.length === 0 &&
+        !activeCategory &&
         (view === 'ACTIVE' ? (
           <EmptyState title="Belum ada produk" description="Tambahkan produk pertama." />
         ) : (
@@ -567,6 +628,21 @@ export default function ProductsPage() {
         </Table>
       )}
 
+      <CategoryManager
+        open={manageOpen}
+        onClose={() => setManageOpen(false)}
+        categories={categories}
+        loading={categoriesQuery.isLoading}
+        failed={categoriesQuery.isError}
+        onReload={() => void categoriesQuery.refetch()}
+        products={productsQuery.isSuccess ? allProducts : null}
+        onCreate={() => setCategoryOpen(true)}
+        onShowProducts={(categoryId, status) => {
+          setView(status);
+          setCategoryFilter(categoryId);
+        }}
+      />
+
       <Modal
         open={categoryOpen}
         onClose={() => setCategoryOpen(false)}
@@ -595,14 +671,6 @@ export default function ProductsPage() {
               value={categoryName}
               onChange={(event) => setCategoryName(event.target.value)}
               placeholder="Contoh: Coffee"
-            />
-          </Field>
-          <Field label="Urutan tampil" hint="Angka kecil tampil lebih dulu">
-            <Input
-              type="number"
-              min={0}
-              value={categorySortOrder}
-              onChange={(event) => setCategorySortOrder(event.target.value)}
             />
           </Field>
         </div>
@@ -913,6 +981,39 @@ function ProductFields({
           </Select>
         </Field>
       </div>
+      {categories.length > 1 ? (
+        <div role="group" aria-labelledby="extra-categories-label">
+          <span id="extra-categories-label" className="mb-1 block text-[10px] font-semibold text-muted">
+            Masuk juga ke kategori
+          </span>
+          <div className="flex flex-wrap gap-2">
+            {categories
+              .filter((category) => category.id !== form.categoryId)
+              .map((category) => {
+                const on = form.extraCategoryIds.includes(category.id);
+                return (
+                  <Button
+                    key={category.id}
+                    type="button"
+                    size="sm"
+                    variant={on ? 'dark' : undefined}
+                    aria-pressed={on}
+                    onClick={() =>
+                      setForm((current) => ({
+                        ...current,
+                        extraCategoryIds: on
+                          ? current.extraCategoryIds.filter((id) => id !== category.id)
+                          : [...current.extraCategoryIds, category.id],
+                      }))
+                    }
+                  >
+                    {category.name}
+                  </Button>
+                );
+              })}
+          </div>
+        </div>
+      ) : null}
       <Field label="Deskripsi">
         <Input
           value={form.description}

@@ -2,12 +2,13 @@ import {
   categoryIdParamSchema,
   categoryListQuerySchema,
   createCategorySchema,
+  reorderCategoriesSchema,
   updateCategorySchema,
 } from '@pos/shared';
 
 import { actorFromUser } from '../../lib/actor';
 import { writeAudit } from '../../lib/audit';
-import { conflict, notFound } from '../../lib/errors';
+import { badRequest, conflict, notFound } from '../../lib/errors';
 import { success } from '../../lib/http';
 import { prisma } from '../../lib/prisma';
 import { getStoreContext } from '../../lib/store';
@@ -57,7 +58,7 @@ export async function categoryRoutes(app: AppInstance): Promise<void> {
           take: limit,
           include: {
             _count: {
-              select: { products: true },
+              select: { products: true, extraProducts: true },
             },
           },
         }),
@@ -69,7 +70,7 @@ export async function categoryRoutes(app: AppInstance): Promise<void> {
             id: category.id,
             name: category.name,
             sortOrder: category.sortOrder,
-            productCount: category._count.products,
+            productCount: category._count.products + category._count.extraProducts,
           }),
         ),
         {
@@ -79,6 +80,35 @@ export async function categoryRoutes(app: AppInstance): Promise<void> {
           totalPages: total === 0 ? 0 : Math.ceil(total / limit),
         },
       );
+    },
+  );
+
+  app.put(
+    '/categories/order',
+    {
+      preHandler: [app.requirePermission('manage_products')],
+      schema: {
+        tags: ['Categories'],
+        summary: 'Simpan urutan seluruh kategori',
+        security: [{ bearerAuth: [] }],
+        body: reorderCategoriesSchema,
+      },
+    },
+    async (request) => {
+      const store = await getStoreContext();
+      const { ids } = request.body;
+      await prisma.$transaction(async (tx) => {
+        const stored = await tx.category.findMany({ where: { storeId: store.id }, select: { id: true } });
+        const known = new Set(stored.map((c) => c.id));
+        if (ids.length !== known.size || new Set(ids).size !== ids.length || ids.some((id) => !known.has(id))) {
+          throw badRequest('Daftar urutan harus memuat semua kategori toko tepat satu kali.');
+        }
+        for (const [index, id] of ids.entries()) {
+          await tx.category.updateMany({ where: { id, storeId: store.id }, data: { sortOrder: index } });
+        }
+      });
+      await writeAudit(actorFromUser(request.user), 'Urutan kategori diubah', 'category', store.id);
+      return success({ ids });
     },
   );
 
@@ -101,12 +131,13 @@ export async function categoryRoutes(app: AppInstance): Promise<void> {
       });
       if (existing) throw conflict('Kategori dengan nama ini sudah ada.');
 
+      const last = await prisma.category.aggregate({ where: { storeId: store.id }, _max: { sortOrder: true } });
       const category = await prisma.category.create({
         data: {
           tenantId: store.tenantId,
           storeId: store.id,
           name: request.body.name,
-          sortOrder: request.body.sortOrder,
+          sortOrder: request.body.sortOrder ?? (last._max.sortOrder === null ? 0 : last._max.sortOrder + 1),
         },
       });
 
@@ -141,6 +172,14 @@ export async function categoryRoutes(app: AppInstance): Promise<void> {
 
       if (!existing) {
         throw notFound('Kategori tidak ditemukan.');
+      }
+
+      if (request.body.name !== undefined) {
+        const twin = await prisma.category.findFirst({
+          where: { storeId: store.id, name: request.body.name, NOT: { id: existing.id } },
+          select: { id: true },
+        });
+        if (twin) throw conflict('Kategori dengan nama ini sudah ada.');
       }
 
       const category = await prisma.category.update({
@@ -178,6 +217,14 @@ export async function categoryRoutes(app: AppInstance): Promise<void> {
 
       if (!category) {
         throw notFound('Kategori tidak ditemukan.');
+      }
+
+      const [active, inactive] = await Promise.all([
+        prisma.product.count({ where: { isActive: true, OR: [{ categoryId: category.id }, { extraCategories: { some: { categoryId: category.id } } }] } }),
+        prisma.product.count({ where: { isActive: false, OR: [{ categoryId: category.id }, { extraCategories: { some: { categoryId: category.id } } }] } }),
+      ]);
+      if (active + inactive > 0) {
+        throw conflict(`Kategori ${category.name} masih berisi ${active + inactive} menu.`, { total: active + inactive, active, inactive });
       }
 
       await prisma.category.delete({ where: { id: category.id } });

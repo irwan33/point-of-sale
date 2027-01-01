@@ -45,6 +45,7 @@ import { useIsPhone } from '@/lib/use-phone';
 import { groupErrors, modifierLabels, selectedWithGroups, unitPrice as pickerUnitPrice } from '@/lib/modifier-picker';
 import { hasFeature, useEntitlements } from '@/lib/entitlements';
 import type { OrderDto, OrderSummaryDto, ProductDto, StoreDto } from '@/lib/types';
+import { categoryNames, productInCategoryName } from '@/lib/product-category';
 
 interface CartLine {
   key: string;
@@ -194,14 +195,17 @@ export default function PosPage() {
   );
 
   const categories = useMemo(
-    () => ['All', ...Array.from(new Set(posProducts.map((product) => product.category.name)))],
+    () => ['All', ...categoryNames(posProducts)],
     [posProducts],
   );
+
+  // Chip terpilih yang hilang (kategori diganti nama atau dihapus) kembali ke All, bukan daftar kosong.
+  const activeCategory = categories.includes(category) ? category : 'All';
 
   const visibleProducts = useMemo(() => {
     const query = search.trim().toLowerCase();
     return posProducts.filter((product) => {
-      if (category !== 'All' && product.category.name !== category) {
+      if (activeCategory !== 'All' && !productInCategoryName(product, activeCategory)) {
         return false;
       }
       if (query && !`${product.name} ${product.description}`.toLowerCase().includes(query)) {
@@ -212,7 +216,7 @@ export default function PosPage() {
       }
       return true;
     });
-  }, [posProducts, category, search, availableOnly]);
+  }, [posProducts, activeCategory, search, availableOnly]);
 
   // Diskon berlaku saat diketik; kosong/tidak valid = 0, dijepit 0-100 seperti server.
   const discountPercent = Math.max(0, Math.min(100, Number(discountInput) || 0));
@@ -530,8 +534,8 @@ export default function PosPage() {
                 const count =
                   item === 'All'
                     ? posProducts.length
-                    : posProducts.filter((product) => product.category.name === item).length;
-                const active = category === item;
+                    : posProducts.filter((product) => productInCategoryName(product, item)).length;
+                const active = activeCategory === item;
 
                 return (
                   <button
@@ -861,8 +865,8 @@ export default function PosPage() {
                     const count =
                       item === 'All'
                         ? posProducts.length
-                        : posProducts.filter((product) => product.category.name === item).length;
-                    const active = category === item;
+                        : posProducts.filter((product) => productInCategoryName(product, item)).length;
+                    const active = activeCategory === item;
 
                     return (
                       <button
