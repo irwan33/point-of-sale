@@ -5,6 +5,7 @@ import { Button, ErrorState, Input, LoadingState, Modal, useToast } from '@pos/u
 import { useEffect, useState } from 'react';
 
 import { ApiError, apiFetch } from '@/lib/api';
+import { productInCategoryId } from '@/lib/product-category';
 import type { CategoryDto, ProductDto } from '@/lib/types';
 
 const MAX_NAME = 40;
@@ -72,7 +73,7 @@ export function CategoryManager({ open, onClose, categories, loading, failed, on
 
   function countsFromProducts(category: CategoryDto) {
     if (!products) return { total: category.productCount };
-    const own = products.filter((product) => product.category.id === category.id);
+    const own = products.filter((product) => productInCategoryId(product, category.id));
     const active = own.filter((product) => product.isActive).length;
     return { total: category.productCount, active, inactive: own.length - active };
   }

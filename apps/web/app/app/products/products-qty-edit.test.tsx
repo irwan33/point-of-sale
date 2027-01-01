@@ -150,7 +150,7 @@ describe('Produk & HPP (Basic): QTY, edit, hapus', () => {
 
     await waitFor(() => {
       const call = apiFetch.mock.calls.find(([path, options]) => path === '/products/p1' && options?.method === 'PATCH');
-      expect(call?.[1].body).toEqual({ name: 'Kopi Susu', description: '', categoryId: 'c1', price: 18000, imageUrl: '' });
+      expect(call?.[1].body).toEqual({ name: 'Kopi Susu', description: '', categoryId: 'c1', extraCategoryIds: [], price: 18000, imageUrl: '' });
     });
   });
 

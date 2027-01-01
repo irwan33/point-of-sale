@@ -58,7 +58,7 @@ export async function categoryRoutes(app: AppInstance): Promise<void> {
           take: limit,
           include: {
             _count: {
-              select: { products: true },
+              select: { products: true, extraProducts: true },
             },
           },
         }),
@@ -70,7 +70,7 @@ export async function categoryRoutes(app: AppInstance): Promise<void> {
             id: category.id,
             name: category.name,
             sortOrder: category.sortOrder,
-            productCount: category._count.products,
+            productCount: category._count.products + category._count.extraProducts,
           }),
         ),
         {
@@ -220,8 +220,8 @@ export async function categoryRoutes(app: AppInstance): Promise<void> {
       }
 
       const [active, inactive] = await Promise.all([
-        prisma.product.count({ where: { categoryId: category.id, isActive: true } }),
-        prisma.product.count({ where: { categoryId: category.id, isActive: false } }),
+        prisma.product.count({ where: { isActive: true, OR: [{ categoryId: category.id }, { extraCategories: { some: { categoryId: category.id } } }] } }),
+        prisma.product.count({ where: { isActive: false, OR: [{ categoryId: category.id }, { extraCategories: { some: { categoryId: category.id } } }] } }),
       ]);
       if (active + inactive > 0) {
         throw conflict(`Kategori ${category.name} masih berisi ${active + inactive} menu.`, { total: active + inactive, active, inactive });

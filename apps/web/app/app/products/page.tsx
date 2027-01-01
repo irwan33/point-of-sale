@@ -30,6 +30,7 @@ import { CategoryManager } from '@/components/staff/category-manager';
 import { FeatureNotice } from '@/components/staff/feature-notice';
 import { hasFeature, useEntitlements } from '@/lib/entitlements';
 import { productStatusLabel, productStatusTone } from '@/lib/format';
+import { productInCategoryId } from '@/lib/product-category';
 import type { CategoryDto, IngredientDto, ProductDto } from '@/lib/types';
 
 interface RecipeRow {
@@ -41,6 +42,7 @@ interface ProductForm {
   name: string;
   description: string;
   categoryId: string;
+  extraCategoryIds: string[];
   price: string;
   imageUrl: string;
   costPrice: string;
@@ -53,6 +55,7 @@ const emptyProductForm: ProductForm = {
   name: '',
   description: '',
   categoryId: '',
+  extraCategoryIds: [],
   price: '',
   imageUrl: '',
   costPrice: '',
@@ -120,8 +123,8 @@ export default function ProductsPage() {
     ? categories.map(({ id, name }) => ({ id, name }))
     : Array.from(new Map(allProducts.map((product) => [product.category.id, product.category])).values());
   const activeCategory = chipCategories.find((category) => category.id === categoryFilter) ?? null;
-  const countIn = (categoryId: string) => viewProducts.filter((product) => product.category.id === categoryId).length;
-  const products = activeCategory ? viewProducts.filter((product) => product.category.id === activeCategory.id) : viewProducts;
+  const countIn = (categoryId: string) => viewProducts.filter((product) => productInCategoryId(product, categoryId)).length;
+  const products = activeCategory ? viewProducts.filter((product) => productInCategoryId(product, activeCategory.id)) : viewProducts;
   const canManageCategories = Boolean(staff?.permissions.includes('manage_products'));
   const ingredients = ingredientsQuery.data ?? [];
 
@@ -177,6 +180,7 @@ export default function ProductsPage() {
           name: productForm.name,
           description: productForm.description,
           categoryId: productForm.categoryId,
+          extraCategoryIds: productForm.extraCategoryIds.filter((id) => id !== productForm.categoryId),
           price: Number(productForm.price),
           imageUrl: productForm.imageUrl,
           isTracked: !manualHpp,
@@ -209,6 +213,7 @@ export default function ProductsPage() {
           name: editForm.name,
           description: editForm.description,
           categoryId: editForm.categoryId,
+          extraCategoryIds: editForm.extraCategoryIds.filter((id) => id !== editForm.categoryId),
           price: Number(editForm.price),
           imageUrl: editForm.imageUrl,
           // Paket Inventory: HPP dari resep dan stok dari bahan, jadi HPP manual dan QTY tidak dikirim.
@@ -274,6 +279,7 @@ export default function ProductsPage() {
       name: product.name,
       description: product.description,
       categoryId: product.category.id,
+      extraCategoryIds: (product.extraCategories ?? []).map((extra) => extra.id),
       price: String(product.price),
       imageUrl: product.imageUrl,
       costPrice: product.costPrice === null ? '' : String(product.costPrice),
@@ -975,6 +981,39 @@ function ProductFields({
           </Select>
         </Field>
       </div>
+      {categories.length > 1 ? (
+        <div role="group" aria-labelledby="extra-categories-label">
+          <span id="extra-categories-label" className="mb-1 block text-[10px] font-semibold text-muted">
+            Masuk juga ke kategori
+          </span>
+          <div className="flex flex-wrap gap-2">
+            {categories
+              .filter((category) => category.id !== form.categoryId)
+              .map((category) => {
+                const on = form.extraCategoryIds.includes(category.id);
+                return (
+                  <Button
+                    key={category.id}
+                    type="button"
+                    size="sm"
+                    variant={on ? 'dark' : undefined}
+                    aria-pressed={on}
+                    onClick={() =>
+                      setForm((current) => ({
+                        ...current,
+                        extraCategoryIds: on
+                          ? current.extraCategoryIds.filter((id) => id !== category.id)
+                          : [...current.extraCategoryIds, category.id],
+                      }))
+                    }
+                  >
+                    {category.name}
+                  </Button>
+                );
+              })}
+          </div>
+        </div>
+      ) : null}
       <Field label="Deskripsi">
         <Input
           value={form.description}

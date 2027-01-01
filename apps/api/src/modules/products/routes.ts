@@ -101,6 +101,17 @@ async function assertCategory(storeId: string, categoryId: string): Promise<void
   }
 }
 
+/** Kategori tambahan: unik, bukan kategori utama, dan semuanya milik toko ini. */
+async function cleanExtraCategories(storeId: string, ids: readonly string[], primaryId: string): Promise<string[]> {
+  const unique = [...new Set(ids)].filter((id) => id !== primaryId);
+  if (unique.length === 0) return [];
+  const found = await prisma.category.count({ where: { storeId, id: { in: unique } } });
+  if (found !== unique.length) {
+    throw badRequest('Kategori produk tidak ditemukan.');
+  }
+  return unique;
+}
+
 async function assertIngredients(storeId: string, ingredientIds: readonly string[]): Promise<void> {
   const uniqueIds = [...new Set(ingredientIds)];
   if (uniqueIds.length === 0) {
@@ -144,13 +155,12 @@ export async function productRoutes(app: AppInstance): Promise<void> {
         where: {
           storeId: store.id,
           ...(includeInactive ? {} : { isActive: true }),
-          ...(categoryId ? { categoryId } : {}),
+          ...(categoryId
+            ? { OR: [{ categoryId }, { extraCategories: { some: { categoryId } } }] }
+            : {}),
           ...(q
             ? {
-                OR: [
-                  { name: { contains: q } },
-                  { description: { contains: q } },
-                ],
+                AND: [{ OR: [{ name: { contains: q } }, { description: { contains: q } }] }],
               }
             : {}),
         },
@@ -305,6 +315,7 @@ export async function productRoutes(app: AppInstance): Promise<void> {
         throw badRequest('QTY produk wajib diisi.');
       }
       await assertCategory(store.id, request.body.categoryId);
+      const extraIds = await cleanExtraCategories(store.id, request.body.extraCategoryIds, request.body.categoryId);
       await assertIngredients(
         store.id,
         request.body.recipe.map((item) => item.ingredientId),
@@ -317,6 +328,9 @@ export async function productRoutes(app: AppInstance): Promise<void> {
             tenantId: store.tenantId,
             storeId: store.id,
             categoryId: request.body.categoryId,
+            ...(extraIds.length > 0
+              ? { extraCategories: { create: extraIds.map((categoryId) => ({ categoryId, tenantId: store.tenantId })) } }
+              : {}),
             name: request.body.name,
             description: request.body.description,
             price: request.body.price,
@@ -378,6 +392,16 @@ export async function productRoutes(app: AppInstance): Promise<void> {
       if (request.body.categoryId) {
         await assertCategory(store.id, request.body.categoryId);
       }
+      const { extraCategoryIds, ...productData } = request.body;
+      // Kategori utama berubah atau daftar tambahan dikirim: daftar tambahan ditulis ulang tanpa kategori utama.
+      const newExtras =
+        extraCategoryIds !== undefined || request.body.categoryId
+          ? await cleanExtraCategories(
+              store.id,
+              extraCategoryIds ?? existing.extraCategories.map((item) => item.categoryId),
+              request.body.categoryId ?? existing.categoryId,
+            )
+          : null;
 
       const product = await withTenantLimitLock(store.tenantId, async (tx) => {
         const current = await tx.product.findFirst({
@@ -393,9 +417,15 @@ export async function productRoutes(app: AppInstance): Promise<void> {
           await assertUsageLimitTx(tx, store.tenantId, 'products', 1, 'reactivate');
         }
 
+        if (newExtras) {
+          await tx.productCategory.deleteMany({ where: { productId: existing.id } });
+          await tx.productCategory.createMany({
+            data: newExtras.map((categoryId) => ({ productId: existing.id, categoryId, tenantId: store.tenantId })),
+          });
+        }
         return tx.product.update({
           where: { id: existing.id },
-          data: request.body,
+          data: productData,
           include: productInclude,
         });
       });

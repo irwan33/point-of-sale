@@ -238,6 +238,8 @@ export interface ProductDto {
     id: string;
     name: string;
   };
+  /** Kategori tambahan (mis. Favorite); kategori utama tetap `category`. */
+  extraCategories?: { id: string; name: string }[];
   price: number;
   imageUrl: string;
   isTracked: boolean;
