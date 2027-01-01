@@ -1511,3 +1511,10 @@ Menjawab K1-K7 (catatan 07b423c); keputusan lengkap dan daftar endpoint terbatas
 - Push: main repo utama `98631ef..fd847c9`, APK `3fe2c2c..abcfaee`. Gate sebelum deploy: lint 0, typecheck 0, api 543, web 427, APK 140.
 - Tidak dicoba: alur login tenant nyata di produksi (butuh PIN pemilik), tampilan di peramban.
 - Menunggu pemilik: rilis APK baru (versionName 0.1.6) dan uji cetak logo di printer termal; API produksi kini siap untuk APK itu.
+
+## Kelola kategori web lebih rapi dan tanpa glitch panah (2027-01-01, branch fix/kelola-kategori-rapi, belum di-merge/deploy)
+- Laporan pemilik: popup Kelola kategori tidak rapi dan glitch saat panah atas/bawah diklik.
+- Penyebab (dari kode, belum terlihat di layar): tiap klik semua panah di-disable lalu aktif lagi (berkedip), teks "Menyimpan..." muncul-hilang di baris (baris bergeser), toast tiap klik, fokus hilang saat baris pindah sehingga klik beruntun gagal, dan margin `ml-2` janggal pada Hapus.
+- Perbaikan (`category-manager.tsx`): panah tidak lagi di-disable; PUT diantrekan berurutan (klik beruntun aman, urutan akhir di server = di layar); satu baris status tetap "Menyimpan..." / "Urutan tersimpan" di atas tanpa menggeser daftar, tanpa toast; fokus tetap di panah yang sama; tombol tidak menyusut dan nama panjang membungkus.
+- Tes: +1 (klik beruntun: dua PUT `[c1,c3,c2]` lalu `[c3,c1,c2]`, fokus tetap, status tersimpan, tanpa toast). Gate: lint 0, typecheck 0, build 6 tugas, web 428. API tidak berubah.
+- Tidak dicek: tampilan nyata di peramban (tab pemilik tidak terlihat oleh sesi); APK belum diperiksa untuk masalah serupa.

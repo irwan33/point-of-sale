@@ -158,6 +158,21 @@ describe('P-013 tahap B: Kelola kategori dan filter kategori', () => {
     expect(names).toHaveLength(3);
   });
 
+  it('kelola kategori: klik panah beruntun tersimpan berurutan, fokus tetap di panah, status tanpa toast', async () => {
+    mockApi(seed());
+    const user = userEvent.setup();
+    renderPage();
+    await openManager(user);
+    await user.click(await screen.findByRole('button', { name: 'Naikkan Minuman' }));
+    expect(document.activeElement).toHaveAttribute('aria-label', 'Naikkan Minuman');
+    await user.click(screen.getByRole('button', { name: 'Naikkan Minuman' }));
+    expect(await screen.findByText('Urutan tersimpan')).toBeInTheDocument();
+    const puts = apiFetch.mock.calls.filter(([path]) => path === '/categories/order').map(([, init]) => (init as { body: { ids: string[] } }).body.ids);
+    expect(puts).toEqual([['c1', 'c3', 'c2'], ['c3', 'c1', 'c2']]);
+    expect(screen.getAllByRole('listitem')[0]?.textContent).toContain('Minuman');
+    expect(screen.queryByText('Urutan disimpan.')).not.toBeInTheDocument();
+  });
+
   it('kelola kategori: gagal simpan urutan mengembalikan posisi', async () => {
     mockApi(seed());
     failures['PUT /categories/order'] = new FakeApiError(500, 'gagal');
