@@ -26,6 +26,7 @@ import { useEffect, useState } from 'react';
 import { apiFetch, apiUploadFile, getApiErrorMessage } from '@/lib/api';
 import { apiFetchAll } from '@/lib/api-all';
 import { useAuth } from '@/components/providers/auth-provider';
+import { CategoryManager } from '@/components/staff/category-manager';
 import { FeatureNotice } from '@/components/staff/feature-notice';
 import { hasFeature, useEntitlements } from '@/lib/entitlements';
 import { productStatusLabel, productStatusTone } from '@/lib/format';
@@ -69,7 +70,8 @@ export default function ProductsPage() {
   const [categoryOpen, setCategoryOpen] = useState(false);
   const { staff } = useAuth();
   const [categoryName, setCategoryName] = useState('');
-  const [categorySortOrder, setCategorySortOrder] = useState('0');
+  const [manageOpen, setManageOpen] = useState(false);
+  const [categoryFilter, setCategoryFilter] = useState<string | null>(null);
   const [productForm, setProductForm] = useState<ProductForm>(emptyProductForm);
   const [recipeProduct, setRecipeProduct] = useState<ProductDto | null>(null);
   const [recipeTracked, setRecipeTracked] = useState(true);
@@ -111,8 +113,16 @@ export default function ProductsPage() {
   const allProducts = productsQuery.data ?? [];
   const activeCount = allProducts.filter((product) => product.isActive).length;
   const inactiveCount = allProducts.length - activeCount;
-  const products = allProducts.filter((product) => product.isActive === (view === 'ACTIVE'));
+  const viewProducts = allProducts.filter((product) => product.isActive === (view === 'ACTIVE'));
   const categories = categoriesQuery.data ?? [];
+  // Chip mengikuti urutan Kelola kategori; bila daftar kategori gagal dimuat, urutan kemunculan di daftar menu.
+  const chipCategories = categories.length
+    ? categories.map(({ id, name }) => ({ id, name }))
+    : Array.from(new Map(allProducts.map((product) => [product.category.id, product.category])).values());
+  const activeCategory = chipCategories.find((category) => category.id === categoryFilter) ?? null;
+  const countIn = (categoryId: string) => viewProducts.filter((product) => product.category.id === categoryId).length;
+  const products = activeCategory ? viewProducts.filter((product) => product.category.id === activeCategory.id) : viewProducts;
+  const canManageCategories = Boolean(staff?.permissions.includes('manage_products'));
   const ingredients = ingredientsQuery.data ?? [];
 
   function invalidateProducts() {
@@ -147,17 +157,13 @@ export default function ProductsPage() {
     mutationFn: () =>
       apiFetch<CategoryDto>('/categories', {
         method: 'POST',
-        body: {
-          name: categoryName,
-          sortOrder: Number(categorySortOrder) || 0,
-        },
+        body: { name: categoryName },
       }),
     onSuccess: (category) => {
       toast(`Kategori ${category.name} ditambahkan.`, 'success');
       setProductForm((current) => ({ ...current, categoryId: category.id }));
       setCategoryOpen(false);
       setCategoryName('');
-      setCategorySortOrder('0');
       void queryClient.invalidateQueries({ queryKey: ['categories'] });
     },
     onError: (error) => toast(getApiErrorMessage(error), 'error'),
@@ -351,6 +357,11 @@ export default function ProductsPage() {
         description="Harga, HPP, margin, kapasitas, resep, dan publikasi kanal."
         actions={
           <>
+            {canManageCategories && (
+              <Button size="sm" onClick={() => setManageOpen(true)}>
+                Kelola kategori
+              </Button>
+            )}
             <Button size="sm" onClick={() => setCategoryOpen(true)}>
               + Kategori
             </Button>
@@ -401,9 +412,53 @@ export default function ProductsPage() {
         </div>
       )}
 
+      {productsQuery.isSuccess && allProducts.length > 0 && (
+        <div className="mb-3 flex gap-1.5 overflow-x-auto sm:flex-wrap sm:overflow-visible" aria-label="Kategori">
+          <Button
+            size="sm"
+            className="h-11 shrink-0 sm:h-[30px]"
+            variant={activeCategory === null ? 'dark' : undefined}
+            aria-pressed={activeCategory === null}
+            onClick={() => setCategoryFilter(null)}
+          >
+            Semua {viewProducts.length}
+          </Button>
+          {chipCategories
+            .filter((category) => countIn(category.id) > 0 || category.id === activeCategory?.id)
+            .map((category) => (
+              <Button
+                key={category.id}
+                size="sm"
+                className="h-11 shrink-0 sm:h-[30px]"
+                variant={activeCategory?.id === category.id ? 'dark' : undefined}
+                aria-pressed={activeCategory?.id === category.id}
+                onClick={() => setCategoryFilter(category.id)}
+              >
+                {category.name} {countIn(category.id)}
+              </Button>
+            ))}
+        </div>
+      )}
+
       {!productsQuery.isLoading &&
         !productsQuery.isError &&
         products.length === 0 &&
+        activeCategory && (
+          <EmptyState
+            title={view === 'ACTIVE' ? `Belum ada menu di kategori ${activeCategory.name}` : `Tidak ada menu nonaktif di kategori ${activeCategory.name}`}
+            description={view === 'ACTIVE' ? 'Tambahkan menu, atau pilih kategori lain.' : 'Menu yang dinonaktifkan muncul di sini.'}
+            action={
+              <Button size="sm" onClick={() => setCategoryFilter(null)}>
+                Lihat semua kategori
+              </Button>
+            }
+          />
+        )}
+
+      {!productsQuery.isLoading &&
+        !productsQuery.isError &&
+        products.length === 0 &&
+        !activeCategory &&
         (view === 'ACTIVE' ? (
           <EmptyState title="Belum ada produk" description="Tambahkan produk pertama." />
         ) : (
@@ -567,6 +622,21 @@ export default function ProductsPage() {
         </Table>
       )}
 
+      <CategoryManager
+        open={manageOpen}
+        onClose={() => setManageOpen(false)}
+        categories={categories}
+        loading={categoriesQuery.isLoading}
+        failed={categoriesQuery.isError}
+        onReload={() => void categoriesQuery.refetch()}
+        products={productsQuery.isSuccess ? allProducts : null}
+        onCreate={() => setCategoryOpen(true)}
+        onShowProducts={(categoryId, status) => {
+          setView(status);
+          setCategoryFilter(categoryId);
+        }}
+      />
+
       <Modal
         open={categoryOpen}
         onClose={() => setCategoryOpen(false)}
@@ -595,14 +665,6 @@ export default function ProductsPage() {
               value={categoryName}
               onChange={(event) => setCategoryName(event.target.value)}
               placeholder="Contoh: Coffee"
-            />
-          </Field>
-          <Field label="Urutan tampil" hint="Angka kecil tampil lebih dulu">
-            <Input
-              type="number"
-              min={0}
-              value={categorySortOrder}
-              onChange={(event) => setCategorySortOrder(event.target.value)}
             />
           </Field>
         </div>

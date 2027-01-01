@@ -198,10 +198,13 @@ export default function PosPage() {
     [posProducts],
   );
 
+  // Chip terpilih yang hilang (kategori diganti nama atau dihapus) kembali ke All, bukan daftar kosong.
+  const activeCategory = categories.includes(category) ? category : 'All';
+
   const visibleProducts = useMemo(() => {
     const query = search.trim().toLowerCase();
     return posProducts.filter((product) => {
-      if (category !== 'All' && product.category.name !== category) {
+      if (activeCategory !== 'All' && product.category.name !== activeCategory) {
         return false;
       }
       if (query && !`${product.name} ${product.description}`.toLowerCase().includes(query)) {
@@ -212,7 +215,7 @@ export default function PosPage() {
       }
       return true;
     });
-  }, [posProducts, category, search, availableOnly]);
+  }, [posProducts, activeCategory, search, availableOnly]);
 
   // Diskon berlaku saat diketik; kosong/tidak valid = 0, dijepit 0-100 seperti server.
   const discountPercent = Math.max(0, Math.min(100, Number(discountInput) || 0));
@@ -531,7 +534,7 @@ export default function PosPage() {
                   item === 'All'
                     ? posProducts.length
                     : posProducts.filter((product) => product.category.name === item).length;
-                const active = category === item;
+                const active = activeCategory === item;
 
                 return (
                   <button
@@ -862,7 +865,7 @@ export default function PosPage() {
                       item === 'All'
                         ? posProducts.length
                         : posProducts.filter((product) => product.category.name === item).length;
-                    const active = category === item;
+                    const active = activeCategory === item;
 
                     return (
                       <button
