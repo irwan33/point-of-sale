@@ -2,7 +2,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button, ErrorState, Input, LoadingState, Modal, useToast } from '@pos/ui';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { ApiError, apiFetch } from '@/lib/api';
 import { productInCategoryId } from '@/lib/product-category';
@@ -58,6 +58,15 @@ export function CategoryManager({ open, onClose, categories, loading, failed, on
   const [confirmDelete, setConfirmDelete] = useState<CategoryDto | null>(null);
   const [blocked, setBlocked] = useState<{ category: CategoryDto; counts: { total: number; active?: number; inactive?: number } } | null>(null);
   const [deleteError, setDeleteError] = useState('');
+  const [status, setStatus] = useState<'idle' | 'saving' | 'saved'>('idle');
+  const inflight = useRef(0);
+  // PUT diantrekan berurutan: klik panah beruntun tidak boleh menimpa urutan lebih baru dengan yang lebih lama.
+  const chain = useRef<Promise<unknown>>(Promise.resolve());
+  const [focusKey, setFocusKey] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (focusKey) document.querySelector<HTMLElement>(`[data-move="${focusKey}"]`)?.focus();
+  }, [focusKey, localIds]);
 
   useEffect(() => {
     if (!open) {
@@ -79,14 +88,25 @@ export function CategoryManager({ open, onClose, categories, loading, failed, on
   }
 
   const reorderMutation = useMutation({
-    mutationFn: (ids: string[]) => apiFetch('/categories/order', { method: 'PUT', body: { ids } }),
+    mutationFn: (ids: string[]) => {
+      const run = chain.current.then(() => apiFetch('/categories/order', { method: 'PUT', body: { ids } }));
+      chain.current = run.catch(() => undefined);
+      return run;
+    },
     onSuccess: async () => {
+      inflight.current -= 1;
+      if (inflight.current > 0) return;
       setOrderError(null);
       await queryClient.invalidateQueries({ queryKey: ['categories'] });
-      setLocalIds(null);
-      toast('Urutan disimpan.', 'success');
+      if (inflight.current === 0) {
+        setLocalIds(null);
+        setStatus('saved');
+      }
     },
     onError: (_error, ids) => {
+      inflight.current -= 1;
+      if (inflight.current > 0) return;
+      setStatus('idle');
       setLocalIds(null);
       setOrderError(ids);
     },
@@ -99,6 +119,9 @@ export function CategoryManager({ open, onClose, categories, loading, failed, on
     [ids[index], ids[target]] = [ids[target]!, ids[index]!];
     setOrderError(null);
     setLocalIds(ids);
+    setStatus('saving');
+    setFocusKey(`${ids[target]}-${delta}`);
+    inflight.current += 1;
     reorderMutation.mutate(ids);
   }
 
@@ -157,8 +180,6 @@ export function CategoryManager({ open, onClose, categories, loading, failed, on
     else setConfirmDelete(category);
   }
 
-  const saving = reorderMutation.isPending;
-
   return (
     <>
       <Modal
@@ -166,7 +187,7 @@ export function CategoryManager({ open, onClose, categories, loading, failed, on
         onClose={onClose}
         title="Kelola kategori"
         description="Urutan di sini dipakai di kasir dan di filter produk. Kategori berlaku untuk outlet ini saja."
-        size="md"
+        size="lg"
         footer={
           <Button variant="dark" className="flex-1" onClick={onClose}>
             Selesai
@@ -174,13 +195,18 @@ export function CategoryManager({ open, onClose, categories, loading, failed, on
         }
       >
         <div className="space-y-2">
-          <Button size="sm" className={touch} onClick={onCreate}>
-            + Kategori baru
-          </Button>
+          <div className="flex items-center justify-between gap-2">
+            <Button size="sm" className={touch} onClick={onCreate}>
+              + Kategori baru
+            </Button>
+            <span role="status" className="min-w-[90px] text-right text-[12px] text-muted">
+              {status === 'saving' ? 'Menyimpan...' : status === 'saved' ? 'Urutan tersimpan' : ''}
+            </span>
+          </div>
           {orderError && (
             <div role="alert" className="flex items-center justify-between gap-2 rounded-lg bg-[#fdf3f5] p-2 text-[12px] text-out">
               <span>Urutan belum tersimpan. Periksa internet, lalu coba lagi.</span>
-              <Button size="sm" className={touch} onClick={() => { setLocalIds(orderError); setOrderError(null); reorderMutation.mutate(orderError); }}>
+              <Button size="sm" className={touch} onClick={() => { setLocalIds(orderError); setOrderError(null); setStatus('saving'); inflight.current += 1; reorderMutation.mutate(orderError); }}>
                 Coba lagi
               </Button>
             </div>
@@ -223,21 +249,21 @@ export function CategoryManager({ open, onClose, categories, loading, failed, on
                       </div>
                     </div>
                   ) : (
-                    <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between">
-                      <div className="min-w-0">
+                    <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+                      <div className="min-w-0 sm:flex-1 sm:truncate">
                         <span className="mr-1.5 text-[11px] text-muted">{index + 1}</span>
                         <span className="text-[14px] font-semibold text-ink">{category.name}</span>
-                        <span className="ml-2 text-[12px] text-muted">
+                        <span className="ml-2 whitespace-nowrap text-[12px] text-muted">
                           {category.productCount > 0 ? `${category.productCount} menu` : 'Kosong'}
                         </span>
-                        {saving && localIds && <span className="ml-2 text-[11px] text-muted">Menyimpan...</span>}
                       </div>
-                      <div className="flex flex-wrap gap-1.5">
+                      <div className="flex shrink-0 flex-wrap items-center gap-1.5 sm:flex-nowrap">
                         <Button
                           size="sm"
+                          data-move={`${category.id}--1`}
                           className={`${touch} w-11 sm:w-[30px]`}
                           aria-label={index === 0 ? 'Sudah paling atas' : `Naikkan ${category.name}`}
-                          disabled={saving || index === 0}
+                          disabled={index === 0}
                           onClick={() => move(index, -1)}
                         >
                           ↑
@@ -246,7 +272,8 @@ export function CategoryManager({ open, onClose, categories, loading, failed, on
                           size="sm"
                           className={`${touch} w-11 sm:w-[30px]`}
                           aria-label={index === shown.length - 1 ? 'Sudah paling bawah' : `Turunkan ${category.name}`}
-                          disabled={saving || index === shown.length - 1}
+                          data-move={`${category.id}-1`}
+                          disabled={index === shown.length - 1}
                           onClick={() => move(index, 1)}
                         >
                           ↓
@@ -259,7 +286,7 @@ export function CategoryManager({ open, onClose, categories, loading, failed, on
                         >
                           Ganti nama
                         </Button>
-                        <Button size="sm" variant="danger" className={`${touch} ml-2`} aria-label={`Hapus ${category.name}`} onClick={() => askDelete(category)}>
+                        <Button size="sm" variant="danger" className={touch} aria-label={`Hapus ${category.name}`} onClick={() => askDelete(category)}>
                           Hapus
                         </Button>
                       </div>
