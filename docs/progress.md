@@ -1519,3 +1519,9 @@ Menjawab K1-K7 (catatan 07b423c); keputusan lengkap dan daftar endpoint terbatas
 - Tes: +1 (klik beruntun: dua PUT `[c1,c3,c2]` lalu `[c3,c1,c2]`, fokus tetap, status tersimpan, tanpa toast). Gate: lint 0, typecheck 0, build 6 tugas, web 428. API tidak berubah.
 - Tidak dicek: tampilan nyata di peramban (tab pemilik tidak terlihat oleh sesi); APK belum diperiksa untuk masalah serupa.
 - Temuan dari produksi (tab Chrome, hanya dilihat, tanpa klik panah): modal `md` (448 px) terlalu sempit; baris "Non-coffee 2 menu" membungkus dan tombol Hapus turun ke baris kedua, baris lain satu baris. Perbaikan tambahan: modal `lg` (672 px), nama satu baris dengan elipsis, jumlah menu tidak membungkus, tombol satu baris di layar lebar (tumpuk hanya di hp). Tampilan setelah perbaikan belum dilihat di peramban.
+
+### Deploy 2027-01-01 ~21:25 WIB (main ac09502): Kelola kategori web rapi dan panah tanpa glitch
+- Tanpa migrasi. Backup `pos-20270101T142441Z-pre-deploy.sql.gz` (327.852 byte, 71 tabel), rollback kode `app-fd847c9-pre-ac09502.tgz` (14 MB). Paket 35.953.973 byte (sama dengan lokal). Kedua aplikasi di-stop (`cloudlinux-selector stop`, 0 proses node), paket diekstrak, lalu di-start.
+- Bukti: ubykasir.com 200, /masuk 200, kopisore 307, API produk 401 dan kategori 401 tanpa login; teks "Urutan tersimpan" ada di build terpasang (chunk products/page).
+- Uji sebelum deploy: web lokal di peramban (tata letak satu baris, panah beruntun + fokus, urutan DB sama dengan layar), APK hp dan tablet (modal seragam, panah lancar). Tidak teruji: modal web di lebar hp (jendela Chrome tidak bisa diperkecil).
+- Push: main `fd847c9..ac09502`.
