@@ -217,9 +217,10 @@ export function serializeProduct(product: ProductWithRelations) {
     category: {
       id: product.category.id,
       name: product.category.name,
+      sortOrder: product.category.sortOrder,
     },
     extraCategoryIds: product.extraCategories.map((item) => item.categoryId),
-    extraCategories: product.extraCategories.map((item) => ({ id: item.category.id, name: item.category.name })),
+    extraCategories: product.extraCategories.map((item) => ({ id: item.category.id, name: item.category.name, sortOrder: item.category.sortOrder })),
     price: numberValue(product.price),
     imageUrl: product.imageUrl,
     isTracked: product.isTracked,
