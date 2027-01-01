@@ -35,7 +35,7 @@ describe('kategori tambahan per menu (Favorite)', () => {
     const res = await shop.call('PATCH', `/products/${capId}`, { extraCategoryIds: [fav] });
     expect(res.status, JSON.stringify(res.error)).toBe(200);
     expect([res.data.category.id, res.data.extraCategoryIds]).toEqual([coffee, [fav]]);
-    expect(res.data.extraCategories).toEqual([{ id: fav, name: 'Favorite' }]);
+    expect(res.data.extraCategories).toEqual([{ id: fav, name: 'Favorite', sortOrder: -1 }]);
     expect(await listIds(shop, coffee)).toEqual([capId]);
     expect(await listIds(shop, fav)).toEqual([capId]);
     const cats = (await shop.call('GET', '/categories')).data as { id: string; productCount: number }[];

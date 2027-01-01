@@ -131,13 +131,14 @@ export async function categoryRoutes(app: AppInstance): Promise<void> {
       });
       if (existing) throw conflict('Kategori dengan nama ini sudah ada.');
 
-      const last = await prisma.category.aggregate({ where: { storeId: store.id }, _max: { sortOrder: true } });
+      // Kategori baru masuk paling atas: satu di bawah yang terkecil (boleh negatif; simpan urutan menulis ulang 0,1,2,...).
+      const first = await prisma.category.aggregate({ where: { storeId: store.id }, _min: { sortOrder: true } });
       const category = await prisma.category.create({
         data: {
           tenantId: store.tenantId,
           storeId: store.id,
           name: request.body.name,
-          sortOrder: request.body.sortOrder ?? (last._max.sortOrder === null ? 0 : last._max.sortOrder + 1),
+          sortOrder: request.body.sortOrder ?? (first._min.sortOrder === null ? 0 : first._min.sortOrder - 1),
         },
       });
 

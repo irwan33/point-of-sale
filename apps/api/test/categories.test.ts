@@ -118,13 +118,17 @@ describe('kategori: urutan, ganti nama, hapus (P-013 tahap A)', () => {
     expect([ok.status, ok.data.name]).toEqual([200, 'Kopi Susu']);
   });
 
-  it('A7 kategori baru tanpa sortOrder masuk paling bawah', async () => {
+  it('A7 kategori baru tanpa sortOrder masuk paling atas', async () => {
     const shop = await tenantOnPlan(app, 'BASIC', tenantIds);
     expect((await shop.call('POST', '/categories', { name: 'Pertama' })).data.sortOrder).toBe(0);
     const ids: string[] = [];
     for (const n of ['A', 'B']) ids.push((await shop.call('POST', '/categories', { name: n })).data.id);
+    expect(await names(shop)).toEqual([['B', -2], ['A', -1], ['Pertama', 0]]);
     await shop.call('PUT', '/categories/order', { ids: [...ids, (await prismaAdmin.category.findFirstOrThrow({ where: { storeId: shop.storeId, name: 'Pertama' } })).id] });
-    expect((await shop.call('POST', '/categories', { name: 'Baru' })).data.sortOrder).toBe(3);
+    expect((await shop.call('POST', '/categories', { name: 'Baru' })).data.sortOrder).toBe(-1);
+    expect((await names(shop))[0]).toEqual(['Baru', -1]);
+    // sortOrder eksplisit tetap dihormati.
+    expect((await shop.call('POST', '/categories', { name: 'Manual', sortOrder: 7 })).data.sortOrder).toBe(7);
   });
 
   it('A8 tenant lain: PATCH dan DELETE 404, data tidak berubah', async () => {

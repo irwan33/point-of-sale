@@ -237,9 +237,10 @@ export interface ProductDto {
   category: {
     id: string;
     name: string;
+    sortOrder?: number;
   };
   /** Kategori tambahan (mis. Favorite); kategori utama tetap `category`. */
-  extraCategories?: { id: string; name: string }[];
+  extraCategories?: { id: string; name: string; sortOrder?: number }[];
   price: number;
   imageUrl: string;
   isTracked: boolean;

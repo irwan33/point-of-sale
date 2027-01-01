@@ -7,9 +7,13 @@ export const productInCategoryId = (product: ProductDto, categoryId: string) =>
 export const productInCategoryName = (product: ProductDto, name: string) =>
   product.category.name === name || (product.extraCategories ?? []).some((extra) => extra.name === name);
 
-/** Nama kategori untuk chip kasir: kategori utama dulu (urutan API), lalu kategori tambahan yang belum ada. */
+/** Nama kategori untuk chip kasir menurut urutan Kelola kategori (sortOrder); sama rata: urutan kemunculan. */
 export const categoryNames = (products: ProductDto[]) => {
-  const primary = products.map((product) => product.category.name);
-  const extras = products.flatMap((product) => (product.extraCategories ?? []).map((extra) => extra.name));
-  return Array.from(new Set([...primary, ...extras]));
+  const seen = new Map<string, number>();
+  for (const product of products) {
+    for (const category of [product.category, ...(product.extraCategories ?? [])]) {
+      if (!seen.has(category.name)) seen.set(category.name, category.sortOrder ?? 0);
+    }
+  }
+  return [...seen.entries()].sort((a, b) => a[1] - b[1]).map(([name]) => name); // sort stabil
 };
